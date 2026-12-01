@@ -11,7 +11,7 @@ import {
   SortableContext,
   horizontalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useEditorStore } from '@/stores/editor-store';
 import { getActiveScreens } from '@/lib/editor-multi-display';
 import { isRotationOff } from '@/lib/resolve-screen-duration';
@@ -19,13 +19,13 @@ import { useConfirmStore } from '@/stores/confirm-store';
 import { useTranslate } from '@/i18n';
 import { useTabRename } from '@/hooks/useTabRename';
 import { useTabScroll } from '@/hooks/useTabScroll';
-import { useSortableSensors } from '@/hooks/useDndSensors';
+import { dragEndIndices, useSortableSensors } from '@/hooks/useDndSensors';
 import { useLayoutFileImport } from '@/hooks/useLayoutFileImport';
 import { useOutsidePointerDown } from '@/hooks/useOutsidePointerDown';
 import { useEscapeKey } from '@/hooks/useEscapeKey';
 import { buildScreenDeleteConfirm } from '@/lib/delete-confirmations';
 import DeletedScreenToast from './DeletedScreenToast';
-import { openerNames as namesOfOpeners, screenHasOpener } from '@/lib/on-demand-screen';
+import { openerNames as namesOfOpeners, openersOf, screenHasOpener } from '@/lib/on-demand-screen';
 import { resolveModuleLabel } from '@/lib/module-registry';
 import type { LayoutExport } from '@/types/layout-export';
 import LayoutExportModal from './LayoutExportModal';
@@ -46,7 +46,10 @@ export default function ScreenTabs() {
   const [deleted, setDeleted] = useState<{ name: string; history: readonly unknown[] } | null>(null);
   const clearDeleted = useCallback(() => setDeleted(null), []);
   // The modules elsewhere whose open button opens a screen, for its delete confirm.
-  const openerNames = (screenId: string) => namesOfOpeners(screens, screenId, (type) => resolveModuleLabel(type, t), t);
+  const openers = (screenId: string) => ({
+    names: namesOfOpeners(screens, screenId, (type) => resolveModuleLabel(type, t), t),
+    count: openersOf(screens, screenId).length,
+  });
   // Screen operations target the currently-selected display's screens.
   // In legacy single-display mode this resolves to the global screen pool.
   const screens = config ? getActiveScreens(config, selectedDisplayId) : [];
@@ -108,13 +111,8 @@ export default function ScreenTabs() {
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const fromIndex = screens.findIndex((s) => s.id === active.id);
-    const toIndex = screens.findIndex((s) => s.id === over.id);
-    if (fromIndex !== -1 && toIndex !== -1) {
-      reorderScreens(fromIndex, toIndex);
-    }
+    const move = dragEndIndices(event, screens.map((s) => s.id));
+    if (move) reorderScreens(move.from, move.to);
   };
 
   const handleMoveScreen = (screenId: string, direction: 'left' | 'right') => {
@@ -157,7 +155,7 @@ export default function ScreenTabs() {
                     onDelete={async (e) => {
                       e.stopPropagation();
                       if (await useConfirmStore.getState().confirm(
-                        buildScreenDeleteConfirm(screen, t, tCore, openerNames(screen.id)),
+                        buildScreenDeleteConfirm(screen, t, tCore, openers(screen.id)),
                       )) {
                         removeScreen(screen.id);
                         setDeleted({ name: screen.name, history: useEditorStore.getState()._past });
@@ -227,7 +225,7 @@ export default function ScreenTabs() {
               }
             }}
           >
-            +
+            <Plus className="w-3.5 h-3.5" aria-hidden />
             <ChevronDown className="w-3 h-3" />
           </button>
         </div>
@@ -340,6 +338,21 @@ export default function ScreenTabs() {
               ? t('screenTabs.contextMenu.enable')
               : t('screenTabs.contextMenu.disable')}
           </button>
+          <button
+            data-testid="screen-menu-lock"
+            className="w-full px-3 py-1.5 text-left text-sm text-hs-text-body hover:bg-hs-card"
+            onClick={() => {
+              const screen = screens.find((s) => s.id === contextMenu.screenId);
+              if (screen) {
+                updateScreen(contextMenu.screenId, { layoutLocked: screen.layoutLocked ? undefined : true });
+              }
+              setContextMenu(null);
+            }}
+          >
+            {screens.find((s) => s.id === contextMenu.screenId)?.layoutLocked
+              ? t('canvas.lock.unlockLayout')
+              : t('canvas.lock.lockLayout')}
+          </button>
           {screens.length > 1 && (
             <>
               <div className="my-1 border-t border-hs-border-strong/60" />
@@ -350,7 +363,7 @@ export default function ScreenTabs() {
                   setContextMenu(null);
                   if (!screen) return;
                   if (await useConfirmStore.getState().confirm({
-                    ...buildScreenDeleteConfirm(screen, t, tCore, openerNames(screen.id)),
+                    ...buildScreenDeleteConfirm(screen, t, tCore, openers(screen.id)),
                     // The menu item is gone when the dialog closes: back to the selected tab.
                     returnFocus: document.querySelector('[data-active="true"]'),
                   })) {
@@ -366,7 +379,7 @@ export default function ScreenTabs() {
         </div>
       )}
 
-      {/* Hidden file input backing "From File…" */}
+      {/* Hidden file input backing "From file…" */}
       <input
         ref={layoutInputRef}
         type="file"

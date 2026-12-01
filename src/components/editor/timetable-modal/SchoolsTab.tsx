@@ -16,7 +16,7 @@ import Button from '@/components/ui/Button';
 import LabeledSelect from '@/components/ui/LabeledSelect';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import { MODAL_INPUT_CLASS } from '@/components/ui/input-classes';
-import { useFormattingLocale, useTranslate } from '@/i18n';
+import { useFormattingLocale, useTranslate, formatList } from '@/i18n';
 import { formatClockTime } from '@/lib/clock-time';
 import { useConfirmStore } from '@/stores/confirm-store';
 import { useEditorStore } from '@/stores/editor-store';
@@ -46,6 +46,8 @@ import {
   withoutSchool,
 } from './use-timetable-draft';
 import { useHouseholdTimeFormat } from '@/hooks/useHouseholdTimeFormat';
+import FieldHint from '@/components/ui/FieldHint';
+import { buildDeleteConfirm } from '@/lib/delete-confirmations';
 
 interface SchoolsTabProps {
   data: TimetableData;
@@ -95,7 +97,7 @@ export default function SchoolsTab({
   const timeFormat = useHouseholdTimeFormat(useEditorStore((s) => s.config?.settings.timeFormat));
   // The household's zone, so this week's letter and number are the wall's.
   const timezone = useEditorHouseholdTimezone();
-  const clock = (time: string) => formatClockTime(time, timeFormat);
+  const clock = (time: string) => formatClockTime(time, timeFormat, locale);
   const [name, setName] = useState('');
   const [template, setTemplate] = useState(SCHOOL_TEMPLATES[0].id);
   /**
@@ -161,7 +163,7 @@ export default function SchoolsTab({
 
   /** Who goes to the selected school, which decides whether it can go. */
   const listNames = (names: string[]) =>
-    new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names);
+    formatList(names, locale);
 
   const attending = selected
     ? schoolMembers(data, selected.id)
@@ -180,12 +182,12 @@ export default function SchoolsTab({
    */
   const removeSchool = async () => {
     if (!selected || attending.length > 0) return;
-    const ok = await useConfirmStore.getState().confirm({
-      title: t('timetableModal.schools.removeConfirm.title'),
-      message: t('timetableModal.schools.removeConfirm.message', { name: selected.name }),
+    const ok = await useConfirmStore.getState().confirm(buildDeleteConfirm({
+      verb: 'delete',
+      name: selected.name,
+      consequence: t('timetableModal.schools.removeConfirm.message'),
       confirmLabel: t('timetableModal.schools.removeConfirm.confirmLabel'),
-      variant: 'danger',
-    });
+    }, tCore));
     if (!ok) return;
     const next = data.schools.find((school) => school.id !== selected.id);
     update((current) => withoutSchool(current, selected.id));
@@ -268,7 +270,7 @@ export default function SchoolsTab({
               {chosenTemplate && (
                 <p className="text-[11px] tabular-nums text-hs-text-muted">{summaryOf(chosenTemplate)}</p>
               )}
-              <p className={`${PROSE_CLASS} text-hs-text-faint`}>{t('timetableModal.schools.startFromHelp')}</p>
+              <FieldHint>{t('timetableModal.schools.startFromHelp')}</FieldHint>
             </div>
             <div className="flex items-center gap-1.5">
               <Button size="sm" variant="primary" className="flex-1" disabled={!name.trim()} onClick={create}>
@@ -374,13 +376,13 @@ export default function SchoolsTab({
                 ]}
               />
               {letters && (
-                <p className={`${PROSE_CLASS} text-hs-text-faint`}>
+                <FieldHint>
                   {t('timetableModal.weekCycle.help', {
                     number: isoWeekNumber(dateInZone(new Date(), timezone)),
                     thisLetter: letters.thisLetter,
                     nextLetter: letters.nextLetter,
                   })}
-                </p>
+                </FieldHint>
               )}
             </div>
 

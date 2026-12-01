@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import type { FamilyMember } from '@/types/family';
-import { useFormattingLocale, useTranslate } from '@/i18n';
+import { useFormattingLocale, useTranslate, formatList } from '@/i18n';
+import { ticketWords } from './ticket-words';
 import BottomSheet from './BottomSheet';
-import { INPUT_STYLE } from './chore-form-styles';
-import { memberInitials, memberInk } from '@/lib/family-avatar';
+import { FIELD } from './remote-styles';
+import PersonChip from './PersonChip';
 
 /** The most a reason may say; the hub cuts it here too. */
 export const REASON_MAX_CHARS = 80;
@@ -47,9 +48,9 @@ export default function AdjustTicketsSheet({
   const count = pickedMembers.length;
   const magnitude = Math.abs(amount);
   const giving = amount > 0;
-  const tickets = (n: number) => (n === 1 ? t('rewardsView.ticketCountSingular', { n }) : t('rewardsView.ticketCountPlural', { n }));
+  const tickets = (n: number) => (ticketWords(t, n, 'rewardsView'));
   const names = count <= NAMED_LIMIT
-    ? new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(pickedMembers.map((m) => m.name))
+    ? formatList(pickedMembers.map((m) => m.name), locale)
     : t('rewardsView.adjust.manyPeople', { count });
   // Taking more than someone has takes what they have: say so before the tap.
   // Someone with nothing has nothing to take, so with only such people picked
@@ -63,7 +64,7 @@ export default function AdjustTicketsSheet({
       ? null
       : short.length === 1
         ? t('rewardsView.adjust.shortOne', { name: short[0].name, n: balances[short[0].id] ?? 0 })
-        : t('rewardsView.adjust.shortMany', { names: new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(short.map((m) => m.name)) });
+        : t('rewardsView.adjust.shortMany', { names: formatList(short.map((m) => m.name), locale) });
   const canSubmit = count > 0 && amount !== 0 && !busy && !nothingToTake;
   const label = count === 0
     ? t('rewardsView.adjust.pickSomeone')
@@ -104,24 +105,15 @@ export default function AdjustTicketsSheet({
         {members.map((member) => {
           const on = picked.includes(member.id);
           return (
-            <button
+            <PersonChip
               key={member.id}
-              type="button"
-              className="press-scale"
+              member={member}
+              selected={on}
               onClick={() => togglePicked(member.id)}
               aria-pressed={on}
               data-testid={`adjust-member-${member.id}`}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6, padding: '7px 12px', minHeight: 44, borderRadius: 999,
-                border: `2px solid ${on ? member.color : 'transparent'}`,
-                background: on ? `color-mix(in srgb, ${member.color} 15%, transparent)` : 'var(--hs-bg-card)',
-                color: on ? 'var(--hs-text-primary)' : 'var(--hs-text-muted)', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-              }}
-            >
-              <span style={{ width: 18, height: 18, borderRadius: '50%', background: member.color, color: memberInk(member.color), fontSize: 10, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{memberInitials(member.name)}</span>
-              {member.name}
-              <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--hs-text-faint)', fontVariantNumeric: 'tabular-nums' }}>· {balances[member.id] ?? 0}</span>
-            </button>
+              trailing={<span style={{ fontSize: 12, fontWeight: 500, color: 'var(--hs-text-faint)', fontVariantNumeric: 'tabular-nums' }}>· {balances[member.id] ?? 0}</span>}
+            />
           );
         })}
       </div>
@@ -150,7 +142,7 @@ export default function AdjustTicketsSheet({
         }}
         placeholder={t('rewardsView.adjust.reasonPlaceholder')}
         maxLength={REASON_MAX_CHARS}
-        style={INPUT_STYLE}
+        style={FIELD}
       />
       <p style={{ margin: '6px 2px 14px', fontSize: 12, color: 'var(--hs-text-faint)', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
         <span>{trimmed ? t('rewardsView.adjust.reasonTrimmed', { max: REASON_MAX_CHARS }) : t('rewardsView.adjust.reasonHint')}</span>
@@ -171,7 +163,7 @@ export default function AdjustTicketsSheet({
         style={{
           width: '100%', minHeight: 50, borderRadius: 14, border: 'none', fontSize: 15, fontWeight: 700, cursor: canSubmit ? 'pointer' : 'default',
           background: canSubmit ? (giving ? 'var(--hs-success)' : 'var(--hs-danger)') : 'var(--hs-bg-card)',
-          color: canSubmit ? '#111' : 'var(--hs-text-faint)',
+          color: canSubmit ? (giving ? 'var(--hs-on-success)' : 'var(--hs-on-danger)') : 'var(--hs-text-faint)',
         }}
       >
         {label}

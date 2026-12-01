@@ -10,6 +10,7 @@ import os from 'os';
 const configState = vi.hoisted(() => ({ config: {} as Record<string, unknown>, failWrite: false }));
 vi.mock('@/lib/config', () => ({
   configRevision: (c: unknown) => `rev-${JSON.stringify(c).length}`,
+  readConfig: vi.fn(async () => configState.config),
   updateConfigAtomic: vi.fn(async (mutator: (c: unknown) => unknown) => {
     const next = await mutator(configState.config);
     if (configState.failWrite && next !== configState.config) throw new Error('disk full');
@@ -18,7 +19,7 @@ vi.mock('@/lib/config', () => ({
   }),
 }));
 
-import { moveLibraryFiles, renameLibraryFolder, LibraryMoveError, cleanFolderPath, cleanLibraryPath } from '@/lib/library-moves';
+import { moveLibraryFiles, pairLiveClips, renameLibraryFolder, LibraryMoveError, cleanFolderPath, cleanLibraryPath } from '@/lib/library-moves';
 
 let tmpDir: string;
 let origCwd: () => string;
@@ -142,6 +143,33 @@ describe('moveLibraryFiles', () => {
     expect(await exists('nature/b.jpg')).toBe(true);
   });
 
+  it('takes a Live Photo clip with its picture', async () => {
+    await seed('nature/IMG_1.jpg');
+    await seed('nature/IMG_1.live.mov');
+    await seed('nature/IMG_2.jpg');
+    await seed('trips/.keep');
+    const result = await moveLibraryFiles(['nature/IMG_1.jpg'], 'trips');
+    expect(result.moved).toEqual([
+      { from: 'nature/IMG_1.jpg', to: 'trips/IMG_1.jpg' },
+      { from: 'nature/IMG_1.live.mov', to: 'trips/IMG_1.live.mov' },
+    ]);
+    expect(await exists('nature/IMG_1.live.mov')).toBe(false);
+    expect(await exists('trips/IMG_1.live.mov')).toBe(true);
+  });
+
+  it('leaves a clip beside its picture when the picture has to stay', async () => {
+    await seed('nature/a.jpg');
+    await seed('nature/a.live.mov');
+    await seed('trips/.keep');
+    configState.config = { screens: [{ id: 's1', name: 'Hall', modules: [
+      { id: 'm1', type: 'photo-slideshow', config: { photoSource: { kind: 'library', folder: 'nature' } } },
+    ] }] };
+    const result = await moveLibraryFiles(['nature/a.jpg'], 'trips');
+    expect(result.moved).toEqual([]);
+    expect(result.kept.map((k) => k.path)).toEqual(['nature/a.jpg']);
+    expect(await exists('nature/a.live.mov')).toBe(true);
+  });
+
   it('moves a slideshow picture out while another stays, and counts only what the slideshow plays', async () => {
     await seed('nature/a.jpg');
     await seed('nature/clip.mp4');
@@ -188,6 +216,21 @@ describe('moveLibraryFiles', () => {
     await expect(moveLibraryFiles(['a.jpg'], '../etc')).rejects.toBeInstanceOf(LibraryMoveError);
     await seed('trips/rotation-mine.jpg');
     await expect(moveLibraryFiles(['trips/rotation-mine.jpg'], '')).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('makes a folder a slideshow plays but nobody has made yet, and no other', async () => {
+    // The Photo Frame template's folder, before anything was put in it.
+    configState.config = { screens: [{ id: 's1', name: 'Photo Frame', modules: [
+      { id: 'm1', type: 'photo-slideshow', config: { photoSource: { kind: 'library', folder: 'photos' } } },
+    ] }] };
+    await seed('a.jpg');
+    const result = await moveLibraryFiles(['a.jpg'], 'photos');
+    expect(result.moved).toEqual([{ from: 'a.jpg', to: 'photos/a.jpg' }]);
+    expect(await exists('photos/a.jpg')).toBe(true);
+
+    await seed('b.jpg');
+    await expect(moveLibraryFiles(['b.jpg'], 'elsewhere')).rejects.toMatchObject({ status: 404, code: 'library.folderGone' });
+    expect(await exists('elsewhere')).toBe(false);
   });
 });
 
@@ -245,5 +288,26 @@ describe('renameLibraryFolder', () => {
     expect(await exists('trips/a.jpg')).toBe(true);
     expect(await exists('summer')).toBe(false);
     expect((configState.config.screens as { backgroundImage: string }[])[0].backgroundImage).toBe('trips/a.jpg');
+  });
+});
+
+describe('pairLiveClips', () => {
+  it('renames each iPhone export to its picture\'s clip, and screens that played it follow', async () => {
+    await seed('trip/IMG_1.JPG');
+    await seed('trip/IMG_1.MOV');
+    await seed('trip/party.mov');
+    configState.config = { screens: [{ id: 's1', name: 'Hall', modules: [
+      { id: 'v', type: 'video', config: { videoUrl: '/api/backgrounds/serve?file=trip/IMG_1.MOV' } },
+    ] }] };
+    const result = await pairLiveClips('trip');
+    expect(result.paired).toEqual([{ from: 'trip/IMG_1.MOV', to: 'trip/IMG_1.live.mov' }]);
+    expect(await exists('trip/IMG_1.live.mov')).toBe(true);
+    expect(await exists('trip/IMG_1.MOV')).toBe(false);
+    expect(await exists('trip/party.mov')).toBe(true);
+    expect(result.rewritten).toBe(1);
+  });
+
+  it('refuses a folder that is not there', async () => {
+    await expect(pairLiveClips('nowhere')).rejects.toBeInstanceOf(LibraryMoveError);
   });
 });

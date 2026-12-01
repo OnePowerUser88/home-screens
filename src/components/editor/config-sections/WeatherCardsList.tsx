@@ -4,13 +4,14 @@ import { GripVertical } from 'lucide-react';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useSortableSensors } from '@/hooks/useDndSensors';
+import { dragEndIndices, useSortableSensors } from '@/hooks/useDndSensors';
 import { Switch } from '@/components/ui/Toggle';
 import { useTranslate } from '@/i18n';
 import type { FullscreenWeatherCard, FullscreenWeatherView } from '@/types/config';
 import {
   DEFAULT_FULLSCREEN_WEATHER_CARDS, isDefaultWeatherCards, offWeatherCards,
 } from '@/lib/fullscreen-weather-cards';
+import FieldHint from '@/components/ui/FieldHint';
 
 /** The editor's name for each card, under `configSections.fullscreen-weather`. */
 const CARD_LABEL: Record<FullscreenWeatherCard, string> = {
@@ -101,12 +102,8 @@ export function WeatherCardsList({ value, onChange, view }: WeatherCardsListProp
   const sensors = useSortableSensors();
   const off = offWeatherCards(value);
   const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const from = value.indexOf(active.id as FullscreenWeatherCard);
-    const to = value.indexOf(over.id as FullscreenWeatherCard);
-    if (from < 0 || to < 0) return;
-    onChange(arrayMove(value, from, to));
+    const move = dragEndIndices(event, value);
+    if (move) onChange(arrayMove(value, move.from, move.to));
   };
   const hint = view === 'forecast'
     ? t('configSections.fullscreen-weather.cardsHintForecast')
@@ -125,7 +122,7 @@ export function WeatherCardsList({ value, onChange, view }: WeatherCardsListProp
           {t('configSections.fullscreen-weather.cardsReset')}
         </button>
       </div>
-      <p className="text-[11px] text-hs-text-faint leading-relaxed">{hint}</p>
+      <FieldHint>{hint}</FieldHint>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={value} strategy={verticalListSortingStrategy}>
           <ul className="space-y-1" aria-label={t('configSections.fullscreen-weather.cards')}>

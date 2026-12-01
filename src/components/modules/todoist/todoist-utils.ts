@@ -1,9 +1,10 @@
 import type { TodoistConfig, TodoistGroupBy, TimeFormat } from '@/types/config';
 import { DEFAULT_LOCALE } from '@/i18n/manifest';
 import type { TranslateFn } from '@/i18n/types';
-import { formatTimeInTZ, isoDateInTZ, parseDateInTZ } from '@/lib/timezone';
-import { daysBetween, parseISODate } from '@/lib/todo-due-labels';
+import { formatTimeOfDay, isoDateInTZ, parseDateInTZ } from '@/lib/timezone';
+
 import { householdTimeFormat } from '@/lib/clock-time';
+import { parseIsoDate, isoDaysBetween } from '@/lib/iso-date';
 
 export interface TodoistTask {
   id: string;
@@ -99,7 +100,7 @@ export const DATE_GROUP_LABEL_KEYS: Record<DateGroupKey, string> = {
   overdue: 'todoist.groups.overdue',
   today: 'todoist.groups.today',
   tomorrow: 'todoist.groups.tomorrow',
-  thisWeek: 'todoist.groups.thisWeek',
+  thisWeek: 'lookAhead.thisWeek',
   upcoming: 'todoist.groups.upcoming',
   noDate: 'todoist.groups.noDate',
 };
@@ -149,7 +150,7 @@ export function dueDayKey(due: TodoistDue, timezone?: string): string {
  */
 export function dueDaysFromToday(due: TodoistTask['due'], now: Date, timezone?: string): number | null {
   if (!due) return null;
-  return daysBetween(isoDateInTZ(now, timezone), dueDayKey(due, timezone));
+  return isoDaysBetween(isoDateInTZ(now, timezone), dueDayKey(due, timezone));
 }
 
 export interface DueFormat {
@@ -189,9 +190,7 @@ export function formatDueDate(
   if (diff === 0) {
     const at = dueInstant(due, timezone);
     if (at) {
-      const hour12 = householdTimeFormat(timeFormat, locale) === '12h';
-      // Two-digit hours on a 24-hour clock ("09:05"), the HH:mm this label has always used.
-      const timeText = formatTimeInTZ(at, { timezone, locale, hour12 }, hour12 ? undefined : { hour: '2-digit' });
+      const timeText = formatTimeOfDay(at, { timeFormat: householdTimeFormat(timeFormat, locale), locale, timezone });
       return {
         text: t('todoist.dueDate.todayAtTime', { time: timeText }),
         color: '#f59e0b',
@@ -204,7 +203,7 @@ export function formatDueDate(
   }
   // A calendar day, not an instant: local midnight of the day key, formatted
   // with no zone, names the same day on any machine.
-  const day = parseISODate(dueDayKey(due, timezone));
+  const day = parseIsoDate(dueDayKey(due, timezone));
   if (!day) return { text: '', color: '' };
   if (diff <= 7) {
     return { text: day.toLocaleDateString(locale, { weekday: 'short' }), color: '#6b7280' };
@@ -400,4 +399,21 @@ export function buildTaskTree(tasks: TodoistTask[]): TaskNode[] {
   roots.forEach(attachChildren);
 
   return roots;
+}
+
+/** One drawn row of a task list: a task and how deep it sits under its parents. */
+export interface FlatTaskRow {
+  task: TodoistTask;
+  depth: number;
+}
+
+/**
+ * A task tree as the rows a list draws, parents before their children.
+ * Subtasks are left out when the module does not show them.
+ */
+export function flattenTaskTree(nodes: TaskNode[], withSubtasks: boolean, depth = 0): FlatTaskRow[] {
+  return nodes.flatMap((node) => [
+    { task: node.task, depth },
+    ...(withSubtasks ? flattenTaskTree(node.children, withSubtasks, depth + 1) : []),
+  ]);
 }

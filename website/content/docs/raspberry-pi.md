@@ -13,7 +13,7 @@ Everyday tasks on the Pi are done in the editor, listed first. The rest of this 
 ## Without a terminal
 
 - **Orientation:** Settings > Screen > Rotation & appearance. The picture turns straight away, no reboot.
-- **Update or roll back:** Settings > System & updates. **Check for Updates** installs the latest release; the list under **If an update caused trouble** goes back to any earlier one. Sometimes a big update needs a smaller one installed first. Home Screens offers that one, and then offers the big one when it is done. An earlier version that can no longer read your saved settings is listed but not offered. An update that changed the Pi's own setup says **Restart to finish the update** and offers **Restart now** until the device restarts.
+- **Update or roll back:** Settings > System & updates. **Check for updates** installs the latest release; the list under **If an update caused trouble** goes back to any earlier one. Sometimes a big update needs a smaller one installed first. Home Screens offers that one, and then offers the big one when it is done. An earlier version that can no longer read your saved settings is listed but not offered. An update that changed the Pi's own setup says **Restart to finish the update** and offers **Restart now** until the device restarts.
 - **Restart:** the same page has **Restart Home Screens** (a few seconds) and **Restart the whole device** (a minute or two).
 - **When something is wrong:** Settings > Status shows the display's state and the Pi's temperature, memory and storage, and its **Diagnostics bundle** button packs up logs and settings, with passwords and keys removed, for a bug report.
 - **Everything else** is in [Troubleshooting](/docs/troubleshooting), which starts every answer from the editor.
@@ -58,7 +58,7 @@ To set up a Pi as a display-only Pi pointing at an existing hub:
 ~/home-screens/scripts/install.sh --display-only --backend http://hub:3000 --display-id kitchen
 ```
 
-After install and reboot, the Pi contacts the hub and appears in the editor under **Settings > Displays** as waiting to be added. See the [Multi-display guide](/docs/multi-display).
+After install and reboot, the Pi contacts the hub and appears in the editor under **Settings > Displays** as waiting to be added. With a password set, adding it is also what lets it in. Its scripts (the hardware reporter, the self-update and the screen-power agent) need no key: the hub only checks that the display has been added. See the [Multi-display guide](/docs/multi-display).
 
 Once added, a display-only Pi keeps its own software up to date on its own: it checks the hub every hour and at every start, downloads updates only when the hub has a newer version, verifies the download before applying it, and keeps the previous version for rollback. A display that is awake and in use is never restarted to finish an update: it waits until the screen is asleep or, with no sleep schedule, the middle of the night in your home's time zone. Pis installed before this existed show a one-line setup command in the editor next to their display.
 
@@ -70,7 +70,7 @@ Once added, a display-only Pi keeps its own software up to date on its own: it c
 4. **Background service**: sets up `home-screens.service` to start automatically on boot (full install only)
 5. **Autologin**: configures the Pi to log in and launch the display without interaction
 6. **Plymouth boot splash**: installs the Home Screens-branded theme so the Pi boots through a clean splash instead of the rainbow, black screen, kiosk sequence. Display-only installs get the splash too
-7. **WiFi hardening** (full install only): applies reliability fixes for headless displays (infinite reconnect retries, connectivity watchdog, disabled suspend; see [Networking > WiFi reliability](/docs/networking#wi-fi-reliability))
+7. **Wi-Fi hardening** (full install only): applies reliability fixes for headless displays (infinite reconnect retries, connectivity watchdog, disabled suspend; see [Networking > Wi-Fi reliability](/docs/networking#wi-fi-reliability))
 8. **systemd-journal group** (full install only): adds the service user to `systemd-journal` so `journalctl -u home-screens` works without sudo and the diagnostics bundle can capture logs
 9. **Hardware reporter** (display-only Pis only): installs `/usr/local/bin/home-screens-reporter.sh`, the `home-screens-reporter.service` unit, and a 30-second timer that POSTs CPU load, temperature, throttling state, memory and disk usage, the display software version, and the installed versions of Chromium, labwc, kanshi and wlopm to the hub's `/api/display/hw-stats` endpoint. No token; the hub authorizes by checking the display ID against `config.displays`
 10. **SD card wear reduction** (full install only): keeps the system journal in memory instead of writing it to the card, removes the swap file and tunes the kernel instead, and disables background services a kiosk does not need
@@ -133,7 +133,7 @@ curl -X POST http://localhost:3000/api/system/rollback \
 
 Three things to know about these:
 
-- If you have set a password, both need a logged-in editor session. The display token used for `/api/display/*` commands is not accepted here.
+- If you have set a password, both need a logged-in editor session. The display key used for `/api/display/*` commands is not accepted here.
 - A success response means the job **started**, not that it finished. Watch progress with `journalctl -u home-screens -f`, or poll `/api/system/status`.
 - Calling either one while an upgrade is already running returns `409` and does nothing.
 
@@ -155,7 +155,8 @@ Home Screens draws the wall with programs from Raspberry Pi OS: Chromium, labwc,
 - On a hub this happens in the same step that checks the Pi's setup (`scripts/upgrade.sh setup-system`), after the update itself is in place. It never holds up or fails an update: an archive that cannot be reached, or a disk with no room to unpack Chromium, means the programs stay as they are until the next time. The Update window shows what it did.
 - Those programs are all running in the kiosk session, so a change needs a restart to take effect. After an update you started, **Settings > System & updates** says **Restart to finish the update**. An automatic update restarts the screen itself once the new version is up; it never restarts the whole device.
 - A display-only Pi does the same from its hourly check, but only while the hub says it may restart (the display's own sleep window, or the small hours for a display that never sleeps), and it restarts its screen right after. So a replaced Chromium never runs for hours under a page made for the old one.
-- **Settings > Status** shows, under **CPU & Thermal**, the installed versions of Chromium, labwc, kanshi and wlopm (**Display programs**) and when they were last checked for newer ones (**Programs checked**). With more than one display it shows the one picked at the top of the page; a display with no reporter of its own, such as the hub's own screen, shows the hub's values, marked **Hub (local)**.
+- A hub also brings Node.js (`HUB_RUNTIME_PACKAGES` in `scripts/lib/common.sh`) to the newest release of the major version it already runs, in the same apt request, so its time zone rules stay current. Without it a hub keeps the time zone data of the Node it was installed with, and events in a zone that has since changed its rules show an hour out. Node is not a kiosk program: the service restart that ends every update picks it up, and it never asks for a wall restart. **Settings > Status** shows the version of that data as **Time zone data** on the **Server** card.
+- **Settings > Status** shows, under **CPU & thermal**, the installed versions of Chromium, labwc, kanshi and wlopm (**Display programs**) and when they were last checked for newer ones (**Programs checked**). With more than one display it shows the one picked at the top of the page; a display with no reporter of its own, such as the hub's own screen, shows the hub's values, marked **Hub (local)**.
 - Should a version in the archive turn out bad, a release can hold a program back (`SYSTEM_PACKAGE_HOLDS` in `scripts/lib/common.sh`, with a copy in `scripts/kiosk-update-privileged.sh` for display-only Pis); the next release that drops it from the list releases the hold. Holds you set yourself with `apt-mark` are left alone.
 
 ## Changing orientation from the command line

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { lookupKey } from '@/i18n/fallback';
-import { buildModuleDeleteConfirm, buildScreenDeleteConfirm } from '@/lib/delete-confirmations';
+import { buildDeleteConfirm, buildLibraryDeleteConfirm, buildModuleDeleteConfirm, buildScreenDeleteConfirm } from '@/lib/delete-confirmations';
 import editor from '@/translations/en-US/editor.json';
 import core from '@/translations/en-US/core.json';
 import type { Dictionary } from '@/i18n/types';
@@ -42,12 +42,21 @@ describe('buildScreenDeleteConfirm', () => {
 
   it('names the buttons that open the screen, since they go with it', () => {
     for (const count of [0, 1, 4]) {
-      const built = buildScreenDeleteConfirm({ name: 'Recipe Book', modules: modules(count) }, t, tCore, ['Meal Planner on Kitchen']);
+      const built = buildScreenDeleteConfirm({ name: 'Recipe Book', modules: modules(count) }, t, tCore, { names: ['Meal Planner on Kitchen'], count: 1 });
       expect(built.message).toContain('Meal Planner on Kitchen has a button that opens this screen');
       expect(built.message.toLowerCase()).toContain('undo');
       expect(built.message).not.toMatch(/\{\w+\}/);
     }
-    expect(buildScreenDeleteConfirm({ name: 'R', modules: modules(4) }, t, tCore, ['X on Y']).message).toContain('4 modules');
+    expect(buildScreenDeleteConfirm({ name: 'R', modules: modules(4) }, t, tCore, { names: ['X on Y'], count: 1 }).message).toContain('4 modules');
+  });
+
+  it('says "buttons" when more than one module opens the screen', () => {
+    const several = buildScreenDeleteConfirm({ name: 'R', modules: modules(1) }, t, tCore, { names: ['Clock on Hall', 'Meals on Kitchen'], count: 2 });
+    expect(several.message).toContain('Clock on Hall, Meals on Kitchen have buttons that open this screen');
+    expect(several.message).toContain('1 module');
+    // Two of the same module on one screen are named once, but still two buttons.
+    const twins = buildScreenDeleteConfirm({ name: 'R', modules: [] }, t, tCore, { names: ['Clock on Hall (2)'], count: 2 });
+    expect(twins.message).toContain('Clock on Hall (2) have buttons that open this screen');
   });
 
   it('resolves every string it returns, leaving no raw key behind', () => {
@@ -90,5 +99,44 @@ describe('one verb for one action', () => {
     const source = readFileSync('src/components/editor/ScreenTabs.tsx', 'utf8');
     expect(source).not.toContain('actions.remove');
     expect(source.match(/buildScreenDeleteConfirm\(/g) ?? []).toHaveLength(2);
+  });
+});
+
+describe('buildDeleteConfirm', () => {
+  it('asks with the verb, quotes the name in curly quotes, and answers with the same verb', () => {
+    expect(buildDeleteConfirm({ verb: 'delete', name: 'Kitchen', consequence: 'Its 4 modules go with it.' }, tCore)).toEqual({
+      title: 'Delete “Kitchen”?',
+      message: 'Its 4 modules go with it.',
+      confirmLabel: 'Delete',
+      variant: 'danger',
+    });
+    expect(buildDeleteConfirm({ verb: 'remove', name: 'School', consequence: 'x' }, tCore).title).toBe('Remove “School”?');
+    expect(buildDeleteConfirm({ verb: 'clear', name: 'Breakfast', consequence: 'x' }, tCore).confirmLabel).toBe('Clear');
+  });
+
+  it('takes a whole question for something with no name, and a fuller answer when given', () => {
+    const built = buildDeleteConfirm({ verb: 'remove', question: 'Remove 3 done items?', consequence: 'x', confirmLabel: 'Remove items' }, tCore);
+    expect(built.title).toBe('Remove 3 done items?');
+    expect(built.confirmLabel).toBe('Remove items');
+  });
+
+  it('has a shared title for every verb', () => {
+    for (const verb of ['delete', 'remove', 'clear'] as const) {
+      expect(lookupKey(core as Dictionary, `confirm.${verb}Title`), verb).toContain('“{name}”');
+      expect(lookupKey(core as Dictionary, `actions.${verb}`), verb).toBeTruthy();
+    }
+  });
+});
+
+describe('buildLibraryDeleteConfirm', () => {
+  it('names one picture, and counts several', () => {
+    expect(buildLibraryDeleteConfirm(['IMG_1234.JPG'], t, tCore).title).toBe('Delete “IMG_1234.JPG”?');
+    expect(buildLibraryDeleteConfirm(['a.jpg', 'b.jpg', 'c.jpg'], t, tCore).title).toBe('Delete 3 files?');
+  });
+
+  it('says a Live Photo clip goes with its picture', () => {
+    expect(buildLibraryDeleteConfirm(['IMG_1.JPG'], t, tCore, 1).message).toMatch(/Its Live Photo clip goes with it\.$/);
+    expect(buildLibraryDeleteConfirm(['a.jpg', 'b.jpg'], t, tCore, 2).message).toMatch(/Their Live Photo clips go with them\.$/);
+    expect(buildLibraryDeleteConfirm(['a.jpg'], t, tCore).message).not.toMatch(/Live Photo/);
   });
 });

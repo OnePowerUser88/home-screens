@@ -4,7 +4,9 @@ import type { FamilyMember } from '@/types/family';
 
 import React from 'react';
 import { Ticket } from 'lucide-react';
-import { memberInitials, memberInk } from '@/lib/family-avatar';
+import { memberInk } from '@/lib/family-avatar';
+import { WallButton } from '@/components/modules/shared/WallButton';
+import { MemberGlyph } from '../../shared/MemberBadge';
 
 
 interface MemberPickerProps {
@@ -46,7 +48,7 @@ export default function MemberPicker({ members, balances, selectedId, onSelect, 
         const balance = balances[member.id] ?? 0;
 
         return (
-          <button
+          <WallButton
             key={member.id}
             data-testid="fcc-store-chip"
             onClick={() => onSelect(member.id)}
@@ -86,7 +88,7 @@ export default function MemberPicker({ members, balances, selectedId, onSelect, 
                 color: memberInk(member.color),
               }}
             >
-              {memberInitials(member.name)}
+              <MemberGlyph member={member} size={Math.round(avatar * 0.57)} />
             </span>
 
             <span style={{ fontSize: nameSize, fontWeight: 700, lineHeight: 1.1, whiteSpace: 'nowrap' }}>
@@ -108,7 +110,7 @@ export default function MemberPicker({ members, balances, selectedId, onSelect, 
               <Ticket size={balanceSize} strokeWidth={2} aria-hidden="true" />
               {balance}
             </span>
-          </button>
+          </WallButton>
         );
       })}
     </div>

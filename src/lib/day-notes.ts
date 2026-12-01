@@ -1,6 +1,9 @@
+import { addDays } from 'date-fns';
 import { DAY_NOTES_LIMITS, type DayNote, type DayNotesData } from '@/types/day-notes';
+import { addIsoDays, isIsoDate } from './iso-date';
 import { localISODate } from './timezone';
 import { RefusalError, type RefusalParams } from './refusal';
+import { oneLineText, textLength } from './text-length';
 
 /**
  * The rules for calendar day notes, shared by the API, the phone's optimistic
@@ -36,39 +39,6 @@ export type DayNotes = Readonly<Record<string, readonly string[]>>;
 export const NO_DAY_NOTES: DayNotes = Object.freeze({});
 const NONE: readonly string[] = Object.freeze([]);
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** A real calendar day spelled `YYYY-MM-DD` (rejects 2026-02-30). */
-export function isIsoDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !ISO_DATE.test(value)) return false;
-  const [y, m, d] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d));
-  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
-}
-
-/** `iso` moved by `days`, counted on the calendar (no clock, so no daylight-saving drift). */
-export function addIsoDays(iso: string, days: number): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d + days));
-  return date.toISOString().slice(0, 10);
-}
-
-/** One line of plain words: trimmed, every run of spaces and line breaks made one space. */
-export function normalizeDayNoteText(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-/** Characters as people count them: an emoji is one, not the two code units JavaScript sees. */
-export function dayNoteLength(text: string): number {
-  return Array.from(text).length;
-}
-
-/** `text` cut to the cap, counted the way `dayNoteLength` counts. */
-export function clampDayNoteText(text: string): string {
-  const chars = Array.from(text);
-  return chars.length <= DAY_NOTES_LIMITS.maxTextLength ? text : chars.slice(0, DAY_NOTES_LIMITS.maxTextLength).join('');
-}
-
 /** Each day's note texts, in the order they were written: what the calendar views read. */
 export function indexDayNotes(notes: readonly DayNote[]): DayNotes {
   if (notes.length === 0) return NO_DAY_NOTES;
@@ -86,10 +56,16 @@ export function dayNotesFor(notes: DayNotes | undefined, date: Date): readonly s
   return notes?.[localISODate(date)] ?? NONE;
 }
 
-/** True when any of `dates` has a note: a calendar with no events but a note in view still draws its view. */
-export function hasDayNoteIn(notes: DayNotes, dates: readonly Date[]): boolean {
+/**
+ * True when a day from `start` up to, not including, `end` has a note: a
+ * calendar with no events but a note on a day it draws still draws its view.
+ */
+export function hasDayNoteInWindow(notes: DayNotes, start: Date, end: Date): boolean {
   if (notes === NO_DAY_NOTES) return false;
-  return dates.some((date) => notes[localISODate(date)] !== undefined);
+  for (let day = start; day < end; day = addDays(day, 1)) {
+    if (notes[localISODate(day)] !== undefined) return true;
+  }
+  return false;
 }
 
 /** The notes written for one day, in order. */
@@ -99,8 +75,8 @@ export function notesOnDay(data: DayNotesData, date: string): DayNote[] {
 
 function checkWords(text: unknown): string {
   if (typeof text !== 'string') throw new DayNotesError(400, 'dayNotes.textRequired', 'A day note needs some words.');
-  const words = normalizeDayNoteText(text);
-  if (dayNoteLength(words) > DAY_NOTES_LIMITS.maxTextLength) {
+  const words = oneLineText(text);
+  if (textLength(words) > DAY_NOTES_LIMITS.maxTextLength) {
     throw new DayNotesError(400, 'dayNotes.textTooLong', `Keep it to ${DAY_NOTES_LIMITS.maxTextLength} letters or fewer.`, { max: DAY_NOTES_LIMITS.maxTextLength });
   }
   return words;
@@ -178,7 +154,7 @@ export function validateDayNotesData(raw: unknown): string | null {
     ids.add(note.id);
     if (!isIsoDate(note.date)) return `${where}: "${String(note.date)}" is not a day`;
     if (typeof note.text !== 'string' || !note.text.trim()) return `${where} has no words`;
-    if (dayNoteLength(note.text) > DAY_NOTES_LIMITS.maxTextLength) return `${where} is longer than ${DAY_NOTES_LIMITS.maxTextLength} characters`;
+    if (textLength(note.text) > DAY_NOTES_LIMITS.maxTextLength) return `${where} is longer than ${DAY_NOTES_LIMITS.maxTextLength} characters`;
     const count = (perDay.get(note.date) ?? 0) + 1;
     if (count > DAY_NOTES_LIMITS.maxPerDay) return `Day notes: ${note.date} has more than ${DAY_NOTES_LIMITS.maxPerDay} notes`;
     perDay.set(note.date, count);

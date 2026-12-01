@@ -45,7 +45,7 @@ import { useScaledFontSize } from '@/hooks/useScaledFontSize';
 import { formatClockTime } from '@/lib/clock-time';
 import { resolveFontStack } from '@/lib/font-registry';
 import { hyphenateSubjectName, SUBJECT_BREAK_MARKS } from '@/lib/timetable-subjects';
-import { parseISODate } from '@/lib/todo-due-labels';
+import { parseIsoDate } from '@/lib/iso-date';
 import { pickPillTextColor } from '@/lib/calendar-color';
 import { dayMonthPattern, formatDateSync, fullDatePattern, useFormattingLocale, useLocale, useTranslate } from '@/i18n';
 import ModuleWrapper from '../ModuleWrapper';
@@ -112,7 +112,7 @@ export default function TimetableDayModule({ config, style, timezone, timeFormat
     [contexts, day],
   );
 
-  const clock = useCallback((time: string) => formatClockTime(time, timeFormat), [timeFormat]);
+  const clock = useCallback((time: string) => formatClockTime(time, timeFormat, formatting), [timeFormat, formatting]);
 
   // The heading is the one the Style panel's title control writes.
   const heading = style.title?.trim() ?? '';
@@ -129,7 +129,7 @@ export default function TimetableDayModule({ config, style, timezone, timeFormat
   // "10:15 AM" and not "07:50".
   const dayTitle = useMemo(() => {
     if (!day) return '';
-    const date = parseISODate(day.date);
+    const date = parseIsoDate(day.date);
     if (!date) return day.date;
     // The pill already names the day when it is not today or tomorrow, so the
     // title carries the date alone rather than the weekday twice.
@@ -143,7 +143,7 @@ export default function TimetableDayModule({ config, style, timezone, timeFormat
     if (!day) return '';
     if (day.labelKind === 'today') return t('timetable.today');
     if (day.labelKind === 'tomorrow') return t('timetable.tomorrow');
-    const date = parseISODate(day.date);
+    const date = parseIsoDate(day.date);
     return date ? formatDateSync(date, 'EEEE', { locale: formatting }) : '';
   }, [day, t, formatting]);
 
@@ -151,13 +151,13 @@ export default function TimetableDayModule({ config, style, timezone, timeFormat
     if (!day) return '';
     if (day.labelKind === 'today') return t('timetable.packToday');
     if (day.labelKind === 'tomorrow') return t('timetable.packTonight');
-    const date = parseISODate(day.date);
+    const date = parseIsoDate(day.date);
     return t('timetable.packFor', { day: date ? formatDateSync(date, 'EEEE', { locale: formatting }) : '' });
   }, [day, t, formatting]);
 
   const packSub = useMemo(() => {
     if (!day) return '';
-    const date = parseISODate(day.date);
+    const date = parseIsoDate(day.date);
     return t('timetable.packSub', { date: date ? formatDateSync(date, fullDatePattern(formatting, 'long'), { locale: formatting }) : '' });
   }, [day, t, formatting]);
 
@@ -180,9 +180,9 @@ export default function TimetableDayModule({ config, style, timezone, timeFormat
       packSub: packSub.length,
       nothing: t('timetable.bringNothing').length,
       time: Math.max(5, ...times),
-      tick: Math.max(0, ...axisTicks60.ticks.map((tick) => tickLabel(tick, timeFormat).length)),
+      tick: Math.max(0, ...axisTicks60.ticks.map((tick) => tickLabel(tick, timeFormat, formatting).length)),
     };
-  }, [rows, clock, t, packTitle, packSub, axisTicks60, timeFormat]);
+  }, [rows, clock, t, packTitle, packSub, axisTicks60, timeFormat, formatting]);
 
   // The course this person is mostly in, so only the lessons in another one
   // carry a badge, as on the Week card.
@@ -210,19 +210,20 @@ export default function TimetableDayModule({ config, style, timezone, timeFormat
     return [...seen.values()];
   }, [rows, locale, usualCourses, shown]);
 
+  // The heading's band, worked out once: the fit below leaves room for it
+  // and the heading itself is drawn at its size.
+  const headingBand = useMemo(
+    () => (heading
+      ? resolveHeading({ width: moduleBox.width, height: moduleBox.height, cardCount: rows.length + 2, stacked: orientation === 'rows', inset }, detail, style.titleFontSize)
+      : { fontPx: 0, bandPx: 0 }),
+    [heading, moduleBox.width, moduleBox.height, rows.length, orientation, inset, detail, style.titleFontSize],
+  );
+
   const fitInput = useMemo<DayFitInput>(() => {
-    const box = {
-      width: moduleBox.width,
-      height: moduleBox.height,
-      cardCount: rows.length + 2,
-      stacked: orientation === 'rows',
-      inset,
-    };
-    const band = heading ? resolveHeading(box, detail, style.titleFontSize) : { fontPx: 0, bandPx: 0 };
     return {
       width: moduleBox.width,
       height: moduleBox.height,
-      bandPx: band.bandPx,
+      bandPx: headingBand.bandPx,
       inset,
       orientation,
       rowCount: rows.length,
@@ -238,11 +239,7 @@ export default function TimetableDayModule({ config, style, timezone, timeFormat
       hasCare: rows.some((row) => row.care !== undefined),
       hasWeekLetter: rows.some((row) => row.weekLetter !== undefined),
     };
-  }, [moduleBox.width, moduleBox.height, rows, orientation, inset, heading, detail, style.titleFontSize, axisTicks60, lessons, shown, words, timeFormat]);
-
-  const headingBand = heading
-    ? resolveHeading({ width: moduleBox.width, height: moduleBox.height, cardCount: rows.length + 2, stacked: orientation === 'rows', inset }, detail, style.titleFontSize)
-    : { fontPx: 0, bandPx: 0 };
+  }, [moduleBox.width, moduleBox.height, rows, orientation, inset, headingBand.bandPx, detail, axisTicks60, lessons, shown, words, timeFormat]);
 
   // One size for the whole day, then Text size and the pixel floor on top of
   // it, then whatever the rows have to give up to draw at that size.
@@ -272,11 +269,12 @@ export default function TimetableDayModule({ config, style, timezone, timeFormat
       base: fontSize,
       timeFormat,
       locale,
+      formattingLocale: formatting,
       detail,
       shed,
       inset,
     }),
-    [style.backgroundColor, style.textColor, fontSize, timeFormat, locale, detail, shed, inset],
+    [style.backgroundColor, style.textColor, fontSize, timeFormat, locale, formatting, detail, shed, inset],
   );
 
   const persons = useMemo<DayPerson[]>(

@@ -4,8 +4,12 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useTranslate } from '@/i18n';
 import { editorFetch, isSessionExpired } from '@/lib/editor-fetch';
 import { logger } from '@/lib/logger';
-import { deleteLibraryImage, usageNames, type DirectoryInfo, invalidateLibraryReads, uploadLibraryFiles } from '@/lib/library-client';
+import { deleteLibraryImage, libraryFileFromServeUrl, usageNames, type DirectoryInfo, invalidateLibraryReads, uploadLibraryFiles, uploadFailureText } from '@/lib/library-client';
+import { fileNameOf } from '@/lib/media-paths';
+import { buildLibraryDeleteConfirm } from '@/lib/delete-confirmations';
+import { useConfirmStore } from '@/stores/confirm-store';
 import type { MediaListItem } from '@/types/config';
+import { refusalSentence } from '@/lib/hub-request';
 
 const log = logger('useImageLibrary');
 
@@ -47,6 +51,8 @@ interface UseImageLibraryReturn {
   /** Uploads every picked file into the selected folder and resolves with
    *  the serve URLs that landed, so a picker can select what it just added. */
   handleUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<string[]>;
+  /** Asks first, in the same words as Settings > Pictures & videos: a
+   *  family photo is never one stray click from gone. */
   handleDeleteImage: (imageUrl: string) => Promise<void>;
   handleCreateFolder: () => Promise<void>;
   handleDeleteFolder: () => Promise<void>;
@@ -61,6 +67,7 @@ interface UseImageLibraryReturn {
 
 export function useImageLibrary({ initialDirectory }: UseImageLibraryOptions): UseImageLibraryReturn {
   const t = useTranslate('core');
+  const tEditor = useTranslate('editor');
   const [directories, setDirectories] = useState<DirectoryInfo[]>([]);
   const [selectedDir, setSelectedDir] = useState(initialDirectory);
   const [items, setItems] = useState<MediaListItem[]>([]);
@@ -138,12 +145,15 @@ export function useImageLibrary({ initialDirectory }: UseImageLibraryOptions): U
 
     setUploading(true);
     setError(null);
-    const { uploaded, error } = await uploadLibraryFiles(fileList, selectedDir, (i, total) => {
-      setUploadProgress(t('status.uploadingCount', { current: i + 1, total }));
+    const { uploaded, unplayable, errors } = await uploadLibraryFiles(fileList, selectedDir, {
+      onProgress: (i, total) => setUploadProgress(t('status.uploadingCount', { current: i + 1, total })),
     });
-    const hadError = error !== null;
+    const hadError = errors.length > 0 || unplayable.length > 0;
     const hadSuccess = uploaded.length > 0;
-    if (error) setError(error.message ?? t('errors.uploadFailed'));
+    // A video the wall cannot play stayed behind: say which, and why.
+    const notes = unplayable.map((name) => tEditor('settings.mediaPage.wontPlay', { name }));
+    for (const e of errors) notes.push(uploadFailureText(e, t, t('errors.uploadFailedFor', { name: e.file })));
+    if (notes.length > 0) setError(notes.join(' '));
 
     setUploading(false);
     setUploadProgress('');
@@ -155,9 +165,12 @@ export function useImageLibrary({ initialDirectory }: UseImageLibraryOptions): U
       fetchDirectories();
     }
     return uploaded;
-  }, [selectedDir, fetchImages, fetchDirectories, t]);
+  }, [selectedDir, fetchImages, fetchDirectories, t, tEditor]);
 
   const handleDeleteImage = useCallback(async (imageUrl: string) => {
+    const file = libraryFileFromServeUrl(imageUrl);
+    const clips = items.some((item) => item.url === imageUrl && item.liveUrl) ? 1 : 0;
+    if (!(await useConfirmStore.getState().confirm(buildLibraryDeleteConfirm([file ? fileNameOf(file) : imageUrl], tEditor, t, clips)))) return;
     setDeletingImage(imageUrl);
     try {
       const res = await deleteLibraryImage(imageUrl);
@@ -180,7 +193,7 @@ export function useImageLibrary({ initialDirectory }: UseImageLibraryOptions): U
       if (!isSessionExpired(err)) setError(t('errors.deleteImageFailed'));
     }
     setDeletingImage(null);
-  }, [fetchDirectories, t]);
+  }, [fetchDirectories, items, t, tEditor]);
 
   const handleCreateFolder = useCallback(async () => {
     if (!newFolderName.trim()) return;
@@ -202,7 +215,7 @@ export function useImageLibrary({ initialDirectory }: UseImageLibraryOptions): U
         setSelectedDir(data.path);
       } else {
         const data = await res.json();
-        setError(data.error || t('errors.createFolderFailed'));
+        setError(refusalSentence(data, t) ?? t('errors.createFolderFailed'));
       }
     } catch {
       setError(t('errors.createFolderFailed'));
@@ -228,7 +241,7 @@ export function useImageLibrary({ initialDirectory }: UseImageLibraryOptions): U
         invalidateLibraryReads();
       } else {
         const data = await res.json();
-        setError(data.error || t('errors.deleteFolderFailed'));
+        setError(refusalSentence(data, t) ?? t('errors.deleteFolderFailed'));
       }
     } catch {
       setError(t('errors.deleteFolderFailed'));

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useTranslate } from '@/i18n';
 import HomeScreensLogo from '@/components/brand/HomeScreensLogo';
 import { RESET_COMMAND, AUTH_FILE } from '@/lib/password-reset';
+import { settingsPlaceText } from '@/lib/settings-route';
 
 /**
  * Turn a login failure into a sentence in the reader's language.
@@ -34,11 +35,31 @@ function messageForFailure(
     : t('login.loginFailed');
 }
 
+/**
+ * Where to go after signing in: a page on this hub, or the editor.
+ *
+ * The address is resolved the way the browser will resolve it and then
+ * compared, because a prefix test is not enough: `/\other.example` and a
+ * path with a tab in it both start with one slash and both leave the hub.
+ */
+function safeReturnPath(raw: string | null): string {
+  if (!raw || typeof window === 'undefined') return '/editor';
+  try {
+    const target = new URL(raw, window.location.origin);
+    if (target.origin !== window.location.origin) return '/editor';
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return '/editor';
+  }
+}
+
+/** How often a turned-away browser asks whether it is allowed again. */
+const RESTRICTED_RECHECK_MS = 30_000;
+
 function LoginForm() {
   const t = useTranslate('core');
   const searchParams = useSearchParams();
-  const rawFrom = searchParams.get('from') || '/editor';
-  const from = rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/editor';
+  const from = safeReturnPath(searchParams.get('from'));
 
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
@@ -71,6 +92,22 @@ function LoginForm() {
     }
     checkStatus();
   }, [from]);
+
+  // While this address is turned away, keep asking: once a grown-up adds it
+  // (the screen plugged into the hub, after "Add it and save"), go back to
+  // the page it was sent here from. Nobody is at that screen's keyboard.
+  useEffect(() => {
+    if (!ipRestricted) return;
+    const timer = setInterval(async () => {
+      try {
+        const data = await (await fetch('/api/auth/status')).json();
+        if (!data.ipRestricted) window.location.href = from;
+      } catch {
+        // The hub is restarting or unreachable; ask again next time.
+      }
+    }, RESTRICTED_RECHECK_MS);
+    return () => clearInterval(timer);
+  }, [ipRestricted, from]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -184,7 +221,7 @@ function LoginForm() {
               <p className="text-xs text-hs-text-faint">
                 {t('login.forgotPassword.fallback', { file: AUTH_FILE })}
               </p>
-              <p className="text-xs text-hs-text-faint">{t('login.forgotPassword.after')}</p>
+              <p className="text-xs text-hs-text-faint">{t('login.forgotPassword.after', { place: settingsPlaceText(t, 'security') })}</p>
             </div>
           </details>
         )}

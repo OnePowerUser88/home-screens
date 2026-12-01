@@ -35,7 +35,7 @@ const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)
 function renderFields(use: 'stream' | 'background', photoSource: PhotoSource, extra: Record<string, unknown> = {}) {
   const onChange = vi.fn();
   const view = render(wrap(<PhotoSourceFields use={use} value={{ photoSource, ...extra }} onChange={onChange} />));
-  const sourceSelect = () => screen.getByDisplayValue(/^Library|Immich|iCloud|OneDrive|Unsplash|NASA/) as HTMLSelectElement;
+  const sourceSelect = () => screen.getByDisplayValue(/^Pictures & videos|Immich|iCloud|OneDrive|Unsplash|NASA/) as HTMLSelectElement;
   return { onChange, view, sourceSelect };
 }
 
@@ -47,13 +47,32 @@ describe('PhotoSourceFields', () => {
     const { sourceSelect } = renderFields(use, { kind: 'library', folder: '' });
     await settle();
     expect(Array.from(sourceSelect().options).map((o) => o.text)).toEqual([
-      'Library',
+      'Pictures & videos',
       'Immich',
       'iCloud shared album',
       'OneDrive (needs setting up)',
       'Unsplash (needs a free key)',
       'NASA picture of the day',
+      'Paintings from museums',
     ]);
+  });
+
+  it.each([
+    ['an artist', { kind: 'art', artist: 'Claude' }, 'Claude', 'Claude Monet, Paul Cézanne'],
+    ['search words', { kind: 'unsplash', query: 'mountain' }, 'mountain', 'mountain lake'],
+  ] as Array<[string, PhotoSource, string, string]>)('keeps a space typed at the end of %s, so a second word can follow', async (_name, start, first, full) => {
+    // The panel shows what was saved, as the editor does: each keystroke goes out and comes back in.
+    function Panel() {
+      const [value, setValue] = React.useState<{ photoSource?: unknown }>({ photoSource: start });
+      return <PhotoSourceFields use="stream" value={value} onChange={(patch) => setValue((v) => ({ ...v, ...patch }))} />;
+    }
+    render(wrap(<Panel />));
+    await settle();
+    const box = screen.getByDisplayValue(first) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: `${first} ` } });
+    expect(box.value).toBe(`${first} `);
+    fireEvent.change(box, { target: { value: full } });
+    expect(box.value).toBe(full);
   });
 
   it('starts a fresh source when the kind changes', async () => {
@@ -76,12 +95,12 @@ describe('PhotoSourceFields', () => {
   it('has no per-refresh count for a library folder, which plays all of itself', async () => {
     renderFields('stream', { kind: 'library', folder: '' });
     await settle();
-    expect(labels()).not.toContain('Photos per Refresh');
+    expect(labels()).not.toContain('Photos per refresh');
     cleanup();
     secrets.status = { immich_url: true, immich_api_key: true };
     renderFields('stream', { kind: 'immich' }, { count: 80 });
     await settle();
-    expect(labels()).toContain('Photos per Refresh');
+    expect(labels()).toContain('Photos per refresh');
   });
 
   it('holds an Unsplash count to one request of 30', async () => {

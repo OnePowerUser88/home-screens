@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import Toggle from '@/components/ui/Toggle';
 import ColorPicker from '@/components/ui/ColorPicker';
 import LabeledField from '@/components/ui/LabeledField';
@@ -8,6 +8,7 @@ import LabeledInput from '@/components/ui/LabeledInput';
 import LabeledSelect from '@/components/ui/LabeledSelect';
 import { INPUT_CLASS } from '@/components/ui/input-classes';
 import ViewSelect from '@/components/editor/ViewSelect';
+import DateFormatField from './DateFormatField';
 import TimezoneSelect from '@/components/editor/TimezoneSelect';
 import { useModuleConfig } from '@/hooks/useModuleConfig';
 import { useTZClock } from '@/hooks/useTZClock';
@@ -20,22 +21,10 @@ import { clockDatePattern } from '@/components/modules/clock/date-pattern';
 import { clockHourFormat } from '@/components/modules/clock/hour-format';
 import type { ModuleInstance, ClockView, ClockHourFormat, WorldClockZone, ElapsedFormat, ElapsedPrecision } from '@/types/config';
 import { useHouseholdTimeFormat } from '@/hooks/useHouseholdTimeFormat';
+import IconButton from '@/components/ui/IconButton';
 
 // 50d 20h 13m 42s — a fixed sample duration (not tied to real time) used to
 // preview the elapsed format/precision combo the admin has selected.
-/** Three patterns that cover the shapes people ask for, shown with today's
- *  date next to them so "EEEE" stops being a guess. */
-const CUSTOM_DATE_EXAMPLES = ['EEEE, MMMM d', 'EEE d MMM', 'd/M/yyyy'];
-
-/** The example in the household's language, so a French editor sees "lundi", not "Monday". */
-function safeFormat(pattern: string, now: Date, locale: string, t: (key: string) => string): string {
-  try {
-    return formatDateSync(now, pattern, { locale });
-  } catch {
-    return t('configSections.clock.invalidFormat');
-  }
-}
-
 const SAMPLE_ELAPSED_MS =
   50 * 24 * 60 * 60 * 1000 +
   20 * 60 * 60 * 1000 +
@@ -47,10 +36,10 @@ const SAMPLE_ELAPSED_MS =
 /** Which config fields are relevant for each view */
 const VIEW_FIELDS: Record<ClockView, Set<string>> = {
   classic:     new Set(['hourFormat', 'showSeconds', 'showDate', 'dateFormat', 'weekDay']),
-  digital:     new Set(['hourFormat', 'showSeconds', 'accentColor']),
+  digital:     new Set(['hourFormat', 'showAmPm', 'showSeconds', 'accentColor']),
   analog:      new Set(['showSeconds', 'showNumerals', 'accentColor']),
   minimal:     new Set(['hourFormat', 'showAmPm']),
-  flip:        new Set(['hourFormat', 'showSeconds', 'animateFlip', 'accentColor']),
+  flip:        new Set(['hourFormat', 'showAmPm', 'showSeconds', 'animateFlip', 'accentColor']),
   word:        new Set(['showDate', 'dateFormat']),
   binary:      new Set(['hourFormat', 'showSeconds', 'accentColor']),
   vertical:    new Set(['hourFormat', 'showSeconds']),
@@ -58,7 +47,7 @@ const VIEW_FIELDS: Record<ClockView, Set<string>> = {
   progress:    new Set(['hourFormat', 'showSeconds', 'accentColor']),
   fuzzy:       new Set(['showDate', 'dateFormat']),
   world:       new Set(['hourFormat', 'showSeconds', 'worldZones']),
-  'dot-matrix': new Set(['hourFormat', 'showSeconds', 'showDate', 'dateFormat', 'weekDay', 'accentColor']),
+  'dot-matrix': new Set(['hourFormat', 'showAmPm', 'showSeconds', 'showDate', 'dateFormat', 'weekDay', 'accentColor']),
   radial:      new Set(['hourFormat', 'showSeconds', 'accentColor']),
   arc:         new Set(['hourFormat', 'showSeconds', 'showDate', 'dateFormat', 'accentColor']),
   neon:        new Set(['hourFormat', 'showSeconds', 'showDate', 'dateFormat', 'weekDay', 'accentColor']),
@@ -101,6 +90,8 @@ export function ClockConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
   const householdTimeFormat = useHouseholdTimeFormat(useEditorStore((s) => s.config?.settings?.timeFormat));
   const hourFormat = clockHourFormat(c);
   const householdLabel = t(householdTimeFormat === '24h' ? 'configSections.clock.hourFormat24h' : 'configSections.clock.hourFormat12h');
+  // The clock's own choice, or the household's when it follows it.
+  const shownHourFormat = c.hourFormat === '12h' || c.hourFormat === '24h' ? c.hourFormat : householdTimeFormat;
 
   const VIEWS: { value: ClockView; label: string }[] = [
     { value: 'classic', label: t('configSections.clock.viewClassic') },
@@ -173,18 +164,7 @@ export function ClockConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
   const view = c.view ?? 'classic';
   const fields = VIEW_FIELDS[view] ?? new Set<string>();
   const dateFormatVal = c.dateFormat ?? '';
-  const isCustomDateFormat = !DATE_PRESETS.some((p) => p.value === dateFormatVal);
-  const [showCustomDate, setShowCustomDate] = useState(isCustomDateFormat);
-
   const worldZones = useMemo(() => c.worldZones ?? [], [c.worldZones]);
-
-  // Live date format preview
-  let datePreview = '';
-  try {
-    datePreview = formatDateSync(previewNow, clockDatePattern(dateFormatVal, formattingLocale), { locale: formattingLocale });
-  } catch {
-    datePreview = t('configSections.clock.invalidFormat');
-  }
 
   const has = (field: string) => fields.has(field);
 
@@ -245,8 +225,9 @@ export function ClockConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
         </LabeledField>
       )}
 
-      {/* Minimal: AM/PM suffix (off by default, so existing Minimal clocks keep the bare time) */}
-      {has('showAmPm') && (
+      {/* Minimal: AM/PM suffix (off by default, so existing Minimal clocks keep the bare time).
+          Only for a 12-hour clock: on a 24-hour one there is no AM or PM to show. */}
+      {has('showAmPm') && shownHourFormat === '12h' && (
         <Toggle label={t('configSections.clock.showAmPm')} checked={!!c.showAmPm} onChange={(v) => set({ showAmPm: v })} />
       )}
 
@@ -255,67 +236,28 @@ export function ClockConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
         <Toggle label={t('configSections.clock.showSeconds')} checked={c.showSeconds !== false} onChange={(v) => set({ showSeconds: v })} />
       )}
 
-      {/* Show Date */}
+      {/* Show date */}
       {has('showDate') && (
         <Toggle label={t('configSections.clock.showDate')} checked={c.showDate !== false} onChange={(v) => set({ showDate: v })} />
       )}
 
-      {/* Date Format (preset dropdown + custom input + live preview) */}
+      {/* Date format (preset dropdown + custom input + live preview) */}
       {has('dateFormat') && (
-        <div className="flex flex-col gap-1">
-          <LabeledField label={t('configSections.clock.dateFormat')}>
-            <select
-              value={showCustomDate ? '__custom__' : dateFormatVal}
-              onChange={(e) => {
-                if (e.target.value === '__custom__') {
-                  setShowCustomDate(true);
-                } else {
-                  setShowCustomDate(false);
-                  set({ dateFormat: e.target.value });
-                }
-              }}
-              className={INPUT_CLASS}
-            >
-              {DATE_PRESETS.map((p) => (
-                <option key={p.value} value={p.value}>{p.label}</option>
-              ))}
-              <option value="__custom__">{t('configSections.clock.customOption')}</option>
-            </select>
-          </LabeledField>
-          {showCustomDate && (
-            <input
-              type="text"
-              value={dateFormatVal}
-              onChange={(e) => set({ dateFormat: e.target.value })}
-              placeholder={t('configSections.clock.dateFormatPlaceholder')}
-              className={INPUT_CLASS}
-            />
-          )}
-          <span className="text-xs text-hs-text-faint">{datePreview}</span>
-          {/* A pattern language with no legend is a dead end. Three worked
-              examples, rendered against today's date, are enough to get from
-              "what do I type" to a format that works. */}
-          {showCustomDate && (
-            <div className="mt-1 border-t border-hs-border pt-2" data-testid="clock-format-examples">
-              <p className="text-[11px] text-hs-text-faint mb-1">
-                {t('configSections.clock.customExamplesHeading')}
-              </p>
-              {CUSTOM_DATE_EXAMPLES.map((pattern) => (
-                <button
-                  key={pattern}
-                  type="button"
-                  onClick={() => set({ dateFormat: pattern })}
-                  className="flex w-full items-baseline gap-1.5 rounded px-1 py-0.5 text-left hover:bg-hs-hover transition-colors"
-                >
-                  <code className="font-mono text-[11px] text-hs-text-secondary">{pattern}</code>
-                  <span className="text-[11px] text-hs-text-faint">
-                    {safeFormat(pattern, previewNow, formattingLocale, t)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <DateFormatField
+          label={t('configSections.clock.dateFormat')}
+          value={dateFormatVal}
+          presets={DATE_PRESETS}
+          onChange={(dateFormat) => set({ dateFormat })}
+          format={(pattern) =>
+            formatDateSync(previewNow, clockDatePattern(pattern, formattingLocale), { locale: formattingLocale })}
+          words={{
+            custom: t('configSections.clock.customOption'),
+            placeholder: t('configSections.clock.dateFormatPlaceholder'),
+            invalid: t('configSections.clock.invalidFormat'),
+            examplesHeading: t('configSections.clock.customExamplesHeading'),
+          }}
+          testIdPrefix="clock"
+        />
       )}
 
       {/* Week/Day info */}
@@ -336,10 +278,11 @@ export function ClockConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
         <Toggle label={t('configSections.clock.flipAnimation')} checked={c.animateFlip !== false} onChange={(v) => set({ animateFlip: v })} />
       )}
 
-      {/* Accent Color */}
+      {/* Accent color */}
       {has('accentColor') && (
         <ColorPicker
           label={t('configSections.clock.accentColor')}
+          swatches="accent"
           value={c.accentColor ?? '#22d3ee'}
           onChange={(v) => set({ accentColor: v })}
         />
@@ -351,14 +294,8 @@ export function ClockConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
           <span className="text-xs text-hs-text-muted">{t('configSections.clock.timeZonesCount', { count: worldZones.length, max: 3 })}</span>
           {worldZones.map((zone, i) => (
             <div key={i} className="flex items-center gap-1 text-xs bg-hs-card rounded p-1.5">
-              <span className="flex-1 text-hs-text-secondary">{zone.label} — {zone.timezone}</span>
-              <button
-                type="button"
-                onClick={() => removeZone(i)}
-                className="text-hs-text-faint hover:text-hs-danger shrink-0"
-              >
-                &times;
-              </button>
+              <span className="flex-1 text-hs-text-secondary">{zone.label} · {zone.timezone}</span>
+              <IconButton label={t('configSections.clock.removeZone', { name: zone.label })} onClick={() => removeZone(i)} />
             </div>
           ))}
           {worldZones.length < 3 && availableZones.length > 0 && (
@@ -384,12 +321,8 @@ export function ClockConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
             type="datetime-local"
             value={c.referenceTime ?? ''}
             onChange={(v) => set({ referenceTime: v })}
+            hint={c.timezone ? t('configSections.clock.referenceTimezoneHint', { timezone: c.timezone }) : undefined}
           />
-          {c.timezone && (
-            <span className="text-xs text-hs-text-faint">
-              {t('configSections.clock.referenceTimezoneHint', { timezone: c.timezone })}
-            </span>
-          )}
           <LabeledInput
             label={t('configSections.clock.referenceLabel')}
             value={c.referenceLabel ?? ''}
@@ -436,17 +369,13 @@ export function ClockConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
       {/* Size and placement, every view. Fixed: the box only places the clock
           and Text size (Style) alone sets how big it is. A clock pinned to a
           corner grows out of that corner when it is bigger than the box. */}
-      <div className="flex flex-col gap-1">
-        <LabeledSelect
-          label={t('configSections.clock.sizeMode')}
-          value={c.sizeMode ?? 'fit'}
-          onChange={(v) => set({ sizeMode: v })}
-          options={SIZE_MODE_OPTIONS}
-        />
-        {c.sizeMode === 'fixed' && (
-          <span className="text-xs text-hs-text-faint">{t('configSections.clock.sizeModeFixedHint')}</span>
-        )}
-      </div>
+      <LabeledSelect
+        label={t('configSections.clock.sizeMode')}
+        value={c.sizeMode ?? 'fit'}
+        onChange={(v) => set({ sizeMode: v })}
+        options={SIZE_MODE_OPTIONS}
+        hint={c.sizeMode === 'fixed' ? t('configSections.clock.sizeModeFixedHint') : undefined}
+      />
       <LabeledSelect
         label={t('configSections.clock.alignment')}
         value={c.alignment ?? 'center'}

@@ -1,16 +1,18 @@
 'use client';
 
 import { wallPressProps } from '../wallPress';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { WallCaret } from '../WallTextField';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { SavedMeal } from '@/types/config';
 import { useTranslate } from '@/i18n';
-import { useInteractionHold } from '@/lib/interaction-hold';
 import { isMealieMeal } from '@/lib/meal-dish-rules';
 import { chipsThatFit, recipeBookChipId, type RecipeBookChip } from '@/lib/meal-recipe-book';
 import { useElementBox } from '@/hooks/useElementBox';
 import MealPicture from '@/components/meals/MealPicture';
 import { useMealMinutes } from '../useMealMinutes';
+import { useWallSheet } from '../useWallSheet';
+import { FamilyMealStars } from '@/components/modules/shared/MealRatingWall';
 
 /** The chooser of every chip closes itself after this long with no touch, like the event detail. */
 export const CHIP_SHEET_AUTO_CLOSE_MS = 45_000;
@@ -54,13 +56,15 @@ export function BookIcon({ name, size, strokeWidth = 2.2, fill = 'none', style }
  * it takes. A button on a touch wall; a picture otherwise. `heart` sits on
  * the picture's corner, beside the tile's button rather than inside it.
  */
-export function RecipeTile({ meal, P, onOpen, nameSize = 31, metaSize = 25, heart }: {
+export function RecipeTile({ meal, P, onOpen, nameSize = 31, metaSize = 25, heart, badge }: {
   meal: SavedMeal;
   P: Px;
   onOpen?: (meal: SavedMeal) => void;
   nameSize?: number;
   metaSize?: number;
   heart?: ReactNode;
+  /** A few words over the picture's corner ("On Wed", for a recipe already on the menu). */
+  badge?: string | null;
 }) {
   const minutes = useMealMinutes()(meal);
   const picture = meal.photoUrl
@@ -75,13 +79,24 @@ export function RecipeTile({ meal, P, onOpen, nameSize = 31, metaSize = 25, hear
     );
   const body = (
     <>
-      {picture}
+      <span style={{ position: 'relative', display: 'block' }}>
+        {picture}
+        {badge && (
+          <span data-testid="recipe-book-tile-badge" style={{
+            position: 'absolute', left: P(14), top: P(14), padding: `${P(4)}px ${P(14)}px`, borderRadius: 999, fontSize: P(20), fontWeight: 700, whiteSpace: 'nowrap',
+            background: 'color-mix(in srgb, var(--fmp-accent) 22%, var(--fmp-surface))', color: 'color-mix(in srgb, var(--fmp-accent) 60%, var(--fmp-text))',
+          }}>
+            {badge}
+          </span>
+        )}
+      </span>
       <span data-testid="recipe-book-tile-name" style={{
         fontSize: P(nameSize), fontWeight: 600, lineHeight: 1.22, color: 'var(--fmp-text)', marginTop: P(14),
         display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', textAlign: 'left', overflowWrap: 'anywhere',
       }}>
         {meal.name}
       </span>
+      <FamilyMealStars meal={meal} size={P(metaSize)} style={{ color: 'var(--fmp-text-2)', marginTop: P(6) }} />
       {minutes && (
         <span style={{ display: 'flex', alignItems: 'center', gap: P(8), fontSize: P(metaSize), color: 'var(--fmp-text-3)', marginTop: P(6), fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden' }}>
           <BookIcon name="clock" size={P(metaSize)} />
@@ -159,12 +174,7 @@ export function RecipeSearchField({ P, words, placeholder, typing, onOpen, onCle
         <BookIcon name="search" size={P(font * 1.1)} strokeWidth={2.4} style={{ color: 'var(--fmp-text-3)' }} />
         <span data-testid="recipe-book-words" style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: words ? 'var(--fmp-text)' : 'var(--fmp-text-3)' }}>
           {words || (typing ? '' : placeholder)}
-          {typing && (
-            <span aria-hidden="true" style={{
-              display: 'inline-block', width: P(3), height: P(font * 1.15), background: 'var(--fmp-accent)', marginLeft: P(3),
-              verticalAlign: 'middle', borderRadius: P(2), animation: 'recipeBookCaret 1s steps(1) infinite',
-            }} />
-          )}
+          {typing && <WallCaret P={P} />}
         </span>
         {/* Room for the clear button drawn over the field. */}
         {words && <span aria-hidden="true" style={{ width: P(height * 0.62), flexShrink: 0 }} />}
@@ -185,7 +195,6 @@ export function RecipeSearchField({ P, words, placeholder, typing, onOpen, onCle
           <BookIcon name="x" size={P(font * 0.9)} strokeWidth={2.6} />
         </button>
       )}
-      <style>{'@keyframes recipeBookCaret { 50% { opacity: 0; } }'}</style>
     </div>
   );
 }
@@ -373,23 +382,16 @@ function ChipSheet({ chips, activeId, P, size, onChoose, onClose }: {
 }) {
   const t = useTranslate('modules');
   const label = useChipLabel();
-  useInteractionHold();
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const [touchedAt, setTouchedAt] = useState(0);
-  useEffect(() => {
-    const timer = setTimeout(() => closeRef.current(), CHIP_SHEET_AUTO_CLOSE_MS);
-    return () => clearTimeout(timer);
-  }, [touchedAt]);
+  const { touched, settled } = useWallSheet({ onClose, autoCloseMs: CHIP_SHEET_AUTO_CLOSE_MS });
   return (
     <div
       data-testid="recipe-book-chip-sheet"
-      onClick={onClose}
+      onClick={settled(onClose)}
+      onPointerDown={touched}
       style={{ position: 'absolute', inset: 0, zIndex: 20, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'flex-end' }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        onPointerDown={() => setTouchedAt(Date.now())}
         style={{
           width: '100%', maxHeight: '80%', overflowY: 'auto', scrollbarWidth: 'none', background: 'var(--fmp-bg)',
           borderRadius: `${P(36)}px ${P(36)}px 0 0`, boxShadow: '0 -16px 60px rgba(0,0,0,0.3)', padding: `${P(22)}px ${P(48)}px ${P(48)}px`,

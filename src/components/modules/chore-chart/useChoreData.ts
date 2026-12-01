@@ -16,7 +16,6 @@ import {
   type ResolvedAssignment,
   type MemberStats,
   type WeekDayData,
-  parseISO,
   buildCompletionSet,
   getWeekDatesFor,
   resolveAssignmentsFor,
@@ -27,9 +26,11 @@ import {
 } from './types';
 import { choresOwedBy } from '@/lib/chore-assignments';
 import { getLocalizedDayNames } from '@/lib/meal-constants';
-import { useFormattingLocale } from '@/i18n';
+import { useFormattingLocale, useTranslate } from '@/i18n';
+import { grownUpFetch } from '@/lib/grown-up-client';
 import { isoDateInTZ } from '@/lib/timezone';
 import { planChoreToggle, readOverspentNotice, type OverspentNotice } from '@/lib/chore-toggle';
+import { localDateFromIso } from '@/lib/iso-date';
 
 const EMPTY_REDEMPTIONS: RewardRedemption[] = [];
 const EMPTY_GOALS: Record<string, string> = {};
@@ -131,6 +132,7 @@ export function useChoreData(config: ChoreDataConfig, timezone: string | undefin
   // is for places without one, like the editor's canvas.
   const choreChartTtl = FETCH_KEY_REGISTRY['chore-chart']?.ttlMs ?? 5_000;
   const formattingLocale = useFormattingLocale();
+  const tCore = useTranslate('core');
   const dayNames = useMemo(() => getLocalizedDayNames(formattingLocale, 'short'), [formattingLocale]);
   const [fetchedCompletions, completionsError] = useFetchData<ChoresResponse>(choresUrl(), choreChartTtl);
   const [fetchedChoreData, choreDataError] = useFetchData<ChoreDataResponse>(choresDataUrl(), 60_000);
@@ -193,7 +195,7 @@ export function useChoreData(config: ChoreDataConfig, timezone: string | undefin
   // Per-member stats (streaks computed client-side with config context)
   const memberStats = useMemo(() => {
     const stats = new Map<string, MemberStats>();
-    const weekDates = getWeekDatesFor(parseISO(today), config.weekStartDay);
+    const weekDates = getWeekDatesFor(localDateFromIso(today), config.weekStartDay);
 
     for (const member of members) {
       const myAssignments = todayAssignments.filter((a) => a.memberId === member.id && !a.isSkipped);
@@ -227,10 +229,10 @@ export function useChoreData(config: ChoreDataConfig, timezone: string | undefin
   // Week data for star chart, aligned to configured week start day
   const weekData = useMemo(() => {
     const days: WeekDayData[] = [];
-    const weekDates = getWeekDatesFor(parseISO(today), config.weekStartDay);
+    const weekDates = getWeekDatesFor(localDateFromIso(today), config.weekStartDay);
 
     for (const date of weekDates) {
-      const dayOfWeek = parseISO(date).getDay();
+      const dayOfWeek = localDateFromIso(date).getDay();
 
       const memberStars: Record<string, boolean> = {};
       const memberAssigned: Record<string, boolean> = {};
@@ -289,10 +291,17 @@ export function useChoreData(config: ChoreDataConfig, timezone: string | undefin
   // What a write answered with, or what the screen had before it: a refusal
   // answers with the lists as they stand, so the wall shows who has the chore
   // at once, not at the next poll; without them (an older hub, a broken
-  // body, a hub out of reach) the screen goes back to what it had.
+  // body, a hub out of reach, a grown-up pad closed unanswered) the screen
+  // goes back to the newest chores read. Not to the lists from before the tap:
+  // a write can stay out for as long as the pad is up, and a read that landed
+  // meanwhile (someone else's tick) is not read again while the hub's copy
+  // stays the same, so putting the older lists back would hide it until the
+  // next change. The lists from before the tap only cover a tap made before
+  // any read.
   const applyMarks = useCallback((marks: ChoreMarks | null, completionsBefore: ChoreCompletion[], grabsBefore: ChoreGrab[]) => {
-    setCompletions(marks?.completions ?? completionsBefore);
-    setGrabs(marks?.grabs ?? grabsBefore);
+    const read = latestChores.current;
+    setCompletions(marks?.completions ?? read?.completions ?? completionsBefore);
+    setGrabs(marks?.grabs ?? read?.grabs ?? grabsBefore);
     if (marks?.bonusResets) setBonusResets(marks.bonusResets);
     if (marks) publishMarks(marks);
   }, [publishMarks]);
@@ -309,7 +318,12 @@ export function useChoreData(config: ChoreDataConfig, timezone: string | undefin
 
     setCompletions(plan.completions);
 
-    const outcome = await postChoreToggle(displayFetch, { choreId, memberId, date: today, direction: plan.direction });
+    // Unticking takes tickets back, so it may need the grown-up code; a pad
+    // left unanswered comes back as an unsaved write and the tick stays.
+    const fetcher = plan.direction === 'uncomplete'
+      ? grownUpFetch(displayFetch, tCore('grownUp.why.untick', { chore: chore?.name ?? '', member: members.find((m) => m.id === memberId)?.name ?? '' }))
+      : displayFetch;
+    const outcome = await postChoreToggle(fetcher, { choreId, memberId, date: today, direction: plan.direction });
     if (!outcome.ok) {
       applyMarks(outcome.refused ? outcome.marks : null, snapshot, grabs);
       return outcome;
@@ -324,7 +338,7 @@ export function useChoreData(config: ChoreDataConfig, timezone: string | undefin
     // later with nothing to explain it.
     setOverspentNotice(readOverspentNotice(answer.overspent, members));
     return outcome;
-  }, [publishRewards, members, completions, chores, bonusResets, grabs, applyMarks, today]);
+  }, [publishRewards, members, completions, chores, bonusResets, grabs, applyMarks, today, tCore]);
 
   const grabChore = useCallback(async (choreId: string, memberId: string, action: 'grab' | 'let-go'): Promise<ChoreWriteOutcome> => {
     const snapshot = grabs;

@@ -16,6 +16,8 @@ import { syncKioskConf, applyDisplaySettings, applyLabwcRc, resolveHubPanel } fr
 import { withAuth, withDisplayAuth, parseJsonBody } from '@/lib/api-utils';
 import { maybeSendBeacon } from '@/lib/telemetry';
 import { validateConfigForWrite } from '@/lib/config-validation';
+import { repairConfigShape } from '@/lib/config-repair';
+import { getLatestSchemaVersion, migrateUp } from '@/lib/migrations';
 import type { ScreenConfiguration } from '@/types/config';
 import { logger } from '@/lib/logger';
 
@@ -122,10 +124,21 @@ async function saveConfig(request: NextRequest, config: ScreenConfiguration): Pr
     } else {
       const references = await validateMemberReferences(Object.keys(config.settings.calendar?.personSources ?? {}));
       if (references) return references;
+      // An editor left open across an update still holds the older schema.
+      // Stored as sent, the next read would bring it up to date and change
+      // its revision, so every later save from that editor was refused as
+      // "changed somewhere else". Bring it up to date here; the editor takes
+      // the answer in place of its own copy.
+      if ((config.version ?? 0) < getLatestSchemaVersion()) saved = migrateUp(config).config;
       await updateConfigAtomic((latest) => {
         seen.prev = latest;
-        if (expected && configRevision(latest) !== expected) {
-          seen.conflict = latest;
+        // The editor was handed the file as `readConfig` draws it, with what a
+        // hand edit left half-written repaired, so its revision is the
+        // repaired one. Comparing with the file as stored refused every save
+        // from a hand-edited file as "changed somewhere else".
+        const drawn = repairConfigShape(latest);
+        if (expected && configRevision(drawn) !== expected) {
+          seen.conflict = drawn;
           return latest;
         }
         return saved;

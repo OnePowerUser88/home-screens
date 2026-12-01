@@ -10,6 +10,9 @@ import { sendJsonWrite } from './hub-request';
 
 export const NOTES_TTL_MS = FETCH_KEY_REGISTRY['notes']?.ttlMs ?? 5_000;
 
+/** How often the phone's and the editor's ages and time left move on when nothing else changed. */
+export const NOTES_CLOCK_TICK_MS = 30_000;
+
 export interface NotesPayload {
   notes: Note[];
 }
@@ -29,6 +32,16 @@ export function createNoteRequest(input: CreateNoteInput): NotesWriteRequest {
   return { url: '/api/notes', method: 'POST', body: input };
 }
 
+/** Words typed on the wall: the note, who it is from and how long it stays. */
+export function createWallNoteRequest(input: Pick<CreateNoteInput, 'text' | 'authorId' | 'life'>): NotesWriteRequest {
+  return { url: '/api/notes', method: 'POST', body: input };
+}
+
+/** A drawing from the wall: its lines, who drew it and how long it stays. */
+export function createDrawingRequest(input: Pick<CreateNoteInput, 'drawing' | 'authorId' | 'life'>): NotesWriteRequest {
+  return { url: '/api/notes', method: 'POST', body: input };
+}
+
 export function updateNoteRequest(id: string, patch: NotePatch): NotesWriteRequest {
   return { url: `/api/notes/${encodeURIComponent(id)}`, method: 'PATCH', body: patch };
 }
@@ -45,6 +58,8 @@ export type NotesFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface NotesWriteResult extends NotesPayload {
   created?: Note;
+  /** How many drawings a new drawing took down to make room. */
+  madeRoom?: number;
 }
 
 /**
@@ -57,5 +72,5 @@ export interface NotesWriteResult extends NotesPayload {
 export async function sendNotesWrite(fetchFn: NotesFetch, request: NotesWriteRequest, fallback: string): Promise<NotesWriteResult> {
   const payload = (await sendJsonWrite(fetchFn, request, fallback)) as Partial<NotesWriteResult> | null;
   if (!Array.isArray(payload?.notes)) throw new Error(fallback);
-  return { notes: payload.notes, created: payload.created };
+  return { notes: payload.notes, created: payload.created, madeRoom: typeof payload.madeRoom === 'number' ? payload.madeRoom : undefined };
 }

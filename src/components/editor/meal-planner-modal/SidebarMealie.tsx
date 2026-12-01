@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { MealRatingControl } from './MealRatingControl';
 import { ExternalLink, Heart, History, Pencil, Search, X } from 'lucide-react';
 import type { SavedMeal } from '@/types/config';
 import { editorFetch } from '@/lib/editor-fetch';
@@ -11,12 +12,14 @@ import { useMealieRecipeBrowser } from '@/components/meals/useMealieRecipeBrowse
 import { useMealieLink } from '@/components/meals/useMealieLink';
 import { useMealFavorite } from '@/components/meals/useMealFavorite';
 import MealPicture from '@/components/meals/MealPicture';
+import { FamilyMealSummary, useFamilyMealAverage } from '@/components/meals/meal-votes';
 import { MODAL_INPUT_CLASS } from '@/components/ui/input-classes';
 import { useTranslate } from '@/i18n';
 import { useDishTime } from './dish-time';
 import DishPicture from './DishPicture';
-import { mealieRequestFailedKeys } from './mealie-problem-words';
-import { mealSaveFailedKey } from './save-failed-words';
+import { mealieRequestFailedWords } from './mealie-problem-words';
+import { mealSaveFailedText } from './save-failed-words';
+import FieldHint from '@/components/ui/FieldHint';
 
 /**
  * The sidebar's three tabs while the plan lives in Mealie. Recipes are
@@ -39,11 +42,12 @@ export function MealieLibrary({
   onSelectMeal: (meal: SavedMeal) => void;
 }) {
   const t = useTranslate('editor');
+  const tCore = useTranslate('core');
   const dishTime = useDishTime();
   // Favorites and Recently made, or the words typed; no cookbook chips here.
   const { query: search, setQuery: setSearch, shortcut, choose, search: results } = useMealieRecipeBrowser(editorFetch, { withCookbooks: false });
   const query = search.trim();
-  const failed = mealieRequestFailedKeys(results.problem, 'mealPlannerModal.picker.mealieError');
+  const failed = mealieRequestFailedWords(results.problem, t('mealPlannerModal.picker.mealieError'), t, tCore);
 
   function onScroll(e: React.UIEvent<HTMLDivElement>) {
     const el = e.currentTarget;
@@ -51,7 +55,7 @@ export function MealieLibrary({
   }
 
   const countLine = results.loading
-    ? t('mealPlannerModal.picker.lookingInMealie')
+    ? tCore('mealie.search.looking')
     : results.error
       ? null
       : shortcut.kind === 'search'
@@ -63,14 +67,14 @@ export function MealieLibrary({
   return (
     <div className="flex flex-col flex-1 min-h-0">
       <div className="px-4 py-3 border-b border-hs-border-strong space-y-2">
-        <p className="text-xs text-hs-text-faint leading-relaxed">{t('mealPlannerModal.mealie.libraryNote')}</p>
+        <FieldHint>{t('mealPlannerModal.mealie.libraryNote')}</FieldHint>
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-hs-text-faint" aria-hidden />
           <input
             type="text"
             className={`${MODAL_INPUT_CLASS} pl-8 pr-8`}
-            placeholder={t('mealPlannerModal.picker.searchMealiePlaceholder')}
-            aria-label={t('mealPlannerModal.picker.searchMealiePlaceholder')}
+            placeholder={tCore('mealie.search.placeholder')}
+            aria-label={tCore('mealie.search.placeholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -97,12 +101,12 @@ export function MealieLibrary({
                 onClick={() => choose(f)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-[3px] rounded-full text-[11.5px] border transition ${
                   on
-                    ? 'border-amber-500/60 text-amber-500 bg-amber-500/8'
+                    ? 'border-hs-meal-ring text-hs-meal bg-hs-meal-soft'
                     : 'border-hs-border-strong text-hs-text-faint hover:text-hs-text-muted'
                 }`}
               >
                 <Icon className="w-3 h-3" aria-hidden />
-                {f === 'favorites' ? t('mealPlannerModal.picker.favorites') : t('mealPlannerModal.picker.recentlyMade')}
+                {f === 'favorites' ? tCore('mealie.search.favorites') : tCore('mealie.search.recent')}
               </button>
             );
           })}
@@ -113,8 +117,8 @@ export function MealieLibrary({
         {countLine && <div className="px-2 pb-1 text-[11px] text-hs-text-faint">{countLine}</div>}
         {results.error && !results.loading && (
           <div className="px-3 py-6 text-center">
-            <p className="text-sm font-semibold text-hs-text-body">{t(failed.title)}</p>
-            {failed.fix && <p className="mt-1 text-xs text-hs-text-faint leading-relaxed">{t(failed.fix)}</p>}
+            <p className="text-sm font-semibold text-hs-text-body">{failed.title}</p>
+            {failed.fix && <p className="mt-1 text-xs text-hs-text-faint leading-relaxed">{failed.fix}</p>}
             <button
               type="button"
               onClick={results.retry}
@@ -142,15 +146,13 @@ export function MealieLibrary({
               type="button"
               onClick={() => onSelectMeal(meal)}
               className={`flex items-center gap-3 w-full px-2 py-[7px] rounded-md text-left transition ${
-                selected ? 'bg-amber-500/8 ring-1 ring-amber-500/30' : 'hover:bg-hs-card'
+                selected ? 'bg-hs-meal-soft ring-1 ring-hs-meal-ring' : 'hover:bg-hs-card'
               }`}
             >
               <DishPicture meal={meal} size={36} />
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-semibold text-hs-text-body truncate leading-[18px]">{meal.name}</span>
-                {meal.tags?.length ? (
-                  <span className="block text-[11px] text-hs-text-faint truncate leading-[15px]">{meal.tags.slice(0, 2).join(' · ')}</span>
-                ) : null}
+                <MealieRowMeta meal={meal} />
               </span>
               {time && <span className="text-xs text-hs-text-faint shrink-0">{time}</span>}
             </button>
@@ -161,10 +163,29 @@ export function MealieLibrary({
   );
 }
 
+/**
+ * The line under a recipe's name: the family's rating, as the editor's own
+ * library and the phone's Mealie library show it on their rows, then its
+ * first two tags. One line, so a rated recipe's row is no taller.
+ */
+function MealieRowMeta({ meal }: { meal: SavedMeal }) {
+  const rated = useFamilyMealAverage(meal.id) !== null;
+  const tags = meal.tags?.slice(0, 2).join(' · ');
+  if (!rated && !tags) return null;
+  return (
+    <span className="block text-[11px] text-hs-text-faint truncate leading-[15px]">
+      <FamilyMealSummary meal={meal} short />
+      {rated && tags ? ' · ' : null}
+      {tags}
+    </span>
+  );
+}
+
 // ── Detail ───────────────────────────────────
 
 export function MealieDetail({ meal }: { meal: SavedMeal | null }) {
   const t = useTranslate('editor');
+  const tCore = useTranslate('core');
   const dishTime = useDishTime();
   const mealieLink = useMealieLink();
   const recipeId = parseMealieMealId(meal?.id);
@@ -174,10 +195,10 @@ export function MealieDetail({ meal }: { meal: SavedMeal | null }) {
   const heartMeal = meal && meal.isFavorite === undefined && loaded?.detail
     ? { id: meal.id, isFavorite: loaded.detail.meal.isFavorite }
     : meal;
-  const [heartFailed, setHeartFailed] = useState<{ id: string; key: string } | null>(null);
+  const [heartFailed, setHeartFailed] = useState<{ id: string; text: string } | null>(null);
   const onHeartFailed = useCallback((err: unknown) => {
-    if (meal) setHeartFailed({ id: meal.id, key: mealSaveFailedKey({ problem: err instanceof MealClientError ? err.problem : undefined }, true) });
-  }, [meal]);
+    if (meal) setHeartFailed({ id: meal.id, text: mealSaveFailedText({ problem: err instanceof MealClientError ? err.problem : undefined }, true, t, tCore) });
+  }, [meal, t, tCore]);
   const favorite = useMealFavorite(heartMeal, editorFetch, onHeartFailed);
 
   if (!meal) {
@@ -206,6 +227,7 @@ export function MealieDetail({ meal }: { meal: SavedMeal | null }) {
       )}
       <div className="mt-3 text-lg font-bold text-hs-text-body leading-snug">{meal.name}</div>
       {meta && <div className="mt-0.5 text-xs text-hs-text-faint">{meta}</div>}
+      <div className="mt-3"><MealRatingControl meal={meal} /></div>
       {(favorite.isFavorite !== null || meal.recipeUrl) && (
         <div className="mt-3 flex flex-wrap gap-2">
           {favorite.isFavorite !== null && (
@@ -237,12 +259,12 @@ export function MealieDetail({ meal }: { meal: SavedMeal | null }) {
           )}
         </div>
       )}
-      {heartFailed?.id === meal.id && <p role="alert" className="mt-2 text-xs text-hs-danger">{t(heartFailed.key)}</p>}
+      {heartFailed?.id === meal.id && <p role="alert" className="mt-2 text-xs text-hs-danger">{heartFailed.text}</p>}
       <MealieIngredients recipeId={recipeId} current={loaded} />
-      <p className="mt-4 flex items-start gap-1.5 text-[11.5px] leading-4 text-hs-text-faint">
+      <FieldHint className="mt-4 flex items-start gap-1.5">
         <Pencil className="w-3 h-3 mt-0.5 shrink-0" aria-hidden />
         <span>{t('mealPlannerModal.mealie.readOnlyNote')}</span>
-      </p>
+      </FieldHint>
     </div>
   );
 }
@@ -275,10 +297,11 @@ function useMealieRecipeDetail(recipeId: string | null): LoadedRecipe | null {
 /** The recipe's ingredients from Mealie, two to a row, read only. */
 function MealieIngredients({ recipeId, current }: { recipeId: string | null; current: LoadedRecipe | null }) {
   const t = useTranslate('editor');
+  const tCore = useTranslate('core');
   if (!recipeId) return null;
   if (current?.detail && current.detail.ingredients.length === 0) return null;
   // Mealie refusing the token is not Mealie losing the ingredients.
-  const failed = mealieRequestFailedKeys(current?.problem, 'mealPlannerModal.mealie.ingredientsFailed');
+  const failed = mealieRequestFailedWords(current?.problem, t('mealPlannerModal.mealie.ingredientsFailed'), t, tCore);
   return (
     <section className="mt-4" aria-label={t('mealPlannerModal.detail.ingredientsLabel')}>
       <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-hs-text-faint mb-1.5">
@@ -291,11 +314,11 @@ function MealieIngredients({ recipeId, current }: { recipeId: string | null; cur
       ) : current.failed || !current.detail ? (
         failed.fix ? (
           <p className="text-xs text-hs-text-faint">
-            <span className="block font-semibold text-hs-text-muted">{t(failed.title)}</span>
-            {t(failed.fix)}
+            <span className="block font-semibold text-hs-text-muted">{failed.title}</span>
+            {failed.fix}
           </p>
         ) : (
-          <p className="text-xs text-hs-text-faint">{t(failed.title)}</p>
+          <p className="text-xs text-hs-text-faint">{failed.title}</p>
         )
       ) : (
         <ul className="grid grid-cols-2 gap-x-3">

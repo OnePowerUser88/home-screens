@@ -1,11 +1,12 @@
 'use client';
 
+import { keepMostWanted, wantedFirst } from '@/lib/calendar-order';
 import { memo, useCallback, useMemo, useRef } from 'react';
 import { isSameDay, isSameMonth, addDays, differenceInCalendarDays } from 'date-fns';
 import {
   parseEventWallTime, eventsForDay, weekStartsOnFor, clampWeeksToShow, clampRollingWeeks, clampGridMaxEventsPerCell,
   clampGridDayLabelScale, gridCellEvents,
-  formatEventTimeCompact, allDaySpanSegment, formatMonthRangeLabel, isAllDayEvent, isWeekendDay,
+  formatEventTimeCompact, gridPillTimeLabel, allDaySpanSegment, formatMonthRangeLabel, isAllDayEvent, isWeekendDay,
 } from '@/lib/calendar-utils';
 import { weekNumberFor } from '@/lib/week-number';
 import { viewDayWindow } from '@/lib/calendar-legend';
@@ -23,8 +24,13 @@ import { withAlpha } from '@/lib/hex-color';
 import { DayNoteLines } from '../shared/DayNoteLine';
 import { dayNotesFor, type DayNotes } from '@/lib/day-notes';
 import { EventCard } from './EventCard';
+import { GlyphPrefix } from '@/components/ui/Glyph';
+import { eventOwner } from '@/lib/calendar-people';
+import { EventMarker, TagPrefix } from '../shared/EventMarker';
 import { openDayCellProps, openDayProps, useDaySheetOpener } from '../shared/useDaySheet';
 import { LookAheadTitle, useLookAheadContext } from '../shared/LookAhead';
+import { WallButton } from '../shared/WallButton';
+import { cardIsDark } from '@/lib/module-style';
 
 /** Gutter for the month and multi-week grids: 2px, double the week grid's
  *  1px, because their cells are short and need more air to separate. The
@@ -205,8 +211,7 @@ function MoreCount({ date, events, count, fontSize, accentColor, textColor, modu
   const label = t('calendar.moreCount', { count });
   if (!tap) return <span className={plain.className} style={{ fontSize, ...plain.style }}>{label}</span>;
   return (
-    <button
-      type="button"
+    <WallButton
       {...tap}
       className="self-start shrink-0 rounded-full font-bold whitespace-nowrap cursor-pointer"
       style={{
@@ -218,8 +223,17 @@ function MoreCount({ date, events, count, fontSize, accentColor, textColor, modu
       }}
     >
       {label}
-    </button>
+    </WallButton>
   );
+}
+
+/**
+ * The events a full cell keeps: all-day ones first, then by the household's
+ * calendar order, and the ones kept still in the order the day lists them
+ * (all-day, then by time). With no order saved it is the first `count`.
+ */
+function keepInCell(events: CalendarEvent[], count: number, rank: EventDisplayStyle['rank']): CalendarEvent[] {
+  return keepMostWanted(events, count, wantedFirst(events, rank, (ev) => ev.sourceId, isAllDayEvent));
 }
 
 export function DayCellEvents({ date, events, maxPerCell, textColor, moduleBackground, accentColor, eventStyle, t, locale, gapClass = 'gap-px', showTime = false }: {
@@ -242,8 +256,8 @@ export function DayCellEvents({ date, events, maxPerCell, textColor, moduleBackg
 }) {
   return (
     <div className={`flex flex-col ${gapClass} overflow-hidden`}>
-      {events.slice(0, maxPerCell).map((ev) => (
-        <EventCard key={ev.id} event={ev} textColor={textColor} showTime={showTime} showLocation={false} compact accentColor={accentColor} eventStyle={eventStyle} t={t} locale={locale} />
+      {keepInCell(events, maxPerCell, eventStyle.rank).map((ev) => (
+        <EventCard key={ev.id} event={ev} textColor={textColor} showTime={showTime} showLocation={false} compact dayMs={date.getTime()} accentColor={accentColor} eventStyle={eventStyle} t={t} locale={locale} />
       ))}
       {events.length > maxPerCell && (
         <MoreCount
@@ -389,6 +403,8 @@ function GridBannerView({ events, config, style, today, now, accentColor, t, loc
   const todayText = pickPillTextColor(accentColor);
   const dayText = pickTintedTextColor(style.textColor, accentColor, style.backgroundColor);
   const monthText = pickTintedTextColor(accentColor, accentColor, style.backgroundColor);
+  // A day rule's automatic tint is stronger on a dark card than a light one.
+  const isDark = cardIsDark(style);
 
   const { weeks } = grid;
   const eventsByDay = useGridEventsByDay(weeks, events, eventStyle.timezone);
@@ -423,9 +439,10 @@ function GridBannerView({ events, config, style, today, now, accentColor, t, loc
               const notes = dayNotesFor(dayNotes, date);
               const listed = listIn(dayEvents, notes.length);
               const hasBirthday = dayEvents.some((ev) => ev.kind === 'birthday');
-              const decor = dayDecorFor(config, date, dayEvents, { today, now, timezone: eventStyle.timezone, isDark: true });
-              const dayTap = openDayProps(openDay, date, dayEvents, t, locale);
-              const cellTap = openDayCellProps(openDay, date, dayEvents);
+              const decor = dayDecorFor(config, date, dayEvents, { today, now, timezone: eventStyle.timezone, isDark });
+              // A day with only a note opens too: the cell cuts it to one line.
+              const dayTap = openDayProps(openDay, date, dayEvents, t, locale, notes.length > 0);
+              const cellTap = openDayCellProps(openDay, date, dayEvents, notes.length > 0);
               const cellFill = isToday
                 ? withAlpha(accentColor, 0.12)
                 : grid.kind === 'rolling' && isWeekendDay(date) ? ink(0.05) : ink(0.02);
@@ -489,7 +506,7 @@ function GridBannerView({ events, config, style, today, now, accentColor, t, loc
  * calendar-color pill with auto-contrast text. Multi-day all-day pills
  * stitch across their span: solid rounded-left first day, hollow squared
  * continuations — the 2px grid gutters read as one interrupted bar. */
-const GridPill = memo(function GridPill({ event, date, theme, textColor, moduleBackground, accentColor, eventStyle, locale }: {
+const GridPill = memo(function GridPill({ event, date, theme, textColor, moduleBackground, accentColor, eventStyle, t, locale }: {
   event: CalendarEvent;
   date: Date;
   theme: Exclude<CalendarGridTheme, 'banner'>;
@@ -500,9 +517,20 @@ const GridPill = memo(function GridPill({ event, date, theme, textColor, moduleB
   moduleBackground: string | undefined;
   accentColor: string;
   eventStyle: EventDisplayStyle;
+  t: TranslateFn;
   locale: string;
 }) {
   const color = event.calendarColor ?? accentColor;
+  // An event look's icon leads the title in every pill, as it does in the
+  // Banner look and the lists. Only the rule's own icon: these looks mark a
+  // birthday once, beside the day number, and holidays carry no mark.
+  const glyph = <GlyphPrefix value={event.icon} />;
+  // Name tags: the owner's initials lead the pill, unless an icon already does.
+  const owner = event.icon ? undefined : eventOwner(event, eventStyle.owners);
+  // Inside a block pill's title, sized to its line.
+  const inlineTag = <TagPrefix glyph={null} owner={owner} color={color} />;
+  // A flex item beside a timed pill's time and title, no taller than its line.
+  const tag = owner && <EventMarker owner={owner} color={color} size={6} tagSize="1.05em" style={{ alignSelf: 'center' }} />;
 
   if (isAllDayEvent(event)) {
     const segment = allDaySpanSegment(event, date);
@@ -513,7 +541,7 @@ const GridPill = memo(function GridPill({ event, date, theme, textColor, moduleB
           className={`px-1 py-0.5 truncate ${segment === 'middle' ? 'rounded-none' : 'rounded-r'}`}
           style={{ boxShadow: `inset 0 0 0 1.5px ${color}`, color: textColor, opacity: TEXT_OPACITY.heading }}
         >
-          <span className="truncate font-medium" style={{ fontSize: '0.7em' }}>{event.title}</span>
+          <span className="truncate font-medium" style={{ fontSize: '0.7em' }}>{glyph}{inlineTag}{event.title}</span>
         </div>
       );
     }
@@ -523,27 +551,32 @@ const GridPill = memo(function GridPill({ event, date, theme, textColor, moduleB
         className={`px-1 py-0.5 truncate ${segment === 'first' ? 'rounded-l' : 'rounded'}`}
         style={{ backgroundColor: color, color: pickPillTextColor(color) }}
       >
-        <span className="truncate font-semibold" style={{ fontSize: '0.7em' }}>{event.title}</span>
+        <span className="truncate font-semibold" style={{ fontSize: '0.7em' }}>{glyph}{inlineTag}{event.title}</span>
       </div>
     );
   }
 
-  const title = <span className="truncate font-semibold" style={{ fontSize: '0.7em' }}>{event.title}</span>;
+  const title = <span className="truncate font-semibold" style={{ fontSize: '0.7em' }}>{glyph}{event.title}</span>;
 
   if (theme === 'minimal') {
     return (
       <div
         data-event-id={event.id}
-        className="flex items-baseline rounded truncate"
+        className={`flex items-baseline rounded truncate${tag ? ' gap-1' : ''}`}
         style={{ padding: '2px 4px 2px 7px', backgroundColor: ink(0.09), boxShadow: `inset 3px 0 0 ${color}`, color: textColor }}
       >
+        {tag}
         {title}
       </div>
     );
   }
 
-  const start = parseEventWallTime(event.start, eventStyle.timezone);
-  const time = formatEventTimeCompact(start, eventStyle.timeFormat, locale);
+  // The start on the day it starts, nothing on the days between, "Until" on
+  // the day it ends.
+  const time = gridPillTimeLabel(
+    parseEventWallTime(event.start, eventStyle.timezone), parseEventWallTime(event.end, eventStyle.timezone), date,
+    (at) => formatEventTimeCompact(at, eventStyle.timeFormat, locale), t,
+  );
 
   if (theme === 'vivid') {
     return (
@@ -552,7 +585,8 @@ const GridPill = memo(function GridPill({ event, date, theme, textColor, moduleB
         className="flex items-baseline gap-1 px-1 py-0.5 rounded"
         style={{ backgroundColor: color, color: pickPillTextColor(color) }}
       >
-        <span className="shrink-0 tabular-nums" style={{ fontSize: '0.65em', opacity: 0.8 }}>{time}</span>
+        {tag}
+        {time && <span className="shrink-0 tabular-nums" style={{ fontSize: '0.65em', opacity: 0.8 }}>{time}</span>}
         {title}
       </div>
     );
@@ -565,7 +599,8 @@ const GridPill = memo(function GridPill({ event, date, theme, textColor, moduleB
       className="flex items-baseline gap-1 px-1 py-0.5 rounded"
       style={{ backgroundColor: ink(0.10), color: textColor }}
     >
-      <span className="shrink-0 tabular-nums" style={{ fontSize: '0.65em', color: pickGridTimeColor(color, moduleBackground) }}>{time}</span>
+      {tag}
+      {time && <span className="shrink-0 tabular-nums" style={{ fontSize: '0.65em', color: pickGridTimeColor(color, moduleBackground) }}>{time}</span>}
       {title}
     </div>
   );
@@ -586,6 +621,8 @@ function GridModernView({ events, config, style, today, now, accentColor, t, loc
   const dayLabelScale = clampGridDayLabelScale(config.gridDayLabelScale);
   const gridTemplate = gridTemplateFor(config);
   const { textColor, backgroundColor: moduleBackground } = style;
+  // A day rule's automatic tint is stronger on a dark card than a light one.
+  const isDark = cardIsDark(style);
 
   // Loop-invariant colors, hoisted like the banner view's (up to 84 cells
   // re-render on every minute tick).
@@ -625,15 +662,16 @@ function GridModernView({ events, config, style, today, now, accentColor, t, loc
               const dayEvents = eventsByDay.get(date.getTime()) ?? [];
               const notes = dayNotesFor(dayNotes, date);
               const listed = listIn(dayEvents, notes.length);
-              const shown = listed.kind === 'pills' ? dayEvents.slice(0, listed.shown) : [];
+              const shown = listed.kind === 'pills' ? keepInCell(dayEvents, listed.shown, eventStyle.rank) : [];
               const overflow = listed.kind === 'pills' ? dayEvents.length - shown.length : 0;
               const hasBirthday = dayEvents.some((ev) => ev.kind === 'birthday');
               const cellShadow = [isToday ? todayRing : null, marksMonthStart ? monthRule : null]
                 .filter(Boolean).join(', ');
 
-              const decor = dayDecorFor(config, date, dayEvents, { today, now, timezone: eventStyle.timezone, isDark: true });
-              const dayTap = openDayProps(openDay, date, dayEvents, t, locale);
-              const cellTap = openDayCellProps(openDay, date, dayEvents);
+              const decor = dayDecorFor(config, date, dayEvents, { today, now, timezone: eventStyle.timezone, isDark });
+              // A day with only a note opens too: the cell cuts it to one line.
+              const dayTap = openDayProps(openDay, date, dayEvents, t, locale, notes.length > 0);
+              const cellTap = openDayCellProps(openDay, date, dayEvents, notes.length > 0);
 
               return (
                 <div
@@ -641,7 +679,8 @@ function GridModernView({ events, config, style, today, now, accentColor, t, loc
                   {...cellTap}
                   className={`flex flex-col p-0.5 overflow-hidden rounded${cellTap ? ' cursor-pointer' : ''}`}
                   style={mergeCellDecor({
-                    background: isToday ? todayCellTint : `rgba(255, 255, 255, ${isWeekend ? 0.065 : 0.045})`,
+                    // The card's ink, so a light card shades its cells darker instead of losing them.
+                    background: isToday ? todayCellTint : ink(isWeekend ? 0.065 : 0.045),
                     ...(cellShadow ? { boxShadow: cellShadow } : {}),
                   }, decor)}
                 >
@@ -680,7 +719,7 @@ function GridModernView({ events, config, style, today, now, accentColor, t, loc
                   <DayNoteLines notes={notes} tone="module" style={isMuted ? { ...GRID_NOTE_STYLE, opacity: TEXT_OPACITY.dim } : GRID_NOTE_STYLE} />
                   <div className="flex flex-col gap-px overflow-hidden" style={isMuted ? { opacity: TEXT_OPACITY.dim } : undefined}>
                     {shown.map((ev) => {
-                      const pill = <GridPill key={ev.id} event={ev} date={date} theme={theme} textColor={textColor} moduleBackground={moduleBackground} accentColor={accentColor} eventStyle={eventStyle} locale={locale} />;
+                      const pill = <GridPill key={ev.id} event={ev} date={date} theme={theme} textColor={textColor} moduleBackground={moduleBackground} accentColor={accentColor} eventStyle={eventStyle} t={t} locale={locale} />;
                       return ev.opacity == null ? pill : <div key={ev.id} style={{ opacity: ev.opacity }}>{pill}</div>;
                     })}
                     {overflow > 0 && (

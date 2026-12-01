@@ -1,13 +1,8 @@
-import type { ModuleType } from '@/types/config';
+import { DEFAULT_MODULE_STYLE, type ModuleInstance, type ModuleType } from '@/types/config';
+import { defaultPresetForLocale } from './news-presets';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Clock, CalendarDays, CloudSun, Hourglass, Laugh, Type, ImageIcon,
-  Quote, ListTodo, StickyNote, HandMetal,
-  Newspaper, TrendingUp, Bitcoin, BookOpen, History,
-  Moon, Sunrise, Image, QrCode, BarChart3, Car, Trophy, Wind,
-  ListChecks, CloudRain, CalendarRange, Trash2, Medal, Sparkles, CloudSunRain,
-  Calendar, Globe, UtensilsCrossed, ClipboardList, Columns3, LayoutGrid,
-  Star, Shapes, Video, School, MessageSquareText,
+  BarChart3, Bitcoin, BookOpen, Calendar, CalendarDays, CalendarRange, Car, ClipboardList, Clock, CloudRain, CloudSun, CloudSunRain, Columns3, Globe, HandMetal, History, Hourglass, Image, ImageIcon, Laugh, LayoutGrid, ListChecks, ListTodo, Medal, MessageSquareText, Moon, Newspaper, QrCode, Quote, School, Shapes, Sparkles, Star, StickyNote, Sunrise, Timer, Trash2, TrendingUp, Trophy, Type, UtensilsCrossed, Video, Wind,
 } from 'lucide-react';
 import { DEFAULT_ACCENT_COLOR } from './meal-constants';
 import { FETCH_KEY_REGISTRY } from './fetch-keys';
@@ -177,7 +172,7 @@ export interface ModuleDefinition {
    * True for modules that render a built-in title of their own (a fixed
    * header like "Traffic", or a configurable one like todo's). The editor shows
    * a hint under Card Title so users know the two would stack, and points at
-   * the module's Show Title toggle.
+   * the module's Show title toggle.
    */
   hasOwnTitle?: boolean;
   /**
@@ -187,6 +182,16 @@ export interface ModuleDefinition {
    * out of the rotation, and points the button at it.
    */
   fullscreenTwin?: { type: import('@/types/config').BuiltinModuleType; config?: Record<string, unknown> };
+  /**
+   * True for modules that can use a touch on the wall themselves (an event, a
+   * tick, a recipe, a photo's controls, a day, or a page inside an iframe),
+   * whether or not their own tap switch is on. Such a card opens another
+   * screen only through its open button, never with a tap anywhere on the
+   * card (`canOpenWithCard`), so one touch never has two meanings. Per type
+   * on purpose: turning a module's tap switch off must not change what the
+   * editor offers for its open button.
+   */
+  takesTaps?: boolean;
   /**
    * Shared-state keys this module type publishes (see shared-state-store.ts).
    * Declaring either field marks the type as a state producer: the editor
@@ -370,6 +375,42 @@ export function addsAtOrigin(def: Pick<ModuleDefinition, 'fillsCanvas' | 'fillsC
 }
 
 /**
+ * A new instance of a module, ready to be given an id and a place in the
+ * stack: its box, its registry config (plus any `configOverrides`) and its
+ * starting style. Every way of adding a module builds it here, so they
+ * cannot disagree about what a fresh one looks like.
+ */
+export function buildDefaultModule(
+  def: ModuleDefinition,
+  type: ModuleType,
+  opts: {
+    dims: { width: number; height: number };
+    /** The household's language, for defaults that are written in one. */
+    locale?: string;
+    position: { x: number; y: number };
+    configOverrides?: Record<string, unknown>;
+  },
+): Pick<ModuleInstance, 'type' | 'position' | 'size' | 'config' | 'style'> {
+  // Title fields only render inside ModuleWrapper's card, which plugins and
+  // cardless builtins never mount. Drop them from a manifest or registry
+  // defaultStyle so a placed instance never carries an invisible title the
+  // editor offers no way to see or clear.
+  const style = { ...DEFAULT_MODULE_STYLE, ...def.defaultStyle };
+  if (type.startsWith('plugin:') || def.cardless) {
+    delete style.title;
+    delete style.titleFontSize;
+  }
+  const config: Record<string, unknown> = { ...def.defaultConfig, ...(opts.configOverrides ?? {}) };
+  // The registry's default news feed is English; a household on another
+  // locale should start on a feed written in its own language.
+  if (type === 'news' || type === 'fullscreen-news') {
+    const preset = defaultPresetForLocale(opts.locale);
+    config.feeds = [{ id: `default-${preset.id}`, url: preset.url, label: preset.publisher }];
+  }
+  return { type, position: opts.position, size: addedModuleSize(def, opts.dims), config, style };
+}
+
+/**
  * The user-facing name of a module type, the same everywhere it is shown
  * (palette, canvas, property panel, templates, search). Built-ins resolve
  * through the `editor.registry.types.*` dictionary; plugin modules keep their
@@ -458,17 +499,21 @@ const FULLSCREEN_STYLE: Partial<import('@/types/config').ModuleStyle> = {
 
 /**
  * Picture cards (image, video, slideshow, web embed, rain map) start without
- * the frosted card blur. Their picture covers the card, so the blur only
- * shows around the edges (a title strip, the bars beside a `contain` picture,
- * the rain map's frame), yet the GPU redoes it on every video, crossfade and
- * radar frame. Existing cards keep whatever they saved.
+ * the frosted card blur and with square corners. Their picture covers the
+ * card, so the blur only shows around the edges (a title strip, the bars
+ * beside a `contain` picture, the rain map's frame), yet the GPU redoes it on
+ * every video, crossfade and radar frame. Rounded corners cost the same: a
+ * moving picture under a rounded edge is redrawn through a mask on every
+ * frame, which took a full-screen Ken Burns slideshow on a Pi 4 from 60
+ * frames a second to 22. Existing cards keep whatever they saved.
  */
-const MEDIA_CARD_BLUR = { backdropBlur: 0 } as const;
+const MEDIA_CARD_STYLE = { backdropBlur: 0, borderRadius: 0 } as const;
 
 const MODULE_DEFINITIONS: ModuleDefinition[] = [
   // -- Full Screen --
   {
     type: 'fullscreen-calendar',
+    takesTaps: true,
     defaultTheme: 'linen',
     needsInstanceAddress: true,
     label: 'Full-Screen Calendar',
@@ -492,6 +537,9 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       // On for new modules: a touch wall answers a tap. A wall without a touchscreen never gets one.
       eventTapDetails: true,
       eventTapStyle: 'sheet',
+      // New calendars offer Week and Month beside their own view, and one person, on a touch wall.
+      wallViews: ['week-list', 'month-grid'],
+      showOnePerson: true,
       startDay: 'sunday',
       showCountdown: false,
       showProgressBar: false,
@@ -518,11 +566,12 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       freeTimeHourStart: 7,
       freeTimeHourEnd: 22,
       freeTimeShowTomorrow: true,
-      monthShowWeekNumbers: false,
+      showWeekNumbers: false,
+      showLocation: true,
+      gridShowTimes: false,
       monthMaxEventsPerCell: 0,
       dayHourStart: 6,
       dayHourEnd: 22,
-      dayShowLocation: true,
       dayShowDescription: false,
       agendaDaysAhead: 14,
       agendaHideEmptyDays: false,
@@ -538,6 +587,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   },
   {
     type: 'fullscreen-chore-chart',
+    takesTaps: true,
     defaultTheme: 'charcoal',
     label: 'Full-Screen Chore Chart',
     icon: ClipboardList,
@@ -567,6 +617,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   },
   {
     type: 'fullscreen-meal-planner',
+    takesTaps: true,
     needsInstanceAddress: true,
     label: 'Full-Screen Meal Planner',
     icon: UtensilsCrossed,
@@ -579,12 +630,17 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       accentColor: '',
       showPrepTime: true,
       showTags: true,
+      showFamilyRatings: true,
       showEmoji: true,
       showDifficulty: false,
       // The recipe card for new modules; an older module that never set this stays off (MealTapTarget).
       tapRecipeAction: 'card',
       showTitle: true,
       interactive: true,
+      // An Add button on the grocery view for new cards; an older card stays without one (FullscreenMealPlannerConfig.wallAdd).
+      wallAdd: true,
+      // Planning from the wall for new cards; an older card stays as it was (FullscreenMealPlannerConfig.wallPlan).
+      wallPlan: true,
     },
     defaultSize: { w: 1080, h: 1920 },
     defaultStyle: FULLSCREEN_STYLE,
@@ -622,6 +678,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   },
   {
     type: 'fullscreen-photo',
+    takesTaps: true,
     needsInstanceAddress: true,
     needsBoxSize: true,
     label: 'Full-Screen Photo Viewer',
@@ -636,7 +693,9 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       showClock: true,
       kenBurns: false,
       mediaTypes: 'photos',
+      livePhotos: 'once',
       maxVideoDurationMs: 60_000,
+      interactive: true,
     },
     defaultSize: { w: 1080, h: 1920 },
     defaultStyle: FULLSCREEN_STYLE,
@@ -644,6 +703,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   },
   {
     type: 'fullscreen-news',
+    takesTaps: true,
     label: 'Full-Screen News',
     icon: Newspaper,
     category: 'Full Screen',
@@ -660,6 +720,8 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       showTime: true,
       typographySize: 'medium',
       accentColor: '',
+      highlightBreaking: true,
+      showNewMarker: false,
       maxAgeHours: 0,
       blockedWords: '',
       requiredWords: '',
@@ -708,6 +770,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   },
   {
     type: 'calendar',
+    takesTaps: true,
     fullscreenTwin: { type: 'fullscreen-calendar' },
     needsInstanceAddress: true,
     label: 'Calendar',
@@ -733,6 +796,9 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       // On for new modules: a touch wall answers a tap. A wall without a touchscreen never gets one.
       eventTapDetails: true,
       eventTapStyle: 'sheet',
+      // New cards offer Week and Month beside their own view, and one person, once tall enough.
+      wallViews: ['week', 'month'],
+      showOnePerson: true,
       showCountdown: false,
       showProgressBar: false,
       emptyDayText: '',
@@ -794,6 +860,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   },
   {
     type: 'multi-month',
+    takesTaps: true,
     autoSizesText: true,
     // Off (or absent, on calendars from before the toggle existed) the grid
     // renders its literal pixel size, so Text size is a percent of the base.
@@ -801,6 +868,8 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
     label: 'Multi-Month Calendar',
     icon: CalendarRange,
     category: 'Time & Date',
+    // The family's events, for the day marks and the day sheet.
+    dataRequirements: ['calendar'],
     defaultConfig: {
       view: 'vertical',
       monthCount: 3,
@@ -814,6 +883,10 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       // New calendars fill their card. Existing ones have no such key, and
       // `fitToBox` reads as off there, so nothing already on a wall moves.
       fitToBox: true,
+      // Marks and taps likewise: on for new cards, off for cards already on a wall.
+      showEventMarks: true,
+      eventTapDetails: true,
+      showDayNotes: false,
     },
     defaultSize: { w: 400, h: 700 },
     defaultStyle: { fontSize: 26 },
@@ -910,15 +983,17 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       showTimeline: true,
       refreshIntervalMs: FETCH_KEY_REGISTRY['rain-map']?.ttlMs ?? 600_000,
       mapStyle: 'dark',
+      animate: true,
     },
     defaultSize: { w: 500, h: 500 },
-    defaultStyle: MEDIA_CARD_BLUR,
+    defaultStyle: MEDIA_CARD_STYLE,
     dataRequirements: ['location'],
   },
 
   // -- News & Finance --
   {
     type: 'news',
+    takesTaps: true,
     fullscreenTwin: { type: 'fullscreen-news' },
     autoSizesText: true,
     label: 'News Headlines',
@@ -996,6 +1071,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       favoritesOnly: false,
       refreshIntervalMs: FETCH_KEY_REGISTRY['sports']?.ttlMs ?? 60_000,
       rotateIntervalMs: 10000,
+      tickerSpeed: 4,
     },
     defaultSize: { w: 480, h: 340 },
   },
@@ -1075,6 +1151,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   // -- Personal --
   {
     type: 'todo',
+    takesTaps: true,
     autoSizesText: true,
     needsInstanceAddress: true,
     label: 'To-Do List',
@@ -1087,6 +1164,8 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       showTitle: true,
       accentColor: '#3b82f6',
       interactive: true,
+      // An Add row for new cards; a card made before it stays without one (TodoConfig.wallAdd).
+      wallAdd: true,
       completedPlacement: 'bottom',
       showDueDates: true,
       showAssignees: true,
@@ -1095,7 +1174,10 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   },
   {
     type: 'notes',
+    takesTaps: true,
     autoSizesText: true,
+    // The "Draw a note" button and a tap on a drawing only work on a real wall.
+    needsInstanceAddress: true,
     // A material view (chalkboard, letterboard, ...) is its own card: it
     // paints the surface, the ink and the face, so those controls are hidden
     // for it; the layout views take the card's style like any module.
@@ -1114,6 +1196,10 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       filter: 'all',
       stepSeconds: 10,
       tickerSpeed: 8,
+      // A "Draw a note" button for new cards; a card made before it stays without one (NotesConfig.wallDraw).
+      wallDraw: true,
+      // And a keyboard for a typed note, the same way (NotesConfig.wallWrite).
+      wallWrite: true,
     },
     defaultSize: { w: 440, h: 520 },
   },
@@ -1144,10 +1230,12 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   },
   {
     type: 'todoist',
+    takesTaps: true,
     label: 'Todoist',
     icon: ListChecks,
     category: 'Personal',
     hasOwnTitle: true,
+    needsInstanceAddress: true,
     defaultConfig: {
       viewMode: 'list',
       groupBy: 'date',
@@ -1212,6 +1300,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   },
   {
     type: 'meal-planner',
+    takesTaps: true,
     // The small planner already shows the week; the twin opens on the book.
     fullscreenTwin: { type: 'fullscreen-meal-planner', config: { view: 'recipes' } },
     needsInstanceAddress: true,
@@ -1224,16 +1313,22 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       showEmoji: true,
       showPrepTime: true,
       showTags: true,
+      showFamilyRatings: true,
       accentColor: DEFAULT_ACCENT_COLOR,
       // The recipe card for new modules; an older module that never set this stays off (MealTapTarget).
       tapRecipeAction: 'card',
       showTitle: true,
       interactive: true,
+      // An Add row on the grocery view for new cards; an older card stays without one (MealPlannerConfig.wallAdd).
+      wallAdd: true,
+      // Planning from the wall for new cards; an older card stays as it was (MealPlannerConfig.wallPlan).
+      wallPlan: true,
     },
     defaultSize: { w: 500, h: 600 },
   },
   {
     type: 'chore-chart',
+    takesTaps: true,
     fullscreenTwin: { type: 'fullscreen-chore-chart' },
     label: 'Chore Chart',
     icon: ClipboardList,
@@ -1310,7 +1405,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       alt: '',
     },
     defaultSize: { w: 540, h: 360 },
-    defaultStyle: MEDIA_CARD_BLUR,
+    defaultStyle: MEDIA_CARD_STYLE,
   },
   {
     type: 'video',
@@ -1327,10 +1422,11 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       loop: true,
     },
     defaultSize: { w: 540, h: 360 },
-    defaultStyle: { padding: 0, ...MEDIA_CARD_BLUR },
+    defaultStyle: { padding: 0, ...MEDIA_CARD_STYLE },
   },
   {
     type: 'photo-slideshow',
+    takesTaps: true,
     fullscreenTwin: { type: 'fullscreen-photo' },
     needsInstanceAddress: true,
     needsBoxSize: true,
@@ -1344,10 +1440,12 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       objectFit: 'cover',
       refreshIntervalMs: FETCH_KEY_REGISTRY['photo-slideshow']?.ttlMs ?? 600_000,
       mediaTypes: 'photos',
+      livePhotos: 'once',
       maxVideoDurationMs: 60_000,
+      interactive: true,
     },
     defaultSize: { w: 500, h: 400 },
-    defaultStyle: MEDIA_CARD_BLUR,
+    defaultStyle: MEDIA_CARD_STYLE,
   },
   {
     type: 'qr-code',
@@ -1371,6 +1469,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   },
   {
     type: 'iframe',
+    takesTaps: true,
     label: 'Web Embed',
     icon: Globe,
     category: 'Media & Display',
@@ -1383,7 +1482,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       title: '',
     },
     defaultSize: { w: 540, h: 360 },
-    defaultStyle: { padding: 0, ...MEDIA_CARD_BLUR },
+    defaultStyle: { padding: 0, ...MEDIA_CARD_STYLE },
   },
   {
     type: 'icon',
@@ -1462,6 +1561,7 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
   },
   {
     type: 'display-control',
+    takesTaps: true,
     rendersAsDisplay: true,
     label: 'Display Control',
     icon: LayoutGrid,
@@ -1475,10 +1575,39 @@ const MODULE_DEFINITIONS: ModuleDefinition[] = [
       allowRetargeting: false,
       compact: false,
     },
+
     // Four word-and-icon buttons plus the brightness slider. The widget sizes
     // its type and spacing to whatever box it is given, so this is a
     // comfortable starting box rather than a floor.
     defaultSize: { w: 440, h: 320 },
+  },
+
+  {
+    type: 'quick-timer',
+    takesTaps: true,
+    // "Show it on this display" has to resolve to a real id, and the legacy
+    // route renders main inline, so the URL alone cannot say which.
+    rendersAsDisplay: true,
+    label: 'Quick Timer',
+    icon: Timer,
+    category: 'Time & Date',
+    // Its "Quick timer" heading, which "No title" turns off.
+    hasOwnTitle: true,
+    defaultConfig: {
+      presetMinutes: [1, 5, 10, 15],
+      // The timer covering the wall is what a kitchen timer is for; the box
+      // is the opt-out.
+      fullScreen: true,
+      timerView: 'face',
+      timerSound: true,
+      // Every display, matching what the phone does when nothing is picked.
+      timerTarget: 'all',
+    },
+    // Four presets two-up with their unit words, and room for the countdown
+    // and all four buttons at a finger's height when a timer is kept in the
+    // box. The widget sizes its type to whatever box it is given, so this is
+    // a comfortable starting box rather than a floor.
+    defaultSize: { w: 340, h: 200 },
   },
 
   // -- Travel --

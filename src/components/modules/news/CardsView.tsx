@@ -6,7 +6,8 @@ import { SectionHeader } from '../shared/SectionHeader';
 import { useElementBox } from '@/hooks/useElementBox';
 import { usePagedRotation } from '@/hooks/usePagedRotation';
 import { newsItemKey } from '@/hooks/useNewsFeeds';
-import { clampLines, formatNewsAge, isBreaking, metaParts } from './news-shared';
+import { formatNewsAge, isBreaking, metaParts } from './news-shared';
+import { clampLines } from '@/components/modules/shared/clampLines';
 import { useViewCommand } from './news-hooks';
 import { SourceTag } from './SourceTag';
 import { StoryButton } from './StoryButton';
@@ -22,7 +23,7 @@ const CARD_GAP_EM = 0.6;
  * Photo grid. Column count is configured; rows are however many whole cards
  * fit the box, and the grid pages through the list on the rotate interval.
  */
-export default function CardsView({ items, config, t, locale, timezone, newKeys, onTap, command, unavailable, fontScaleKey }: NewsViewProps) {
+export default function CardsView({ items, config, t, locale, timezone, now, newKeys, onTap, command, unavailable, fontScaleKey }: NewsViewProps) {
   // Measures its own box, not the panel's: a 540x420 news tile is not a
   // 1080x1920 screen, and a portrait guess would page it wrong on first paint.
   const nodeRef = useRef<HTMLDivElement | null>(null);
@@ -76,7 +77,7 @@ export default function CardsView({ items, config, t, locale, timezone, newKeys,
           style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: `${CARD_GAP_EM}em` }}
         >
           {page.map((item) => {
-            const age = formatNewsAge(item.timestamp, t, { locale, timezone });
+            const age = formatNewsAge(item.timestamp, t, { locale, timezone }, now);
             const parts = metaParts(item, config, age);
             return (
               <StoryButton key={newsItemKey(item)} item={item} onTap={onTap} className="flex flex-col gap-1 min-w-0 w-full">
@@ -94,7 +95,7 @@ export default function CardsView({ items, config, t, locale, timezone, newKeys,
                 <SourceTag
                   item={item}
                   parts={parts}
-                  breaking={config.highlightBreaking && isBreaking(item)}
+                  breaking={config.highlightBreaking && isBreaking(item, now)}
                   isNew={config.showNewMarker && newKeys.has(newsItemKey(item))}
                   accentColor={config.accentColor}
                   t={t}

@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { themedWallScrollLook, type WallScrollLook } from '@/components/modules/shared/wallScrollLook';
 import type { FullscreenMealPlannerConfig, MealSettings, SavedMeal, PlannedMeal, MealSlotType, TimeFormat } from '@/types/config';
 import { DIFFICULTY_COLORS } from '@/lib/meal-constants';
 import type { RecipeTapMode } from '../shared/MealTapTarget';
@@ -28,7 +28,7 @@ export interface MealPlannerViewProps {
   /** Canvas is wider than tall; the today and menu-board views re-flow. */
   landscape: boolean;
   /**
-   * The next meal's photo fills the module behind a dark scrim (Next Meal
+   * The next meal's photo fills the module behind a dark scrim (Next meal
    * view only), so the view draws its text light and leaves out the big
    * picture. Only true once the photo has loaded: light text on the theme's
    * own background would not read.
@@ -58,25 +58,23 @@ export function px(s: number, n: number): number {
   return (s * n) / REF_S;
 }
 
+/** The base size, in canvas pixels, every full-screen meal empty state (`FamilyEmptyState`) is drawn at. */
+export const EMPTY_STATE_PX = 44;
+
 /**
  * The "Back to today" button and the scroll bar of a list a finger scrolls
  * (`WallScroller`), in the theme: the accent with its own ink, about a dish
  * name's size, and a bar in the theme's text colour.
  */
-export function wallScrollLook(s: number): { backStyle: CSSProperties; thumbColor: string; thumbWidth: number } {
-  return {
-    backStyle: {
-      top: px(s, 18),
-      fontSize: px(s, 30),
-      padding: '0.55em 1.2em',
-      gap: '0.45em',
-      background: 'var(--fmp-accent)',
-      color: 'var(--fmp-on-accent)',
-      boxShadow: '0 0.3em 0.9em color-mix(in srgb, var(--fmp-accent) 35%, transparent)',
-    },
-    thumbColor: 'color-mix(in srgb, var(--fmp-text) 28%, transparent)',
-    thumbWidth: Math.max(4, Math.round(px(s, 8))),
-  };
+export function wallScrollLook(s: number): WallScrollLook {
+  return themedWallScrollLook({
+    accent: 'var(--fmp-accent)',
+    onAccent: 'var(--fmp-on-accent)',
+    text: 'var(--fmp-text)',
+    top: px(s, 18),
+    fontSize: px(s, 30),
+    thumbWidth: px(s, 8),
+  });
 }
 
 export function getDifficultyColor(difficulty: string | undefined): string | undefined {

@@ -2,9 +2,10 @@ import { E2E_TODO_LIST_ID } from '../api';
 import { expect } from '@playwright/test';
 import type { ConfigVariant } from './types';
 import {
-  has, lacks, matches, notMatches, child, count, redBackground, localDate, localIso,
+  has, lacks, matches, notMatches, child, count, redBackground, localIso,
   TINY_GIF, WEATHER_WIND, WEATHER_NO_ALERTS, STANDINGS_8, TODOIST_2, DINNER_TONIGHT_AND_TOMORROW,
 } from './shared';
+import { localDate } from '../dates';
 
 /**
  * The original config-variant rows, from before the per-batch split. New rows land in the
@@ -525,6 +526,26 @@ export const CORE_VARIANTS: ConfigVariant[] = [
       await expect(mod.locator('button[aria-label="Sleep (hold to confirm)"]')).toBeVisible();
     },
   },
+  // Timers: one more control tile after the divider, which opens the sheet.
+  {
+    type: 'display-control', name: 'dock-timers', kind: 'network-free',
+    config: { layout: 'dock', showTimers: true },
+    expect: async (mod) => {
+      await expect(mod.locator('button[aria-label^="Go to"]').first()).toBeVisible();
+      await expect(mod.locator('button[aria-label="Timers"]')).toBeVisible();
+      await expect(mod.locator('button[aria-label="Brightness"]')).toHaveCount(0);
+    },
+  },
+  // The panel's Timers: a full-width row between the four buttons and the slider.
+  {
+    type: 'display-control', name: 'panel-timers', kind: 'network-free',
+    config: { layout: 'panel', showTimers: true },
+    expect: async (mod) => {
+      await expect(mod.locator('[data-layout="panel"] button[aria-label="Timers"]')).toBeVisible();
+      await expect(mod.locator('button[aria-label="Sleep (hold to confirm)"]')).toBeVisible();
+      await expect(mod.locator('input[type="range"]')).toBeVisible();
+    },
+  },
   // The dock's own buttons: only the listed screen, under its own name.
   {
     type: 'display-control', name: 'dock-buttons', kind: 'network-free',
@@ -782,14 +803,30 @@ export const CORE_VARIANTS: ConfigVariant[] = [
     expect: async (mod) => { await expect(mod.locator('img').first()).toHaveCSS('object-fit', 'contain'); },
   },
   {
+    type: 'photo-slideshow', name: 'transition-slide', kind: 'networked', stubKey: 'backgrounds', stubBody: [{ url: TINY_GIF, type: 'image' }],
+    config: { transition: 'slide' },
+    expect: child('[data-slide-layer][style*="hs-slide-in"]'),
+  },
+  {
+    type: 'photo-slideshow', name: 'transition-zoom', kind: 'networked', stubKey: 'backgrounds', stubBody: [{ url: TINY_GIF, type: 'image' }],
+    config: { transition: 'zoom' },
+    expect: child('[data-slide-layer][style*="hs-zoom-in"]'),
+  },
+  {
+    // The slow pan: the picture showing carries one of the two keyframes.
+    type: 'photo-slideshow', name: 'ken-burns', kind: 'networked', stubKey: 'backgrounds', stubBody: [{ url: TINY_GIF, type: 'image' }],
+    config: { kenBurns: true },
+    expect: child('img[style*="kb-"]'),
+  },
+  {
     type: 'fullscreen-photo', name: 'transition-slide', kind: 'networked', stubKey: 'backgrounds', stubBody: [{ url: TINY_GIF, type: 'image' }],
     config: { transition: 'slide' },
-    expect: child('img[style*="transform 800ms"]'),
+    expect: child('[data-slide-layer][style*="hs-slide-in"]'),
   },
   {
     type: 'fullscreen-photo', name: 'transition-zoom', kind: 'networked', stubKey: 'backgrounds', stubBody: [{ url: TINY_GIF, type: 'image' }],
     config: { transition: 'zoom' },
-    expect: child('img[style*="transform 1000ms"]'),
+    expect: child('[data-slide-layer][style*="hs-zoom-in"]'),
   },
 
   // -- dad-joke / quote / word-of-day / history --

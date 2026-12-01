@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ChevronRight, History, Ticket } from 'lucide-react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { ChevronRight, History, Lock, Ticket } from 'lucide-react';
 import type { FamilyMember } from '@/types/family';
 import type { ChoreChartConfig } from '@/types/config';
 import type { RewardDefinition, RewardRedemption } from '@/lib/reward-data';
-import { canAffordReward, isRewardOfferedTo, ticketsAfterRedeeming, ticketsStillNeeded } from '@/lib/reward-rules';
+import { canAffordReward, isRewardOfferedTo, resolveSavingsGoal, storeMembers, ticketsAfterRedeeming, ticketsStillNeeded } from '@/lib/reward-rules';
 import { onAccentFor } from '@/lib/fullscreen-themes';
 import { TEXT_OPACITY, ink } from '@/lib/constants';
 import { useTranslate } from '@/i18n';
@@ -13,6 +13,12 @@ import FamilyEmptyState from '../../FamilyEmptyState';
 import ChoreIcon from '../ChoreIcon';
 import { CHORE_ROW_ATTR, FitRows } from '../FitRows';
 import { useRedeemReward } from '../../shared/useRedeemReward';
+import { useAutoClose } from '../../shared/useAutoClose';
+import { CHORE_SHEET_IDLE_MS, CHORE_STORE_IDLE_MS } from '@/lib/chore-constants';
+import { WallButton } from '../../shared/WallButton';
+import { WallNotice } from '../../shared/WallNotice';
+import { useWallSheet, type WallSheetOptions } from '../../shared/useWallSheet';
+import { BROWSE_HOLD_ATTR } from '@/components/display/useTapRotationHold';
 import type { MemberStats } from '../types';
 import {
   STORE_RAIL_EM,
@@ -27,13 +33,16 @@ import {
   type StoreLayout,
 } from '../layout';
 import { RewardHistoryView } from './RewardHistoryView';
-import { memberInitials, memberInk } from '@/lib/family-avatar';
+import { memberInk } from '@/lib/family-avatar';
+import { MemberGlyph } from '../../shared/MemberBadge';
 
 interface StoreViewProps {
   config: ChoreChartConfig;
   data: {
     members: FamilyMember[];
     rewards: RewardDefinition[];
+    /** Each person's savings goal, by member id. */
+    goals?: Record<string, string>;
     memberStats: Map<string, MemberStats>;
     allRedemptions: RewardRedemption[];
     applyRedemption: (result: { balances?: Record<string, number>; redemptions?: RewardRedemption[] }) => void;
@@ -43,8 +52,6 @@ interface StoreViewProps {
   fontSize: number;
 }
 
-/** How long the history stays up with nobody touching it. */
-const HISTORY_IDLE_MS = 60_000;
 /** Dots shown on a price-list row before it just says the number. */
 const MAX_DOTS = 4;
 
@@ -59,11 +66,18 @@ export function resolveStoreLayout(raw: unknown): StoreLayout {
  */
 export function StoreView({ config, data, width, height, fontSize }: StoreViewProps) {
   const t = useTranslate('modules');
+  const tCore = useTranslate('core');
   const layout = resolveStoreLayout(config.storeLayout);
   const allowTouch = config.allowDisplayComplete !== false;
   const accent = config.accentColor || '#f59e0b';
   const onAccent = onAccentFor(accent);
-  const { members } = data;
+  // The people the store offers to pick: those with chores this week first,
+  // then anyone holding tickets or with a reward on record (`storeMembers`).
+  // The history still names everyone.
+  const members = useMemo(
+    () => storeMembers(data.members, data.memberStats, data.allRedemptions),
+    [data.members, data.memberStats, data.allRedemptions],
+  );
 
   // Straight from the shared chore data, which a redeem publishes into. A copy
   // kept here was overwritten with the old balance by the next chores poll.
@@ -74,25 +88,35 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
   }, [data.memberStats]);
   const redemptions = data.allRedemptions;
 
-  const [selectedId, setSelectedId] = useState<string | null>(members[0]?.id ?? null);
-  const selected = members.find((m) => m.id === selectedId) ?? members[0] ?? null;
+  // Nobody is picked until someone taps their name: a store that opened on
+  // whoever used it last let the next child spend that child's tickets. One
+  // person needs no picking.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = members.find((m) => m.id === selectedId) ?? (members.length === 1 ? members[0] : null);
   const selectedBalance = selected ? balances[selected.id] ?? 0 : 0;
+  /** Waiting for a name: rewards show their price, nothing is lit or dimmed. */
+  const picking = layout !== 'price-list' && !selected;
 
-  const redeem = useRedeemReward({ enabled: allowTouch, onRedeemed: data.applyRedemption });
+  const redeem = useRedeemReward({
+    enabled: allowTouch,
+    // "You got it!" names who it was for, so the pick can go at once.
+    onRedeemed: (result) => {
+      data.applyRedemption(result);
+      setSelectedId(null);
+    },
+  });
   /** Price list only: the reward somebody tapped, waiting to hear who it is for. */
   const [choosingFor, setChoosingFor] = useState<RewardDefinition | null>(null);
+  // The pick goes a minute after the last touch, so the next child starts at
+  // "Tap your name". It waits while a sheet is open over the store.
+  const armPick = useAutoClose(() => setSelectedId(null), CHORE_STORE_IDLE_MS, {
+    paused: selectedId === null || !!redeem.pending || !!choosingFor,
+  });
 
   // ── History, opened in place ──
   const [showHistory, setShowHistory] = useState(false);
-  const idleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const armIdle = useCallback(() => {
-    if (idleRef.current !== null) clearTimeout(idleRef.current);
-    idleRef.current = setTimeout(() => setShowHistory(false), HISTORY_IDLE_MS);
-  }, []);
-  useEffect(() => {
-    if (showHistory) armIdle();
-    return () => { if (idleRef.current !== null) clearTimeout(idleRef.current); };
-  }, [showHistory, armIdle]);
+  // The history goes back to the store once nobody is touching it.
+  const armIdle = useAutoClose(() => setShowHistory(false), CHORE_STORE_IDLE_MS, { paused: !showHistory });
 
   const rewards = useMemo(
     () => (layout === 'price-list'
@@ -101,11 +125,26 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
     [data.rewards, layout, selected],
   );
 
+  // The reward the picked person is saving for, chosen on the phone. The
+  // price list has no picked person, so it marks nothing.
+  const goalId = layout !== 'price-list' && selected
+    ? resolveSavingsGoal({ rewards: data.rewards, goals: data.goals }, selected.id)?.id ?? null
+    : null;
+  const goalTag = (style?: CSSProperties) => (
+    <span
+      data-testid="store-goal-tag"
+      className="shrink-0 whitespace-nowrap uppercase"
+      style={{ fontSize: '0.5em', fontWeight: 800, letterSpacing: '0.08em', lineHeight: 1.2, padding: '0.25em 0.7em', borderRadius: 999, background: accent, color: onAccent, ...style }}
+    >
+      {t('fullscreen-chore-chart.goal.savingForThis')}
+    </span>
+  );
+
   if (showHistory) {
-    const historyData = { members, allRedemptions: redemptions };
+    const historyData = { members: data.members, allRedemptions: redemptions };
     const rows = Math.min(redemptions.length, resolveHistoryLimit(config.historyLimit));
     return (
-      <div className="h-full" onPointerDown={armIdle}>
+      <div className="h-full" {...BROWSE_HOLD_ATTR} onPointerDown={armIdle}>
         <RewardHistoryView
           config={config}
           data={historyData}
@@ -138,14 +177,14 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
       className="inline-flex shrink-0 items-center justify-center rounded-full"
       style={{ width: size, height: size, fontSize: '0.8em', fontWeight: 800, lineHeight: 1, background: member.color, color: memberInk(member.color) }}
     >
-      {memberInitials(member.name)}
+      {/* The avatar is 1.7em of a 0.8em font: an icon at 0.57 of that. */}
+      <MemberGlyph member={member} size={Math.round(fontSize * 0.8 * 1.7 * 0.57)} />
     </span>
   );
 
   const chip = (member: FamilyMember, opts: { selected?: boolean; dim?: boolean; withBalance?: boolean; outlined?: boolean; onPick?: () => void; testId: string }) => (
-    <button
+    <WallButton
       key={member.id}
-      type="button"
       data-testid={opts.testId}
       aria-pressed={opts.selected}
       aria-label={member.name}
@@ -172,12 +211,18 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
           {balances[member.id] ?? 0}
         </span>
       )}
-    </button>
+    </WallButton>
   );
 
   const picker = showPicker && (
     <div data-testid="store-picker" className="flex shrink-0" style={{ gap: '0.45em', flexWrap: rail ? 'wrap' : 'nowrap', marginTop: rail ? 0 : '0.6em' }}>
       {members.map((m) => chip(m, { selected: m.id === selected?.id, onPick: () => setSelectedId(m.id), testId: 'store-member' }))}
+    </div>
+  );
+
+  const tapYourName = picking && showPicker && (
+    <div data-testid="store-tap-name" className="shrink-0" style={{ margin: '0.55em 0 0.35em', fontSize: '0.9em', fontWeight: 700, color: accent }}>
+      {t('chore-chart.store.tapYourName')}
     </div>
   );
 
@@ -194,15 +239,14 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
   const railBalanceLine = balanceLine && <div style={{ marginTop: '-0.55em' }}>{balanceLine}</div>;
 
   const pill = (reward: RewardDefinition, minHeight: number) => (
-    <button
-      type="button"
+    <WallButton
       data-testid="store-redeem"
       onClick={() => selected && redeem.ask(reward, selected, balances[selected.id] ?? 0)}
       className="flex shrink-0 items-center whitespace-nowrap rounded-full"
       style={{ minHeight, padding: '0 0.95em', fontSize: '0.72em', fontWeight: 800, background: accent, color: onAccent, border: 'none', fontFamily: 'inherit', cursor: 'pointer' }}
     >
       {t('fullscreen-chore-chart.rewardsStore.redeem')}
-    </button>
+    </WallButton>
   );
   const stillNeeded = (reward: RewardDefinition, style?: CSSProperties) => (
     <span className="shrink-0 whitespace-nowrap" style={{ fontSize: '0.66em', fontWeight: 600, opacity: 0.55, ...style }}>
@@ -248,13 +292,17 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
               key={reward.id}
               {...{ [CHORE_ROW_ATTR]: '' }}
               data-testid="store-reward"
-              className="flex flex-col items-center text-center"
-              style={{ gap: '0.18em', padding: '0.5em 0.4em 0.45em', borderRadius: '0.7em', background: ink(0.06), border: `1px solid ${ink(0.1)}`, opacity: ok ? 1 : 0.55 }}
+              className="relative flex flex-col items-center text-center"
+              style={{ gap: '0.18em', padding: '0.5em 0.4em 0.45em', borderRadius: '0.7em', background: ink(0.06), border: `1px solid ${reward.id === goalId ? accent : ink(0.1)}`, opacity: ok || picking || reward.id === goalId ? 1 : 0.55 }}
             >
+              {/* A tab hanging from the tile's top edge, inside its own padding: out
+                  of the flow, so a marked tile is no taller than the fit
+                  budgeted, and inside the tile, so the list cannot clip it. */}
+              {reward.id === goalId && goalTag({ position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)', padding: '0 0.7em 0.05em', lineHeight: 1.1, borderRadius: '0 0 0.7em 0.7em' })}
               {icon(reward, 1.6)}
               <span className="flex items-center" style={{ fontSize: '0.78em', fontWeight: 600, lineHeight: 1.15, minHeight: '2.3em', overflow: 'hidden' }}>{reward.name}</span>
               {tickets(reward.cost, '0.62em', true)}
-              {allowTouch && (ok
+              {allowTouch && !picking && (ok
                 ? pill(reward, STORE_TILE_PILL_PX)
                 : stillNeeded(reward, { minHeight: STORE_TILE_PILL_PX, display: 'flex', alignItems: 'center' }))}
             </div>
@@ -270,17 +318,18 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
             const can = members.filter((m) => isRewardOfferedTo(reward, m.id) && canAffordReward(balances[m.id] ?? 0, reward));
             const tappable = allowTouch && can.length > 0;
             return (
-              <button
+              <WallButton
+                row
                 key={reward.id}
-                type="button"
                 {...{ [CHORE_ROW_ATTR]: '' }}
                 data-testid="store-reward"
                 disabled={!tappable}
                 onClick={tappable ? () => setChoosingFor(reward) : undefined}
-                className="flex w-full items-center text-left"
+                // The ground as a class, so the row's pressed tint can show over it.
+                className="flex w-full items-center bg-transparent text-left"
                 // `border: 'none'` goes ahead of the row style: placed after it, it
                 // painted over the divider, whose key keeps its spread position.
-                style={{ border: 'none', ...rowStyle(i), minHeight: allowTouch ? STORE_TAP_PX : undefined, boxSizing: 'border-box', background: 'none', color: 'inherit', font: 'inherit', cursor: tappable ? 'pointer' : 'default' }}
+                style={{ border: 'none', ...rowStyle(i), minHeight: allowTouch ? STORE_TAP_PX : undefined, boxSizing: 'border-box', color: 'inherit', font: 'inherit', cursor: tappable ? 'pointer' : 'default' }}
               >
                 {icon(reward, 1.2)}
                 <span className="min-w-0 flex-1 truncate" style={{ fontWeight: 500 }}>{reward.name}</span>
@@ -299,7 +348,7 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
                     : t('chore-chart.store.nobodyYet')}
                 </span>
                 {tappable && <ChevronRight size="0.9em" className="shrink-0" style={{ opacity: 0.4 }} aria-hidden="true" />}
-              </button>
+              </WallButton>
             );
           })}
         </div>
@@ -313,12 +362,14 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
             const ok = canAffordReward(selectedBalance, reward);
             return (
               <div key={reward.id} {...{ [CHORE_ROW_ATTR]: '' }} data-testid="store-reward" className="flex items-center" style={rowStyle(i)}>
-                <span className="flex min-w-0 flex-1 items-center" style={{ gap: '0.55em', opacity: ok || !allowTouch ? 1 : 0.5 }}>
+                <span className="flex min-w-0 flex-1 items-center" style={{ gap: '0.55em', opacity: ok || picking || !allowTouch ? 1 : 0.5 }}>
                   {icon(reward, 1.2)}
                   <span className="min-w-0 flex-1 truncate" style={{ fontWeight: 500 }}>{reward.name}</span>
                 </span>
+                {/* Outside the dimmed name: the goal reads at full strength before it can be afforded. */}
+                {reward.id === goalId && goalTag()}
                 {tickets(reward.cost, '0.72em')}
-                {allowTouch && (ok ? pill(reward, STORE_TAP_PX) : stillNeeded(reward, { minWidth: '5.2em', textAlign: 'right' }))}
+                {allowTouch && !picking && (ok ? pill(reward, STORE_TAP_PX) : stillNeeded(reward, { minWidth: '5.2em', textAlign: 'right' }))}
               </div>
             );
           })}
@@ -330,44 +381,34 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
   // A short card gives the sheet less air and no big icon: the question, the
   // people and the buttons all matter more.
   const roomy = height >= 16 * fontSize;
-  // Bounded by the card: a short card scrolls the sheet's middle and keeps its
-  // buttons in view, so there is always a way out that can be reached.
-  const sheet = (content: ReactNode, buttons: ReactNode, testId: string) => (
-    <div data-testid={testId} className="absolute inset-0 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.62)', backdropFilter: 'blur(3px)', padding: roomy ? '0.6em' : '0.3em', borderRadius: 'inherit' }}>
-      {/* The sheet is its own dark surface, so it reads the same on a light card. */}
-      <div className="flex w-full flex-col text-center" style={{ background: '#1f2937', color: '#fff', border: '1px solid rgba(255,255,255,0.16)', borderRadius: '0.9em', padding: roomy ? '0.8em' : '0.55em', maxWidth: '34em', maxHeight: '100%', boxSizing: 'border-box' }}>
-        <div className="min-h-0" style={{ flex: '0 1 auto', overflowY: 'auto', scrollbarWidth: 'none', touchAction: 'pan-y' }}>{content}</div>
-        <div className="flex shrink-0" style={{ gap: '0.5em', paddingTop: '0.6em' }}>{buttons}</div>
-      </div>
-    </div>
-  );
   const sheetIcon = (reward: RewardDefinition) => roomy && reward.emoji && (
     <div className="flex justify-center" style={{ lineHeight: 1.1 }}>
       <ChoreIcon value={reward.emoji} size={Math.round(fontSize * 2)} color="currentColor" />
     </div>
   );
-  const sheetButton = (label: string, onClick: () => void, primary: boolean, testId: string, disabled = false) => (
-    <button
-      type="button"
+  const sheetButton = (label: ReactNode, onClick: () => void, primary: boolean, testId: string, disabled = false) => (
+    <WallButton
       data-testid={testId}
       onClick={onClick}
       disabled={disabled}
       className="flex flex-1 items-center justify-center rounded-full"
-      style={{ minHeight: 48, fontSize: '0.78em', fontWeight: 800, border: 'none', fontFamily: 'inherit', cursor: 'pointer', background: primary ? accent : 'rgba(255,255,255,0.1)', color: primary ? onAccent : '#fff', opacity: disabled ? 0.6 : 1 }}
+      style={{ minHeight: 48, fontSize: '0.78em', fontWeight: 800, border: 'none', fontFamily: 'inherit', cursor: 'pointer', background: primary ? accent : 'rgba(255,255,255,0.1)', color: primary ? onAccent : SHEET_TEXT, opacity: disabled ? 0.6 : 1 }}
     >
       {label}
-    </button>
+    </WallButton>
   );
+  // The notice's 26-unit text lands at the sheet's small 0.68em line.
+  const noticeP = (n: number) => (n * 0.68 * fontSize) / 26;
 
   const pending = redeem.pending;
+  const closeConfirm = () => { redeem.cancel(); setChoosingFor(null); };
   return (
-    <div data-testid="store-view" data-layout={layout} className="relative flex h-full min-h-0 flex-col" style={{ fontSize: `${fontSize}px` }}>
+    <div data-testid="store-view" data-layout={layout} {...BROWSE_HOLD_ATTR} onPointerDown={armPick} className="relative flex h-full min-h-0 flex-col" style={{ fontSize: `${fontSize}px` }}>
       {config.showTitle !== false && (
         <div className="flex shrink-0 items-center justify-between" style={{ fontSize: '0.8em', fontWeight: 600, lineHeight: 1.5 }}>
           <span style={{ opacity: TEXT_OPACITY.secondary }}>{t('fullscreen-chore-chart.rewardsStore.title')}</span>
           {redemptions.length > 0 && (
-            <button
-              type="button"
+            <WallButton
               data-testid="store-history"
               onClick={() => setShowHistory(true)}
               className="inline-flex items-center rounded-full"
@@ -375,7 +416,7 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
             >
               <History size="0.95em" strokeWidth={2.2} aria-hidden="true" />
               {t('fullscreen-chore-chart.rewardsStore.history')}
-            </button>
+            </WallButton>
           )}
         </div>
       )}
@@ -386,6 +427,7 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
               very short card, the rail scrolls and the number stays in view. */}
           <div data-testid="store-rail" className="flex shrink-0 flex-col" style={{ width: `${STORE_RAIL_EM}em`, overflowY: 'auto', scrollbarWidth: 'none', touchAction: 'pan-y' }}>
             {railBalanceLine}
+            {tapYourName}
             {picker}
           </div>
           <div className="flex min-w-0 flex-1 flex-col">{body}</div>
@@ -393,14 +435,20 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
       ) : (
         <>
           {picker}
+          {tapYourName}
           {balanceLine}
           {layout === 'price-list' && <div className="shrink-0" style={{ height: '0.6em' }} />}
           {body}
         </>
       )}
 
-      {choosingFor && !pending && sheet(
-        <>
+      {choosingFor && !pending && (
+        <StoreSheet
+          testId="store-who-sheet"
+          roomy={roomy}
+          sheet={{ onClose: () => setChoosingFor(null), autoCloseMs: CHORE_SHEET_IDLE_MS }}
+          buttons={sheetButton(t('chore-chart.store.notNow'), () => setChoosingFor(null), false, 'store-who-cancel')}
+        >
           {sheetIcon(choosingFor)}
           <div style={{ fontSize: '0.95em', fontWeight: 700, lineHeight: 1.2, margin: '0.2em 0 0.15em' }}>{t('chore-chart.store.whoFor', { reward: choosingFor.name })}</div>
           <div style={{ fontSize: '0.68em', opacity: 0.7, marginBottom: '0.6em' }}>{t('fullscreen-chore-chart.rewardsStore.rewardCost', { count: choosingFor.cost })}</div>
@@ -411,30 +459,44 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
               return chip(m, { dim: !ok, withBalance: true, outlined: true, onPick: ok ? () => redeem.ask(choosingFor, m, balances[m.id] ?? 0) : undefined, testId: 'store-who' });
             })}
           </div>
-        </>,
-        sheetButton(t('chore-chart.store.notNow'), () => setChoosingFor(null), false, 'store-who-cancel'),
-        'store-who-sheet',
+        </StoreSheet>
       )}
 
-      {allowTouch && pending && sheet(
-        <>
+      {allowTouch && pending && (
+        <StoreSheet
+          testId="store-confirm-sheet"
+          roomy={roomy}
+          sheet={{ ...redeem.sheet, onClose: closeConfirm }}
+          buttons={(
+            <>
+              {sheetButton(t('chore-chart.store.notNow'), closeConfirm, false, 'store-cancel')}
+              {sheetButton(
+                redeem.asksGrownUp
+                  ? <span className="inline-flex items-center" style={{ gap: '0.4em' }}><Lock size="1em" strokeWidth={2.8} aria-hidden="true" />{tCore('grownUp.ask')}</span>
+                  : t('fullscreen-chore-chart.rewardsStore.confirmYes'),
+                () => { void redeem.confirm().then(() => setChoosingFor(null)); },
+                true,
+                'store-confirm',
+                redeem.busy,
+              )}
+            </>
+          )}
+        >
           {sheetIcon(pending.reward)}
           <div style={{ fontSize: '0.95em', fontWeight: 700, lineHeight: 1.2, margin: '0.2em 0 0.15em' }}>{t('chore-chart.store.confirmTitle', { reward: pending.reward.name, member: pending.member.name })}</div>
           <div style={{ fontSize: '0.68em', opacity: 0.7 }}>
             {t('chore-chart.store.confirmBody', { count: pending.reward.cost, member: pending.member.name, left: ticketsAfterRedeeming(balances[pending.member.id] ?? 0, pending.reward) })}
           </div>
-          {redeem.error && <div data-testid="store-error" style={{ fontSize: '0.68em', color: '#fca5a5' }}>{redeem.error}</div>}
-        </>,
-        <>
-          {sheetButton(t('chore-chart.store.notNow'), () => { redeem.cancel(); setChoosingFor(null); }, false, 'store-cancel')}
-          {sheetButton(t('fullscreen-chore-chart.rewardsStore.confirmYes'), () => { void redeem.confirm().then(() => setChoosingFor(null)); }, true, 'store-confirm', redeem.busy)}
-        </>,
-        'store-confirm-sheet',
+          {redeem.error && (
+            <div style={{ marginTop: '0.5em' }}>
+              <WallNotice tone="error" P={noticeP} surface={SHEET_SURFACE} text={SHEET_TEXT} testId="store-error">{redeem.error}</WallNotice>
+            </div>
+          )}
+        </StoreSheet>
       )}
 
       {redeem.redeemed && (
-        <button
-          type="button"
+        <WallButton
           data-testid="store-redeemed"
           onClick={redeem.dismissRedeemed}
           className="absolute text-center"
@@ -444,8 +506,48 @@ export function StoreView({ config, data, width, height, fontSize }: StoreViewPr
           <span className="block" style={{ fontWeight: 600, fontSize: '0.82em' }}>
             {t('fullscreen-chore-chart.rewardsStore.redeemedBody', { member: redeem.redeemed.memberName, reward: redeem.redeemed.rewardName, count: redeem.redeemed.cost })}
           </span>
-        </button>
+        </WallButton>
       )}
+    </div>
+  );
+}
+
+/** The sheet's own dark surface and ink, so it reads the same on a light card. */
+const SHEET_SURFACE = '#1f2937';
+const SHEET_TEXT = '#fff';
+
+/**
+ * A sheet over the card store (who it is for, are you sure), drawn inside the
+ * card. Bounded by the card: a short card scrolls the sheet's middle and keeps
+ * its buttons in view, so there is always a way out that can be reached. It
+ * holds the screen, closes by itself with nobody touching it, and a scrim tap
+ * closes it once it has settled (`useWallSheet`).
+ */
+function StoreSheet({ testId, roomy, sheet, buttons, children }: {
+  testId: string;
+  /** A tall card: more air around the sheet. */
+  roomy: boolean;
+  sheet: WallSheetOptions;
+  buttons: ReactNode;
+  children: ReactNode;
+}) {
+  const { touched, settled } = useWallSheet(sheet);
+  return (
+    <div
+      data-testid={testId}
+      onClick={settled(sheet.onClose)}
+      onPointerDown={touched}
+      className="absolute inset-0 flex items-center justify-center"
+      style={{ background: 'rgba(0,0,0,0.62)', backdropFilter: 'blur(3px)', padding: roomy ? '0.6em' : '0.3em', borderRadius: 'inherit' }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex w-full flex-col text-center"
+        style={{ background: SHEET_SURFACE, color: SHEET_TEXT, border: '1px solid rgba(255,255,255,0.16)', borderRadius: '0.9em', padding: roomy ? '0.8em' : '0.55em', maxWidth: '34em', maxHeight: '100%', boxSizing: 'border-box' }}
+      >
+        <div className="min-h-0" style={{ flex: '0 1 auto', overflowY: 'auto', scrollbarWidth: 'none', touchAction: 'pan-y' }}>{children}</div>
+        <div className="flex shrink-0" style={{ gap: '0.5em', paddingTop: '0.6em' }}>{buttons}</div>
+      </div>
     </div>
   );
 }

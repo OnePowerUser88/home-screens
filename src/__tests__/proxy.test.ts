@@ -990,6 +990,13 @@ describe('proxy — IP access restriction (blocked IPs)', () => {
     expect(redirect?.pathname).toBe('/login');
   });
 
+  it('remembers the page a turned-away browser asked for, so it can go back once allowed', () => {
+    // The screen plugged into the hub has nobody at a keyboard to find /display again.
+    const redirect = isRedirect(proxy(makeRequest('/display', { search: '?screen=s1', clientIp: '10.0.0.99' })));
+    expect(redirect?.pathname).toBe('/login');
+    expect(redirect?.from).toBe('/display?screen=s1');
+  });
+
   it('IPv6 loopback ::1 is blocked (IPv4-only enforcement)', async () => {
     // The IPv6 warning in the UI documents this limitation.
     const result = proxy(makeRequest('/api/weather', { clientIp: '::1' }));
@@ -1124,5 +1131,30 @@ describe('proxy — auth.json resolves from the data root, not the cwd', () => {
     const expected = ['/srv/home-screens', 'data', 'auth.json'].join('/');
     expect(mockStatSync).toHaveBeenCalledWith(expected, expect.anything());
     expect(mockReadFileSync).toHaveBeenCalledWith(expected, 'utf-8');
+  });
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// One rule for "is a password set", shared with the guards in lib/auth
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+describe('proxy: the password rule it shares with the route guards', () => {
+  // Each of these used to get a different answer here than in src/lib/auth.ts
+  // (see auth.test.ts for the same table on that side).
+  it.each([
+    ['no passwordHash key', {}],
+    ['an empty-string hash', { passwordHash: '', salt: '' }],
+    ['a null hash', { passwordHash: null }],
+  ])('%s is no password: the editor opens without a login', async (_name, config) => {
+    const proxy = await loadProxyWithConfig(config);
+    expect(isPassThrough(proxy(makeRequest('/editor')))).toBe(true);
+  });
+
+  it.each([
+    ['a hash that is not text', { passwordHash: 5 }],
+    ['a file that is a list', [] as unknown as Record<string, unknown>],
+  ])('%s is locked: the editor asks for a login', async (_name, config) => {
+    const proxy = await loadProxyWithConfig(config);
+    expect(isRedirect(proxy(makeRequest('/editor')))?.pathname).toBe('/login');
   });
 });

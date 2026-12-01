@@ -2,9 +2,8 @@
 
 import type { MealSettings, TimeFormat } from '@/types/config';
 import { formatMealTime } from '@/lib/meal-constants';
-import { useTranslate } from '@/i18n';
-import { SECTION_HEADING_STYLE } from './meals-shared';
-import { selectedPillStyle } from './chore-form-styles';
+import { useFormattingLocale, useTranslate } from '@/i18n';
+import { SECTION_HEADING, selectedPillStyle } from './remote-styles';
 
 interface MealsSettingsTimeFormatSectionProps {
   timeFormat: MealSettings['timeFormat'];
@@ -35,10 +34,11 @@ export default function MealsSettingsTimeFormatSection({
   onChange,
 }: MealsSettingsTimeFormatSectionProps) {
   const t = useTranslate('remote');
+  const locale = useFormattingLocale();
 
   return (
     <section style={{ marginBottom: 24 }}>
-      <h4 style={SECTION_HEADING_STYLE}>
+      <h4 style={SECTION_HEADING}>
         {t('mealsSettings.timeFormat.heading')}
       </h4>
       <p style={{ fontSize: 12, color: 'var(--hs-text-faint)', margin: '0 0 12px' }}>
@@ -48,12 +48,13 @@ export default function MealsSettingsTimeFormatSection({
         <button
           type="button"
           onClick={() => onChange(undefined)}
+          className="press-scale"
           style={formatBtnStyle(timeFormat === undefined)}
           aria-pressed={timeFormat === undefined}
         >
           <span style={{ fontSize: 14, fontWeight: 700 }}>{t('mealsSettings.timeFormat.followLabel')}</span>
           <span style={{ fontSize: 11, fontVariantNumeric: 'tabular-nums', opacity: 0.8 }}>
-            {formatMealTime('18:30', globalTimeFormat)}
+            {formatMealTime('18:30', globalTimeFormat, locale)}
           </span>
         </button>
         {(['12h', '24h'] as const).map((fmt) => {
@@ -64,6 +65,7 @@ export default function MealsSettingsTimeFormatSection({
               key={fmt}
               type="button"
               onClick={() => onChange(fmt)}
+              className="press-scale"
               style={formatBtnStyle(isSelected)}
               aria-pressed={isSelected}
             >

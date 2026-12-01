@@ -5,12 +5,13 @@ import type { MealPlannerConfig, MealSettings, SavedMeal, PlannedMeal, MealSlotT
 import { TEXT_OPACITY, DIVIDER, ink } from '@/lib/constants';
 import { SLOT_META, SLOT_ORDER, getMealSlotLabelKey, resolveMealWithEntry, mealDayLead, formatMealTime, resolvePlannedMealTime } from '@/lib/meal-constants';
 import { mealTagLabel } from '@/lib/meal-dish-rules';
-import { useTranslate } from '@/i18n';
+import { useFormattingLocale, useTranslate } from '@/i18n';
 import { MealTapTarget, type RecipeTapMode } from '../shared/MealTapTarget';
 import MealPicture, { mealHasPicture } from '@/components/meals/MealPicture';
 import { MealCourseLines } from '../shared/MealCourseLines';
 import { useMealMinutes } from '../shared/useMealMinutes';
 import { withAlpha } from '@/lib/hex-color';
+import { FamilyMealStars } from '@/components/modules/shared/MealRatingWall';
 
 interface TodayViewProps {
   config: MealPlannerConfig;
@@ -50,6 +51,8 @@ function SlotCard({
   recipeTapMode: RecipeTapMode;
 }) {
   const t = useTranslate('modules');
+  const tCore = useTranslate('core');
+  const locale = useFormattingLocale();
   const mealMinutes = useMealMinutes();
   const { meal, planned, name, courses } = resolveMealWithEntry(date, slot, plan, savedMeals);
   const time = resolvePlannedMealTime(planned, slot, settings.defaultSlotTimes);
@@ -81,7 +84,7 @@ function SlotCard({
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            {formatMealTime(time, timeFormat)}
+            {formatMealTime(time, timeFormat, locale)}
           </span>
         )}
         {isActive && (
@@ -113,6 +116,7 @@ function SlotCard({
               <p className="font-medium truncate" style={{ fontSize: '0.95em' }}>
                 {name}
               </p>
+              <FamilyMealStars meal={meal} size="0.65em" />
               <MealCourseLines courses={courses} labelSize="0.5em" nameSize="0.72em" gap="0.6em" style={{ marginTop: 1 }} />
               {(showPrepTime || showTags) && (
                 <div className="flex flex-wrap items-center gap-1.5 mt-1" style={{ fontSize: '0.55em' }}>
@@ -127,7 +131,7 @@ function SlotCard({
                       className="rounded-full px-1.5 py-px"
                       style={{ backgroundColor: DIVIDER.default, opacity: TEXT_OPACITY.dim }}
                     >
-                      {mealTagLabel(meal, tag)}
+                      {mealTagLabel(meal, tag, tCore)}
                     </span>
                   ))}
                 </div>

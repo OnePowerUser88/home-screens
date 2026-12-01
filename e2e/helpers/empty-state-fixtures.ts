@@ -2,6 +2,8 @@ import { E2E_TIMETABLE_MEMBER_IDS, E2E_TODO_LIST_ID } from './api';
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { ModuleType } from '@/types/config';
 import { NOTES_MATERIAL_VIEWS } from '@/lib/notes-rules';
+import { NOTES_DRAW_VIEWS } from '@/lib/notes-wall';
+import type { NotesView } from '@/types/config';
 
 /**
  * Empty/error-state coverage data. Each row drives one module into its empty
@@ -40,19 +42,23 @@ const showsCopy = (copy: string) => async (mod: Locator): Promise<void> => {
   await expect(mod).toContainText(copy);
 };
 
+/** The notes board's empty words: where notes come from, and the same with drawing and writing on the wall offered. */
+const NOTES_EMPTY = 'Nothing on the board. Write a note on your phone and it shows up here.';
+const NOTES_EMPTY_LEAVE = 'Nothing on the board. Draw or write a note here, or write one on your phone.';
+
 export const EMPTY_STATE_FIXTURES: EmptyStateFixture[] = [
   {
     // The team view with nobody picked yet points at the settings.
     type: 'sports', name: 'team-no-pick', kind: 'networked', stubKey: 'sports',
     config: { view: 'team', favoriteTeams: [] },
-    expect: showsCopy('Pick your team in the module settings'),
+    expect: showsCopy('Pick a team in the editor and its games show here'),
   },
   {
     // Every picked team plays in a league that is switched off, so none is
     // fetched and the card says what to turn on instead of loading forever.
     type: 'sports', name: 'team-league-off', kind: 'networked', stubKey: 'sports',
     config: { view: 'team', leagues: ['nba'], favoriteTeams: ['nfl:MIN'] },
-    expect: showsCopy("Turn on your team's league in the module settings"),
+    expect: showsCopy("Turn on your team's league in the editor and its games show here"),
   },
   {
     type: 'countdown', name: 'no-events', kind: 'network-free',
@@ -104,12 +110,26 @@ export const EMPTY_STATE_FIXTURES: EmptyStateFixture[] = [
     // No list picked (the registry default): the module says where to pick one.
     type: 'todo', name: 'no-list', kind: 'local-data',
     config: {},
-    expect: showsCopy('Pick a list in the editor'),
+    expect: showsCopy('Pick a list in the editor and it shows here'),
   },
   {
+    // A new card can add from the wall (registry default), so the empty list
+    // offers its own Add row instead of sending everyone to the phone.
     type: 'todo', name: 'no-items', kind: 'local-data',
     todoSeed: { lists: [{ id: E2E_TODO_LIST_ID, name: 'E2E TODO', items: [] }] },
     config: { listId: E2E_TODO_LIST_ID },
+    expect: async (mod) => {
+      await expect(mod).toContainText('Nothing on E2E TODO yet');
+      await expect(mod).toContainText('Tap Add, or add things on your phone.');
+      await expect(mod.getByRole('button', { name: 'Add to E2E TODO' })).toBeVisible();
+    },
+  },
+  {
+    // A card made before wall adding (or with it switched off) keeps the
+    // phone-only empty state.
+    type: 'todo', name: 'no-items-no-add', kind: 'local-data',
+    todoSeed: { lists: [{ id: E2E_TODO_LIST_ID, name: 'E2E TODO', items: [] }] },
+    config: { listId: E2E_TODO_LIST_ID, wallAdd: false },
     expect: showsCopy('Add things on your phone and they show up here'),
   },
   {
@@ -133,6 +153,13 @@ export const EMPTY_STATE_FIXTURES: EmptyStateFixture[] = [
     type: 'traffic', name: 'no-routes', kind: 'network-free',
     config: { routes: [] },
     expect: showsCopy('Add a route in the editor and drive times show here'),
+  },
+  {
+    // Single-photo mode with no picture chosen yet: the placeholder every
+    // module with nothing set up shows. The module never fetches.
+    type: 'fullscreen-photo', name: 'no-photo-chosen', kind: 'network-free',
+    config: { file: '' },
+    expect: showsCopy('Choose a photo in the editor and it shows here'),
   },
   {
     // No file chosen (file source, empty path) — the module never fetches.
@@ -183,11 +210,14 @@ export const EMPTY_STATE_FIXTURES: EmptyStateFixture[] = [
     expect: showsCopy('No meals planned yet'),
   },
   {
-    // menu-board shows the aggregate empty copy; the today view renders
-    // per-slot "Not planned" placeholders instead.
+    // Unseeded sandbox: nothing is planned anywhere, so the board shows the
+    // card's empty state with the phone address, as Today and Next meal do.
     type: 'fullscreen-meal-planner', name: 'no-meals-today', kind: 'local-data',
     config: { view: 'menu-board' },
-    expect: showsCopy('No meals planned for today'),
+    expect: async (mod) => {
+      await expect(mod).toContainText('No meals planned yet');
+      await expect(mod).toContainText('/remote and tap Meals');
+    },
   },
   {
     // Unseeded sandbox → no members → the setup state, not "No chores today"
@@ -203,7 +233,7 @@ export const EMPTY_STATE_FIXTURES: EmptyStateFixture[] = [
     // Nobody picked yet (the registry default): the card says where to pick.
     type: 'timetable', name: 'nobody-picked', kind: 'local-data',
     config: {},
-    expect: showsCopy("Pick whose week to show in this module's settings."),
+    expect: showsCopy('Pick a person in the editor and their week shows here'),
   },
   {
     // Leon is on the roster and picked, but his week has not been entered, so
@@ -214,10 +244,25 @@ export const EMPTY_STATE_FIXTURES: EmptyStateFixture[] = [
     expect: showsCopy('No timetable yet. A grown-up can add one in the editor.'),
   },
   {
-    // Nothing posted: the board says where notes come from.
+    // Nothing posted. A new card takes drawings and typed notes from the wall
+    // (registry defaults), so the empty board offers its own button instead
+    // of sending everyone to the phone.
     type: 'notes', name: 'no-notes', kind: 'local-data',
     config: {},
-    expect: showsCopy('Nothing on the board. Write a note on your phone and it shows up here.'),
+    expect: async (mod) => {
+      await showsCopy(NOTES_EMPTY_LEAVE)(mod);
+      await expect(mod.getByRole('button', { name: 'Leave a note' })).toBeVisible();
+    },
+  },
+  {
+    // A card made before the wall could leave notes (or with both switched
+    // off) keeps the phone-only empty state.
+    type: 'notes', name: 'no-notes-no-draw', kind: 'local-data',
+    config: { wallDraw: false, wallWrite: false },
+    expect: async (mod) => {
+      await showsCopy(NOTES_EMPTY)(mod);
+      await expect(mod.getByTestId('note-draw-door')).toHaveCount(0);
+    },
   },
   {
     // Only a note that has come down: the phone still lists it under Gone,
@@ -226,7 +271,7 @@ export const EMPTY_STATE_FIXTURES: EmptyStateFixture[] = [
     notesSeed: { notes: [{ text: 'Gone note', ageMinutes: 120, expiresInMinutes: -5 }] },
     config: {},
     expect: async (mod) => {
-      await showsCopy('Nothing on the board. Write a note on your phone and it shows up here.')(mod);
+      await showsCopy(NOTES_EMPTY_LEAVE)(mod);
       await expect(mod).not.toContainText('Gone note');
     },
   },
@@ -238,17 +283,20 @@ export const EMPTY_STATE_FIXTURES: EmptyStateFixture[] = [
     expect: async (mod) => {
       await expect(mod.getByTestId('notes-count')).toHaveText('0');
       await showsCopy('notes on the board')(mod);
-      await showsCopy('Nothing on the board. Write a note on your phone and it shows up here.')(mod);
+      await showsCopy(NOTES_EMPTY)(mod);
     },
   },
   // A material has nothing to paint on an empty board, and its ink on a bare
   // surface would vanish on a dark wall, so every material falls back to the
-  // ordinary empty card with the standard words.
+  // ordinary empty card: with the button to draw the first note where the
+  // material has one, and the standard words where it has not.
   ...[...NOTES_MATERIAL_VIEWS].map((view): EmptyStateFixture => ({
     type: 'notes', name: `material-empty-${view}`, kind: 'local-data',
     config: { view },
     expect: async (mod) => {
-      await showsCopy('Nothing on the board. Write a note on your phone and it shows up here.')(mod);
+      const draws = NOTES_DRAW_VIEWS.has(view as NotesView);
+      await showsCopy(draws ? NOTES_EMPTY_LEAVE : NOTES_EMPTY)(mod);
+      await expect(mod.getByTestId('note-draw-door')).toHaveCount(draws ? 1 : 0);
       await expect(mod.getByTestId('notes-module')).toHaveCount(0);
     },
   })),

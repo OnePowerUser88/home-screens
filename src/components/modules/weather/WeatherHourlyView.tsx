@@ -1,14 +1,15 @@
 'use client';
 
 import { Droplets, Wind } from 'lucide-react';
-import { TEXT_OPACITY } from '@/lib/constants';
 import { useTranslate } from '@/i18n';
 import { useElementBox } from '@/hooks/useElementBox';
 import { WeatherStat } from '../WeatherStat';
 import { WeatherEmptyState } from './WeatherEmptyState';
 import { CurrentConditionsHeader } from './CurrentConditionsHeader';
+import { windChipUnit } from './CurrentWeatherStats';
 import { HourColumn } from './HourColumn';
 import type { WeatherViewProps } from './types';
+import { ModuleTitleRow } from '../shared/ModuleTitleRow';
 
 /**
  * The narrowest an hour column is drawn, in em of the view's size: its widest
@@ -26,7 +27,7 @@ export function hoursThatFit(rowWidthPx: number, fontSizePx: number): number {
   return Math.max(1, Math.floor((rowWidthPx + gap) / (column + gap)));
 }
 
-export default function WeatherHourlyView({ config, hourly, forecast, timezone, timeFormat, scaledFontSize }: WeatherViewProps) {
+export default function WeatherHourlyView({ config, hourly, forecast, units, timezone, timeFormat, scaledFontSize }: WeatherViewProps) {
   const hours = hourly.slice(0, config.hoursToShow);
   // Only the hours that fit whole are drawn: the row used to be sliced by the
   // card's edge, with half an hour showing and the rest hidden. The row is
@@ -37,9 +38,7 @@ export default function WeatherHourlyView({ config, hourly, forecast, timezone, 
 
   return (
     <div className="w-full h-full flex flex-col" style={{ fontSize: `${scaledFontSize}px` }}>
-      {config.showTitle !== false && (
-        <h2 className="font-semibold mb-3 shrink-0" style={{ fontSize: '1.125em', opacity: TEXT_OPACITY.heading }}>{t('weather.hourlyForecast')}</h2>
-      )}
+      {config.showTitle !== false && <ModuleTitleRow title={t('fullscreen-weather.cards.hourly')} />}
       {hours.length === 0 ? (
         <WeatherEmptyState />
       ) : (
@@ -48,7 +47,7 @@ export default function WeatherHourlyView({ config, hourly, forecast, timezone, 
               chance has a chip in every column already. */}
           <CurrentConditionsHeader config={config} current={hours[0]} today={forecast[0]} layout="stacked">
             <WeatherStat icon={Droplets} value={hours[0].humidity} unit="%" visible={config.showHumidity} fontSize="0.85em" />
-            <WeatherStat icon={Wind} value={hours[0].windSpeed} visible={config.showWind} fontSize="0.85em" />
+            <WeatherStat icon={Wind} value={hours[0].windSpeed} unit={windChipUnit(hours[0], units, t)} visible={config.showWind} fontSize="0.85em" testId="weather-stat-wind" />
           </CurrentConditionsHeader>
 
           {/* Divider */}

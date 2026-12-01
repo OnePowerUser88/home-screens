@@ -1,5 +1,6 @@
-import type { GlobalSettings, ICalSource, ICloudSource, ScreensaverSettings, SleepSettings } from '@/types/config';
+import type { CalendarEventEntry, CalendarOverride, GlobalSettings, ICalSource, ICloudSource, ScreensaverSettings, SleepSettings } from '@/types/config';
 import { DEFAULT_WAKE_HOLD_MINUTES } from '@/lib/sleep-timeline';
+import { DEFAULT_ROTATION_SECONDS, DISPLAY_FIELD_FALLBACKS } from '@/lib/display-override-fields';
 
 /**
  * Form state ↔ GlobalSettings transforms for the Defaults settings page.
@@ -54,6 +55,17 @@ export interface CalendarState {
   daysAhead: number;
   holidayCountry: string;
   hideDeclined: boolean;
+  /** Adding events from the phone and the wall; null until it is first turned on. */
+  eventEntry: CalendarEventEntry | null;
+  /** `settings.calendarWallEntry`: the walls may add too. */
+  wallEntry: boolean;
+  /**
+   * Per-calendar name/colour overrides. Must appear in BOTH mappings below:
+   * read out of settings into the form, and written back when it saves.
+   */
+  calendarOverrides?: Record<string, CalendarOverride>;
+  calendarOrder?: string[];
+  swatches?: string[];
 }
 
 export interface SleepState {
@@ -92,26 +104,26 @@ export interface SettingsState {
 
 export const FORM_DEFAULTS: SettingsState = {
   display: {
-    rotationInterval: 30,
+    rotationInterval: DEFAULT_ROTATION_SECONDS,
     displayWidth: 1080,
     displayHeight: 1920,
     displayTransform: '90',
     touchMatrix: null,
-    cursorHideSeconds: 3,
-    transitionEffect: 'fade',
-    transitionDuration: 0.6,
-    fullscreenTheme: 'linen',
-    pauseEnabled: true,
-    pauseTimeoutSeconds: 300,
-    swipeEnabled: true,
-    setupHintEnabled: true,
-    showRotationProgress: true,
-    showPaginationDots: true,
-    pixelShift: false,
+    cursorHideSeconds: DISPLAY_FIELD_FALLBACKS.cursorHideSeconds,
+    transitionEffect: DISPLAY_FIELD_FALLBACKS.transitionEffect,
+    transitionDuration: DISPLAY_FIELD_FALLBACKS.transitionDuration,
+    fullscreenTheme: DISPLAY_FIELD_FALLBACKS.fullscreenTheme,
+    pauseEnabled: DISPLAY_FIELD_FALLBACKS.pauseEnabled,
+    pauseTimeoutSeconds: DISPLAY_FIELD_FALLBACKS.pauseTimeoutSeconds,
+    swipeEnabled: DISPLAY_FIELD_FALLBACKS.swipeEnabled,
+    setupHintEnabled: DISPLAY_FIELD_FALLBACKS.setupHintEnabled,
+    showRotationProgress: DISPLAY_FIELD_FALLBACKS.showRotationProgress,
+    showPaginationDots: DISPLAY_FIELD_FALLBACKS.showPaginationDots,
+    pixelShift: DISPLAY_FIELD_FALLBACKS.pixelShift,
   },
   location: { lat: '', lon: '', locationName: null, timezone: '' },
   weather: { provider: 'open-meteo', units: 'imperial', radarServerUrl: '' },
-  calendar: { selectedCalendarIds: [], icalSources: [], icloudSources: [], personSources: {}, daysAhead: 7, holidayCountry: '', hideDeclined: false },
+  calendar: { selectedCalendarIds: [], icalSources: [], icloudSources: [], personSources: {}, daysAhead: 7, holidayCountry: '', hideDeclined: false, eventEntry: null, wallEntry: true },
   sleep: {
     sleepEnabled: false,
     idleDimEnabled: true,
@@ -224,6 +236,11 @@ export function toFormState(s: GlobalSettings | undefined): SettingsState {
       daysAhead: s.calendar.daysAhead ?? FORM_DEFAULTS.calendar.daysAhead,
       holidayCountry: s.calendar.holidayCountry ?? '',
       hideDeclined: s.calendar.hideDeclined ?? false,
+      eventEntry: s.calendar.eventEntry ?? null,
+      wallEntry: s.calendarWallEntry ?? true,
+      calendarOverrides: s.calendar.calendarOverrides,
+      calendarOrder: s.calendar.calendarOrder,
+      swatches: s.calendar.swatches,
     },
     sleep: sleepConfigToForm(s.sleep, s.screensaver),
     alerts: {
@@ -277,7 +294,19 @@ export function toConfigSettings(state: SettingsState): Partial<GlobalSettings> 
       daysAhead: calendar.daysAhead,
       ...(calendar.holidayCountry ? { holidayCountry: calendar.holidayCountry } : {}),
       hideDeclined: calendar.hideDeclined,
+      // Left out until adding is first turned on, so a household that never
+      // does keeps exactly the settings it had.
+      ...(calendar.eventEntry ? { eventEntry: calendar.eventEntry } : {}),
+      ...(calendar.calendarOverrides && Object.keys(calendar.calendarOverrides).length
+        ? { calendarOverrides: calendar.calendarOverrides }
+        : {}),
+      ...(calendar.calendarOrder?.length ? { calendarOrder: calendar.calendarOrder } : {}),
+      ...(calendar.swatches?.length ? { swatches: calendar.swatches } : {}),
     },
+    // On unless turned off, and saved only when off, for the same reason. The
+    // key is always here, undefined when on: the save merges these settings
+    // over the stored ones, so a key left out would keep a stored `false`.
+    calendarWallEntry: calendar.wallEntry ? undefined : false,
     ...sleepFormToConfig(sleep),
     alerts: {
       enabled: alerts.alertsEnabled,

@@ -1,4 +1,5 @@
 import { editorFetch } from '@/lib/editor-fetch';
+import { withDisplayParam } from '@/lib/fetch-keys';
 import { downloadBlob } from '@/lib/download';
 import { timestampInTZ } from '@/lib/timezone';
 import type { DisplayStatus } from '@/lib/display-commands';
@@ -6,16 +7,17 @@ import type { SystemStats } from '@/lib/system-stats-types';
 
 export async function fetchStats(): Promise<
   | { ok: true; stats: SystemStats }
-  | { ok: false; error: string }
+  /** `unreachable` when the hub did not answer; the section says each in its own words. */
+  | { ok: false; error: 'failed' | 'unreachable' }
 > {
   try {
     const res = await editorFetch('/api/system/stats');
     if (res.ok) {
       return { ok: true, stats: (await res.json()) as SystemStats };
     }
-    return { ok: false, error: 'Failed to load system stats' };
+    return { ok: false, error: 'failed' };
   } catch {
-    return { ok: false, error: 'Failed to reach server' };
+    return { ok: false, error: 'unreachable' };
   }
 }
 
@@ -28,10 +30,7 @@ export async function fetchStats(): Promise<
 export async function fetchDisplayStatus(
   selectedDisplayId: string | null,
 ): Promise<DisplayStatus | null> {
-  const url = selectedDisplayId
-    ? `/api/display/status?display=${encodeURIComponent(selectedDisplayId)}`
-    : '/api/display/status';
-  const res = await editorFetch(url);
+  const res = await editorFetch(withDisplayParam('/api/display/status', selectedDisplayId));
   if (res.ok) {
     return (await res.json()) as DisplayStatus | null;
   }

@@ -1,6 +1,6 @@
 {
   "name": "home-screens",
-  "version": "1.15.0-rc.0",
+  "version": "1.16.0",
   "private": true,
   "engines": {
     "node": ">=22",
@@ -18,8 +18,9 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "docs:shots": "tsx website/scripts/capture-docs-shots.mts",
-    "docs:schema": "tsx scripts/extract-docs-schema.ts",
-    "backgrounds:build": "tsx scripts/build-starter-backgrounds.ts",
+    "docs:schema": "tsx scripts/generate/extract-docs-schema.ts",
+    "backgrounds:build": "tsx scripts/generate/build-starter-backgrounds.ts",
+    "art:build": "tsx scripts/generate/build-art-collection.mts",
     "config:check": "node scripts/check-config.mjs",
     "fa:copy": "node scripts/copy-font-awesome.mjs",
     "postinstall": "node scripts/copy-font-awesome.mjs"
@@ -38,14 +39,16 @@
     "framer-motion": "^12.35.1",
     "image-size": "^2.0.4",
     "lucide-react": "^1.14.0",
-    "next": "^16.4.3",
+    "next": "^16.4.6",
     "node-ical": "^0.27.1",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "sharp": "^0.35.4",
+    "smb3-client": "0.2.0",
     "suncalc": "^1.9.0",
     "tsdav": "^2.3.1",
+    "undici": "^7.30.2",
     "yauzl": "^3.4.0",
     "zustand": "^5.0.11"
   },
@@ -62,11 +65,14 @@
     "@vitest/coverage-v8": "^4.1.12",
     "esbuild": "^0.28.1",
     "eslint": "^9.39.4",
-    "eslint-config-next": "^16.4.3",
+    "eslint-config-next": "^16.4.6",
     "jsdom": "^29.0.2",
     "tailwindcss": "^4",
     "tsx": "^4.20.0",
     "typescript": "^6.0.2",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "readdir-glob": "^4.0.0"
   }
 }

@@ -21,15 +21,17 @@ Home Screens stores all configuration as JSON files on disk. The main config fil
 | `data/config.json` | Screens, modules, profiles, global settings, multi-display registry | `/api/config` |
 | `data/secrets.json` | API keys for external integrations (weather, calendar, photos, etc.) | `/api/secrets` |
 | `data/auth.json` | Password hash and session secret for editor authentication | (internal) |
-| `data/meals.json` | Meal library, weekly plan, checked-off grocery items, household meal settings | `/api/meals/data` |
+| `data/display-walls.json` | The wall browsers this hub has let in (a SHA-256 of each one's `hs-display` cookie secret, the display it last showed and how it was let in), the ids of removed walls, when the changeover window began and how many walls it has let in per display. Mode 600. A file that is there but cannot be read fails closed: no wall is known and no window is open. In no backup, and a restore leaves it alone | `/api/display/walls` |
+| `data/grown-up-code.json` | The grown-up code's hash and salt, the secret its unlocks are signed with, the jobs it guards and how long an unlock lasts. Mode 600, never sent to a browser, in no backup | `/api/grown-up-code` |
+| `data/meals.json` | Meal library, weekly plan, checked-off grocery items, the family's meal ratings, household meal settings | `/api/meals/data` |
 | `data/family.json` | Shared family members, family groups, and legacy identity aliases | `/api/family` |
 | `data/chores.json` | Chore definitions | `/api/chores/data` |
 | `data/chore-completions.json` | Chore completion history (last 90 days) | `/api/chores` |
-| `data/rewards.json` | Reward definitions, point balances, redemption history | `/api/rewards/data` |
+| `data/rewards.json` | Reward definitions, ticket balances, redemption history | `/api/rewards/data` |
 | `data/google-tokens.json` | Google Calendar OAuth tokens | (internal) |
 | `data/icloud-accounts.json` | iCloud account credentials (app-specific passwords) for calendar sync | `/api/icloud/accounts` |
 | `data/todos.json` | Shared to-do lists (items, due days, people, repeats) | `/api/todo/lists` |
-| `data/notes.json` | The family notes board: each note's text, who wrote it, pinned, important and when it comes down | `/api/notes` |
+| `data/notes.json` | The family notes board: each note's text or drawing, who made it, pinned, important and when it comes down | `/api/notes` |
 | `data/day-notes.json` | Day notes: short lines for a day, up to three per day, drawn on that day in every calendar | `/api/day-notes` |
 | `data/timetables.json` | School timetables: schools and bell times, the shared subject list, one week per person | `/api/timetables` |
 | `data/school-holidays.json` | Last-good copy of the school and public holiday dates looked up for a region | `/api/timetables/holidays` |
@@ -38,17 +40,19 @@ Home Screens stores all configuration as JSON files on disk. The main config fil
 | `data/google-picker-tokens.json` | Google Photos Picker tokens, kept separate from the Calendar tokens above | (internal) |
 | `data/onedrive-tokens.json` | OneDrive photo sign-in tokens | (internal) |
 | `data/backup-state.json` | Last-backup and last-dismissed timestamps behind the backup reminder | `/api/backup` |
+| `data/auto-backups/` | The automatic backups kept on the hub, newest first, one file each (a zip when it carries pictures) | `/api/backup/auto` |
+| `data/auto-backup-secrets.json` | The automatic backups' saved backup password, storage folder sign-in and download link. Never sent to a browser | `/api/backup/auto/secrets` |
 | `data/port.conf` | Custom server port (preserved across upgrades) | (internal) |
 | `data/plugins/` | Installed plugin bundles and manifests | `/api/plugins/*` |
 | `data/plugin-tokens/` | Per-plugin account tokens from server-side auth adapters | `/api/plugins/auth/*` |
 | `data/plugin-secrets/` | Per-plugin secrets you enter yourself, kept outside `data/plugins/` because a plugin upgrade replaces that folder wholesale | `/api/plugins/secrets` |
 | `data/custom-icons/` | The family's own icons: `index.json` lists them, and each picture sits beside it as a `.webp` named by its content | `/api/custom-icons` |
 
-Chore definitions and chore completions are **two separate files**. Copying only `data/chores.json` leaves every completion (and therefore every earned point) behind.
+Chore definitions and chore completions are **two separate files**. Copying only `data/chores.json` leaves every completion (and therefore every ticket earned) behind.
 
-Other files under `data/` are written and managed by the app and are not meant to be edited by hand: `backups/`, `thumbnails/`, `kiosk.conf`, `telemetry.json`, `background-cache.json`, `weather-today.json`, `audit.log`, the update records (`auto-update-setting.json`, `auto-update-state.json`, `update-notification-state.json`, `upgrade-failed.json`, `restart-needed.json`), the Pi program records (`system-packages.json`, `system-package-holds`), the change journal behind family and restore writes (`family-transaction.json`), and the records of the one-time move to a shared family list (`family-migration.json`, `family-migrations/`).
+Other files under `data/` are written and managed by the app and are not meant to be edited by hand: `backups/`, `thumbnails/`, `kiosk.conf`, `telemetry.json`, `background-cache.json`, `icloud-albums.json` (the list of pictures in each iCloud shared album, kept so a restarted hub can show them straight away), `weather-today.json`, `audit.log`, the update records (`auto-update-setting.json`, `auto-update-state.json`, `update-notification-state.json`, `upgrade-failed.json`, `restart-needed.json`), the automatic backup record (`auto-backup-state.json`), the Pi program records (`system-packages.json`, `system-package-holds`), the change journal behind family and restore writes (`family-transaction.json`), and the records of the one-time move to a shared family list (`family-migration.json`, `family-migrations/`).
 
-The main config is read via `GET /api/config` and written via `PUT /api/config`. If you have set an editor password, both endpoints require an `hs-session` cookie: `PUT` accepts nothing else, and `GET` also accepts a display bearer token. With no password set, authentication is off and both are open on your local network.
+The main config is read via `GET /api/config` and written via `PUT /api/config`. If you have set an editor password, both endpoints require an `hs-session` cookie: `PUT` accepts nothing else, and `GET` also answers a display that has been let in, and the display key. With no password set, authentication is off and both are open on your local network.
 
 {% callout type="warning" %}
 **Close the editor tab before hand-editing `data/config.json`.** The editor loads the whole config into memory when the page opens and writes the whole file back when you save, so any change you made on disk in between is silently overwritten. `PUT /api/config` works the same way; it replaces the file wholesale rather than merging your changes into it.
@@ -72,8 +76,8 @@ Supported secret keys:
 | `tomtom_key` | Traffic module (TomTom) |
 | `google_client_id` | Google Calendar, only with your own Google app (TVs and Limited Input devices client) |
 | `google_client_secret` | Google Calendar, only with your own Google app |
-| `google_web_client_id` | Google Photos import, only with your own Google app (web application client) |
-| `google_web_client_secret` | Google Photos import, only with your own Google app |
+| `google_web_client_id` | Google Photos import and adding calendar events, only with your own Google app (web application client) |
+| `google_web_client_secret` | Google Photos import and adding calendar events, only with your own Google app |
 | `microsoft_client_id` | OneDrive photos in the Photo Slideshow and Full-Screen Photo Viewer (the Application ID of your own Microsoft app) |
 | `immich_url` | Immich server URL (e.g. `http://192.168.1.50:2283`) |
 | `immich_api_key` | Immich API key (Account Settings > API Keys; [which boxes to tick](/docs/backgrounds#immich-key)) |
@@ -86,10 +90,12 @@ A few behaviors are set in the Home Screens service's environment rather than in
 |---|---|
 | `PORT` | The port the server listens on. Set it in `data/port.conf`, not with an override: `setup-system` writes it into the service file from there and the kiosk browser reads the same file, so an override alone leaves the screen on the old port. See [Networking](/docs/networking#custom-port-configuration) |
 | `HS_GOOGLE_HOSTED=0` | Turns off Home Screens' own Google apps, so Google Calendar and Google Photos only sign in with a Google app you saved under **Settings > API keys** |
+| `HS_GOOGLE_HOSTED_EVENTS=0` | Keeps Home Screens' own Google app to showing calendars: adding and changing Google events then needs a Google app you saved under **Settings > API keys**. iCloud calendars are not affected |
 | `HS_DISABLE_AUTO_UPDATE=1` | Never installs updates on a schedule, whatever **Install updates automatically** says |
 | `HS_DISABLE_TELEMETRY=1` | Never sends the anonymous usage report, whatever the setting says |
 | `HS_TRUSTED_PROXIES` | Comma-separated proxy addresses whose forwarded client address is believed; see [Restrict access by IP](/docs/networking#restrict-access-by-ip) |
 | `HS_ALLOWED_ORIGINS` | Other sites allowed to send changes to the API; see [Requests from other websites](/docs/networking#requests-from-other-websites) |
+| `HS_NO_HUB_SCREEN=1` | Nothing counts as the hub's own screen, so no browser is let in as a wall just because it loads `/display` from the hub itself (a loopback address with no forwarding header). The Docker image sets it. Set it on a hub with no screen of its own, or one behind a proxy on the same machine that cannot send `X-Forwarded-For`; see [Which displays are let in](/docs/networking#which-displays-are-let-in) |
 | `HOME_SCREENS_DIR` | Where an install that is not under `/opt/home-screens/current` lives, so updates and the data folder are found |
 
 ## Schema
@@ -224,7 +230,7 @@ Profiles support overnight windows (e.g. 23:00–06:00). Scheduled profiles take
 
 ### DisplayRule
 
-A condition → action rule owned by a display. Rules reuse the `VisibilityCondition` tree and evaluator unchanged, but are edge-triggered: a rule fires only on the false→true transition of its conditions, never while they merely stay true, so a reboot or a restarting state producer never slams the display onto an alert screen for a condition that has been true for hours. Rules live under **Settings > Automation > Rules** and are per-display in multi-display setups.
+A rule owned by a display: when its conditions come true, it takes an action. Rules reuse the `VisibilityCondition` tree and evaluator unchanged, but are edge-triggered: a rule fires only at the moment its conditions turn from false to true, never while they merely stay true, so a reboot or a restarting state producer never slams the display onto an alert screen for a condition that has been true for hours. Rules live under **Settings > Automation > Rules** and are per-display in multi-display setups.
 
 {% type-reference name="DisplayRule" /%}
 
@@ -287,11 +293,11 @@ Each `ModuleInstance.config` object holds the fields for its module type. Those 
 
 ## Shared data files
 
-Several features deliberately keep their data **outside** `config.json`: the four below, and the timetables, routines and running timer listed in [Data files](#data-files). The per-module config holds display options only; the data itself lives in a shared file so every module instance stays in sync, and so a save from the editor can never clobber something changed from `/remote` or tapped on a display.
+Several features deliberately keep their data **outside** `config.json`: the six below, and the timetables, routines and running timer listed in [Data files](#data-files). The per-module config holds display options only; the data itself lives in a shared file so every module instance stays in sync, and so a save from the editor can never clobber something changed from `/remote` or tapped on a display.
 
 ### data/meals.json
 
-The meal library, weekly plan, grocery check-offs, and household-wide planning settings, written atomically via `/api/meals/data`. Settings live here rather than on each module so `/remote` and every meal-planner instance agree.
+The meal library, weekly plan, grocery check-offs, the family's meal ratings, and household-wide planning settings, written atomically via `/api/meals/data`. Four narrower routes change one thing each in the same file: `/api/meals/plan/wall` (a recipe put on the menu from the wall), `/api/meals/grocery` (a grocery tick), `/api/meals/ratings` and `/api/meals/favorite`. With Mealie connected, `/api/mealie/plan` and `/api/mealie/shopping` keep their own small records here too. Settings live here rather than on each module so `/remote` and every meal-planner instance agree.
 
 {% type-reference name="MealData" /%}
 
@@ -351,7 +357,7 @@ The family's shared to-do lists (see [Lists](/docs/lists)). Each list has a name
 
 ### data/notes.json
 
-The family notes board (see [Notes](/docs/notes)). Each note has its text, who wrote it (or nobody), whether it is pinned or important, the **Show for** length it was given, and when it leaves the wall (`expiresAt`, or `null` for a note that stays). A Notes module stores only how it looks, never notes, so every board on every screen shows the same notes. Notes that came down stay in the file for 7 days for the phone's Gone group, then the next change clears them. The phone writes through `/api/notes`; the wall reads `/api/notes?live=1`, which leaves out the ones that came down.
+The family notes board (see [Notes](/docs/notes)). Each note has its text, or the lines of a drawing made on the wall, who wrote it (or nobody), whether it is pinned or important, the **Show for** length it was given, and when it leaves the wall (`expiresAt`, or `null` for a note that stays). A Notes module stores only how it looks, never notes, so every board on every screen shows the same notes. Notes that came down stay in the file for 7 days for the phone's Gone group, then the next change clears them. The phone writes through `/api/notes`; the wall reads `/api/notes?live=1`, which leaves out the ones that came down, and posts drawings and short typed notes (200 characters at most, never pinned, important or kept for good) through the same route.
 
 ### data/day-notes.json
 
@@ -378,6 +384,8 @@ Config files include a `version` number. When the schema changes between release
 
 Migration runs when the config is read and the result is written back to disk automatically, so `version` in `data/config.json` updates itself the first time newer code reads an older config. If a migration fails, the un-migrated config is returned as-is rather than falling back to defaults, so a bad upgrade can never quietly replace your setup with an empty one.
 
+A config sent to `PUT /api/config` with an older `version` is brought up to date before it is stored, and the response carries the updated config (with its revision header). An editor left open across an update takes that answer in place of its own copy, so its next save is not refused as changed somewhere else.
+
 Do not hand-edit `version`. A config marked with a version newer than the running code is left alone; there is no downgrade path.
 
 ## Validation CLI
@@ -392,15 +400,103 @@ A clean config exits with status `0` and a "Config is valid" summary. Any errors
 
 ## Backup & Restore
 
-- **Save a backup** (under **Save a copy** in **Settings > Backups & data**) in the editor, or **Backup All Data** in the remote's Settings sheet, downloads a backup as JSON. The bundle contains your config, family, chores, chore completions, rewards, meals, routines, to-do lists and school timetables, plus your icons when **Include your icons** is on.
-- **Import** replaces everything the uploaded file carries (available in both the editor and the remote); a section the file leaves out, such as the icons, is kept as it is
+- **Save a backup** (under **Save or restore a file** in **Settings > Backups & data**) in the editor, or **Back up everything** in the remote's Settings sheet, downloads a backup (a zip when it carries pictures, otherwise JSON). The bundle contains your config, family, chores, chore completions, rewards, meals, routines, to-do lists, the notes board, day notes and school timetables, plus your icons when **Include your icons** is on and your pictures and videos when **Pictures** is not set to **Leave them out**.
+- **Restore from a file** in the editor, or **Restore a backup** in the remote's Settings sheet, replaces everything the uploaded file carries; a section the file leaves out, such as the icons, is kept as it is
+- **Automatic backups** save a backup on the hub by themselves on a schedule, keep the newest ones, and can send each one somewhere else ([details](#automatic-backups))
 - A configurable **backup reminder** shows a toast in the editor and a banner on the remote when you haven't backed up recently (Settings > Backups & data)
+
+### Automatic backups
+
+Switch on **Back up by itself** under **Settings > Backups & data > Automatic backups** and Home Screens saves a backup on its own. Nothing to remember, and no browser needs to be open.
+
+- **How often**: every day, every week or every month, counted from the last backup that worked. A weekly backup lands on whichever day the first one was made.
+- **Time**: pick a time when nobody is using the screens (3:00 AM to start with). A hub that was switched off at that time backs up as soon as it is on again.
+- **Keep the last**: how many backups stay on the hub. Older ones are removed to make room.
+- **Pictures**: leave them out (the default), only the ones your screens use, or everything in your picture library. Pictures make every backup much bigger, and a card writes a little slower every time it is filled, so a weekly backup is plenty for pictures in most homes. If a backup with pictures would not fit, it is saved without them and the page says how much room they needed.
+- **Include my keys and connected accounts**: your keys, always locked with a backup password, because these backups can leave your home. It needs an editor password (Settings > Security) and a backup password, which you choose once and Home Screens keeps on the hub. Until both are set, backups are saved without your keys and the page says so. Write the backup password down somewhere safe: you need it to put the keys back on another hub.
+
+**Back up now** saves one straight away. Under **Backups on this hub** each backup has **Download**, **Restore** and **Delete**. Restore works like **Restore from a file**, and the backup stays in the list afterwards. A backup with keys offers **Use the saved backup password**, so you do not have to type it.
+
+If a backup does not work, the page says why and when it tries again: an hour later, up to three times a day. The editor shows a notice, and the family remote shows one too, saying to open Settings on a computer.
+
+{% callout type="warning" %}
+**A backup kept on the hub is lost if the hub's memory card fails.** Send each one somewhere else as well, with a storage folder or the private download link below. Until a copy has left the hub, the backup reminder keeps reminding you.
+{% /callout %}
+
+The backup password is kept on the hub, next to the keys it locks. That is on purpose: it protects the copy that leaves your home, not the hub itself.
+
+#### Send a copy somewhere else: storage folder
+
+A **storage folder** is a folder on your own storage that Home Screens sends each backup to. It can be either kind:
+
+- **Network share**: a shared folder on a NAS, a Windows PC or a Mac. This is also called SMB, and almost every storage box offers it without extra setup.
+- **WebDAV**: Nextcloud, ownCloud, or a Synology or QNAP with WebDAV turned on.
+
+Click **Set up**, pick one, then fill in the address, **Name** and **Password**. Pasting an address of the other kind switches the choice for you. It is worth making a user on your storage just for Home Screens, one that can change files in that one place and nowhere else.
+
+**Check it works** saves a small test file to the folder and removes it again. The folder keeps the same number of backups as the hub: Home Screens removes the ones it sent before once there are more than **Keep the last**. A saved password is only ever sent to the server it was typed for, so moving the folder to another server asks for the password again.
+
+##### Network share
+
+- **Share address**: type it the way your computer shows it, such as `\\nas.local\Backups` (Windows) or `smb://nas.local/Backups` (a Mac). Anything after the share is a folder inside it, such as `\\nas.local\Backups\home-screens`, and Home Screens makes that folder if it is not there. The share itself has to exist. If the name is wrong, **Check it works** lists the shares the storage does have, and clicking one puts it in the address.
+- **Name**: on a work-style network, type it as `DOMAIN\name`.
+
+Each backup is written under a temporary name and only takes its real name once all of it has arrived, so a send that was cut off never looks like a whole backup. Home Screens locks the connection when the storage offers it (SMB 3), and works with SMB 2 and newer.
+
+| Storage | What to set up there | Share address |
+|---|---|---|
+| UniFi Drive (UNAS) | A shared drive, and a user (under **Admins & Users**) who can change files in it | `\\192.168.1.20\Backups`: the UNAS address, then the shared drive's name |
+| Synology | **Control Panel > Shared Folder**, with **Read/Write** for the user | `\\nas.local\Backups` |
+| TrueNAS | **Shares > Windows (SMB) Shares > Add**, on a dataset owned by the user (TrueNAS does not let `root` sign in over SMB) | `\\truenas.local\Backups` |
+| Windows PC | Right-click the folder, **Properties > Sharing > Share**, and give the user **Read/Write** | `\\FAMILY-PC\Backups` |
+| Mac | **System Settings > General > Sharing > File Sharing**, add the folder, and give the user **Read & Write** | `smb://Family-iMac.local/Backups` |
+
+A network share is for inside your home. Never open it to the internet: most internet providers block it, and it was not made for that. For storage outside your home, use WebDAV with an address that starts with `https`. If your router keeps the storage on a separate part of the network from the hub (a separate VLAN or guest network), let the hub reach it, or Home Screens says it could not reach the storage.
+
+##### WebDAV
+
+- **Folder address**: the folder's WebDAV address. The folder must already be there.
+- **Name** and **Password**: what you sign in to your storage with. Many storage boxes let you make an app password just for this.
+
+Folder addresses for common storage:
+
+| Storage | Folder address |
+|---|---|
+| Nextcloud | `https://cloud.example.com/remote.php/dav/files/taylor/Backups/` (Nextcloud shows yours in the Files app under **Files settings**) |
+| Synology (WebDAV Server package) | `https://nas.local:5006/backups/home-screens/` (`http://nas.local:5005/...` inside your home) |
+| ownCloud | `https://cloud.example.com/remote.php/webdav/Backups/` |
+
+An address that starts with `http` sends your password without locking it on the way. That is fine inside your home; for storage outside it, use an address that starts with `https`. If your storage uses its own certificate (a Synology does until you give it one), Home Screens cannot check it and says so: use the storage's `http` address inside your home, or give it a proper certificate.
+
+#### Send a copy somewhere else: private download link
+
+**Make a link** creates a secret web address another computer can use to fetch the newest backup. It suits a home server or storage box that runs its own schedule. Anyone with the link can download your newest backup, so keep it private. **Make a new link** stops the old one at once; **Remove link** stops it for good.
+
+The link only ever hands out a backup that already exists, and any keys inside are locked with your backup password. It works from inside your home unless you have opened your hub to the outside, and your [network address rules](/docs/networking#restrict-access-by-ip) still apply to it.
+
+Fetch it from a scheduled task on a NAS or any always-on computer at home. Send the secret part as a header, so it stays out of logs:
+
+```bash
+curl -fsS -H "Authorization: Bearer YOUR-LINK-SECRET" -OJ \
+  --output-dir /srv/backups/home-screens \
+  http://home-screens.local:3000/api/backup/latest
+```
+
+`-OJ` saves the file under the backup's own dated name, so each run adds a file rather than replacing the last one; tidy old ones with your storage's own rules. Tools that cannot send a header can use the address **Show link** gives, which carries the secret as `?token=`.
+
+**Proxmox Backup Server.** It only backs up machines and containers, so give it something to back up: run the command above on a schedule inside a container or machine at home whose disk Proxmox Backup Server already backs up, for example from cron at 4:00 AM, an hour after the hub's own backup:
+
+```bash
+0 4 * * * curl -fsS -H "Authorization: Bearer YOUR-LINK-SECRET" -OJ --output-dir /srv/backups/home-screens http://home-screens.local:3000/api/backup/latest
+```
+
+The next backup of that container carries your Home Screens backups with it, to wherever your Proxmox Backup Server keeps them.
 
 ### Backing up your keys
 
 By default a backup carries no keys at all. **This part needs an editor password** (Settings > Security): without one, anything on your network can ask the hub for your keys, and there is no way for it to tell you apart from anyone else. Until you set one, the checkbox below stays switched off.
 
-In the editor, **Settings > Backups & data > Save a copy** has two checkboxes:
+In the editor, under **Save or restore a file** in **Settings > Backups & data**, there are two checkboxes:
 
 - **Include my keys and connected accounts** adds your weather and map keys, your Google, iCloud, Immich and OneDrive sign-ins, your plugin logins, and your editor password to the file. Both boxes start unticked every time you open the page, so an accidental tick never becomes your standing default.
 - **Protect them with a password** locks that part of the file. You choose the password, and you need it again to put the keys back.
@@ -409,7 +505,7 @@ A backup that carries keys is named `home-screens-backup-with-keys-<date>.json`,
 
 There is no way to recover the password. If you lose it you can still restore the backup, choose **Restore without my keys** at the prompt, and everything except the keys comes back. Losing the password costs you the keys, not your setup.
 
-Restoring a backup that includes your editor password signs you out, because the password on this device becomes the one from the backup. Sign in again with that password. If the backup also had network address rules turned on and this device isn't on the restored list, the rules are left switched off so you can't lock yourself out; turn them back on in Settings once you've added this device.
+Restoring a backup that includes your editor password signs you out, because the password on this device becomes the one from the backup. Sign in again with that password. If the backup also had network address rules turned on and this device isn't on the restored list, the rules are left switched off so you can't lock yourself out; turn them back on in Settings once you've added this device. Displays you have let in stay let in: that list (`data/display-walls.json`) belongs to the hub, not the backup, and so does the grown-up code. A restore that brings back the password on a rebuilt hub (one with no password before the restore and no 30 days started yet) starts the same 30 days the update gave, from the restore: the displays in the restored config that were off come back by themselves, up to four per display, with no **Let in** click (see [Which displays are let in](/docs/networking#which-displays-are-let-in)).
 
 The remote control's Settings sheet has no password prompt. Restoring a key-carrying backup there restores everything except the keys and tells you so, finish that part in the editor.
 
@@ -423,7 +519,7 @@ Plugin bundles themselves are still not in the backup, so a restored Pi comes up
 
 ```json
 {
-  "version": 19,
+  "version": 23,
   "settings": {
     "rotationIntervalMs": 30000,
     "displayWidth": 1080,
@@ -438,7 +534,6 @@ Plugin bundles themselves are still not in the backup, so a restored Pi comes up
       "units": "imperial"
     },
     "calendar": {
-      "googleCalendarId": "",
       "googleCalendarIds": ["primary"],
       "icalSources": [],
       "daysAhead": 7

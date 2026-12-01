@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { addItem, createList, deleteItem, deleteList, updateItem, updateList, TodoError } from '@/lib/todo-data';
+import { addItem, addItemIfNew, createList, deleteItem, deleteList, updateItem, updateList, TodoError } from '@/lib/todo-actions';
 import type { TodoData } from '@/types/todos';
 import { refusalBody } from '@/lib/refusal';
 
@@ -43,9 +43,9 @@ function answer(url: string, method: string, body: Record<string, unknown> | und
     if (items === 'items' && itemId) {
       store = method === 'DELETE' ? deleteItem(store, listId, itemId) : updateItem(store, listId, itemId, body as never);
     } else if (items === 'items') {
-      const made = addItem(store, listId, body as never);
+      const made = body?.restore ? { ...addItem(store, listId, body as never), outcome: 'added' } : addItemIfNew(store, listId, body as never);
       store = made.data;
-      return reply(200, { lists: store.lists, created: { id: made.item.id } });
+      return reply(200, { lists: store.lists, created: { id: made.item.id }, outcome: made.outcome });
     } else if (method === 'DELETE') {
       store = deleteList(store, listId);
     } else {
@@ -125,6 +125,28 @@ describe('useTodoLists', () => {
     expect(view.result.current.lists[0].items.map((i) => i.id)).toEqual(['milk', real.id]);
   });
 
+  it('says something still to do is already on the list, and sends nothing', async () => {
+    const { view } = await mounted();
+    let added!: Promise<boolean>;
+    act(() => { added = view.result.current.addItem('groceries', ' milk '); });
+    expect(await added).toBe(true);
+    expect(showToast).toHaveBeenCalledWith('lists.alreadyOnList', 'info');
+    expect(writes).toEqual([]);
+    expect(view.result.current.lists[0].items).toHaveLength(1);
+  });
+
+  it('puts a ticked item back rather than adding a second one', async () => {
+    store.lists[0].items[0] = { ...store.lists[0].items[0], completed: true, completedAt: NOW };
+    const { view } = await mounted();
+    let added!: Promise<boolean>;
+    act(() => { added = view.result.current.addItem('groceries', 'MILK'); });
+    expect(view.result.current.lists[0].items).toEqual([expect.objectContaining({ id: 'milk', completed: false })]);
+    await act(async () => { expect(await added).toBe(true); });
+    expect(writes).toEqual([{ method: 'POST', url: '/api/todo/lists/groceries/items', body: { text: 'MILK' } }]);
+    expect(store.lists[0].items).toEqual([expect.objectContaining({ id: 'milk', completed: false })]);
+    expect(showToast).toHaveBeenCalledWith('lists.putBack', 'info');
+  });
+
   it('sends a tick and an untick in the order they were tapped, even when the hub is slow', async () => {
     const { view } = await mounted();
     held = [];
@@ -168,6 +190,31 @@ describe('useTodoLists', () => {
     expect(reads).toHaveLength(2);
   });
 
+  // The phone runs the hub's own rules on what it shows, so the limit, the
+  // tick's time and a weekly list's day read the same before the answer as after.
+  it('refuses an item past the limit with the hub\'s code and never sends it', async () => {
+    store.lists[0].items = Array.from({ length: 500 }, (_, n) => ({ id: `i${n}`, text: `Item ${n}`, completed: false, createdAt: NOW }));
+    const { view } = await mounted();
+    let saved!: boolean;
+    await act(async () => { saved = await view.result.current.addItem('groceries', 'One more'); });
+    expect(saved).toBe(false);
+    expect(showToast).toHaveBeenCalledWith('Eine Liste fasst bis zu 500 Einträge', 'error');
+    expect(view.result.current.lists[0].items).toHaveLength(500);
+    expect(writes).toEqual([]);
+  });
+
+  it('stamps a tick made through an edit and gives a weekly list its day before the hub answers', async () => {
+    const { view } = await mounted();
+    held = [];
+    act(() => { view.result.current.updateItem('groceries', 'milk', { completed: true }); });
+    expect(view.result.current.lists[0].items[0].completedAt).toEqual(expect.any(String));
+    act(() => { void view.result.current.updateList('groceries', { repeat: 'weekly' }); });
+    expect(view.result.current.lists[0]).toMatchObject({ repeat: 'weekly', repeatDay: 0, lastResetAt: expect.any(String) });
+    act(() => { void view.result.current.listAction('groceries', 'uncheck-all'); });
+    expect(view.result.current.lists[0].items[0]).toMatchObject({ completed: false });
+    expect(view.result.current.lists[0].items[0].completedAt).toBeUndefined();
+  });
+
   it('says so and offers a retry when the first load fails', async () => {
     (fetch as ReturnType<typeof vi.fn>).mockImplementationOnce(() => Promise.resolve(reply(500, {})));
     const view = renderHook(() => useTodoLists({ selectedListId: null, onSelectList: () => {} }));
@@ -176,5 +223,47 @@ describe('useTodoLists', () => {
     act(() => { view.result.current.retry(); });
     await waitFor(() => expect(view.result.current.loaded).toBe(true));
     expect(view.result.current.loadError).toBe(false);
+  });
+
+  // A deleted item goes at once with an Undo; Undo has to put back the same
+  // thing in the same place, not a bare copy of its words at the bottom.
+  it('puts a deleted item back where it was, with its day, its people and its tick', async () => {
+    store.lists[0].items = [
+      { id: 'milk', text: 'Milk', completed: false, createdAt: NOW },
+      { id: 'eggs', text: 'Eggs', completed: true, completedAt: NOW, createdAt: NOW, dueDate: '2026-11-05', assigneeIds: ['noah'] },
+      { id: 'bread', text: 'Bread', completed: false, createdAt: NOW },
+    ];
+    const { view } = await mounted();
+    const eggs = view.result.current.lists[0].items[1];
+    act(() => { view.result.current.deleteItem('groceries', 'eggs'); });
+    await waitFor(() => expect(store.lists[0].items.map((i) => i.text)).toEqual(['Milk', 'Bread']));
+
+    act(() => { view.result.current.restoreItem('groceries', eggs, 1); });
+    // Shown back in its place at once, before the hub answers.
+    expect(view.result.current.lists[0].items.map((i) => i.text)).toEqual(['Milk', 'Eggs', 'Bread']);
+    await waitFor(() => expect(store.lists[0].items.map((i) => i.text)).toEqual(['Milk', 'Eggs', 'Bread']));
+    await waitFor(() => expect(store.lists[0].items[1].completed).toBe(true));
+    expect(store.lists[0].items[1]).toMatchObject({ dueDate: '2026-11-05', assigneeIds: ['noah'] });
+    expect(writes.at(-3)).toMatchObject({ method: 'POST', body: { text: 'Eggs', dueDate: '2026-11-05', assigneeIds: ['noah'] } });
+  });
+
+  // The toast's Undo is wired up in the render before the delete, so it holds
+  // the list as it was, the deleted item still in it.
+  it('puts a deleted item back in its place from the Undo wired up before the delete', async () => {
+    store.lists[0].items = [
+      { id: 'milk', text: 'Milk', completed: false, createdAt: NOW },
+      { id: 'eggs', text: 'Eggs', completed: false, createdAt: NOW },
+      { id: 'bread', text: 'Bread', completed: false, createdAt: NOW },
+    ];
+    const { view } = await mounted();
+    const before = view.result.current;
+    const milk = before.lists[0].items[0];
+    act(() => { before.deleteItem('groceries', 'milk'); });
+    await waitFor(() => expect(store.lists[0].items.map((i) => i.text)).toEqual(['Eggs', 'Bread']));
+
+    act(() => { before.restoreItem('groceries', milk, 0); });
+    expect(view.result.current.lists[0].items.map((i) => i.text)).toEqual(['Milk', 'Eggs', 'Bread']);
+    await waitFor(() => expect(store.lists[0].items.map((i) => i.text)).toEqual(['Milk', 'Eggs', 'Bread']));
+    expect(showToast).not.toHaveBeenCalledWith(expect.anything(), 'error');
   });
 });

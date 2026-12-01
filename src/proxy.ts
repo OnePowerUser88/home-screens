@@ -2,9 +2,11 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { readFileSync, statSync } from 'fs';
 import path from 'path';
+import { authPosture } from '@/lib/auth-posture';
 import { CLIENT_IP_HEADER } from '@/lib/client-ip';
 import { getDataRoot } from '@/lib/data-root';
 import { isIpAllowed } from '@/lib/ip-allowlist';
+import { statSignature } from '@/lib/stat-signature';
 import { isDisallowedCrossOriginWrite, MUTATING_METHODS, parseAllowedOrigins } from '@/lib/same-origin';
 
 /* ─── Cached auth config ─────────────────────── */
@@ -27,8 +29,7 @@ let unreadableStats = 0;
  */
 function authFileSignature(filePath: string): string {
   try {
-    const st = statSync(filePath, { throwIfNoEntry: false });
-    return st ? `${st.ino}:${st.size}:${st.mtimeMs}` : 'missing';
+    return statSignature(statSync(filePath, { throwIfNoEntry: false }));
   } catch {
     return `unreadable:${++unreadableStats}`;
   }
@@ -55,14 +56,9 @@ function getAuthConfig(): AuthConfig {
   let ipAllowlist: string[] = [];
   let ipRestrictAccess = false;
   try {
-    const data = JSON.parse(readFileSync(filePath, 'utf-8'));
-    enabled = data.passwordHash !== null && data.passwordHash !== undefined;
-    if (Array.isArray(data.ipAllowlist)) {
-      ipAllowlist = data.ipAllowlist.filter((e: unknown): e is string => typeof e === 'string');
-    }
-    if (typeof data.ipRestrictAccess === 'boolean') {
-      ipRestrictAccess = data.ipRestrictAccess;
-    }
+    // The one rule for "is a password set", shared with the guards in
+    // src/lib/auth.ts so the gate and the routes behind it always agree.
+    ({ enabled, ipAllowlist, ipRestrictAccess } = authPosture(JSON.parse(readFileSync(filePath, 'utf-8'))));
   } catch (e: unknown) {
     // ENOENT = file doesn't exist → auth disabled (default state)
     // Any other error (corrupt JSON, permission denied) → fail closed
@@ -117,10 +113,14 @@ const PUBLIC_AUTH_ROUTES = [
  *   route-side by requireAdoptedDisplay (displayId must appear in
  *   config.displays), which replaces password auth for this one path. The
  *   reporter runs on a display-only Pi with no session and no bearer token.
+ * - /api/display/claim: a wall page with no cookie asking to be let in. It
+ *   has nothing to prove itself with yet; the route decides what, if
+ *   anything, it gets (src/lib/display-admission.ts).
  */
 function isDisplayAccessiblePost(pathname: string): boolean {
   if (pathname.startsWith('/api/plugins/proxy/')) return true;
   if (pathname === '/api/display/hw-stats') return true;
+  if (pathname === '/api/display/claim') return true;
   return false;
 }
 
@@ -129,13 +129,15 @@ function isDisplayAccessiblePost(pathname: string): boolean {
  *   /api/chores       → toggle a chore completion
  *   /api/chores/grab  → grab a bonus chore, or let it go
  *   /api/rewards      → redeem a reward
+ *   /api/grown-up-code/unlock → check the grown-up code before a ticked job
+ *                        (rate limited per address and per hub)
  *
  * Exact match (not prefix) — the admin-only sub-paths /api/chores/data and
  * /api/rewards/data must stay protected, since reward editing and manual
  * balance adjustments live there. Both handlers do their own input
  * validation and (for redemptions) balance checks.
  */
-const KID_VIEW_POST_ROUTES = new Set(['/api/chores', '/api/chores/grab', '/api/rewards', '/api/rewards/goal']);
+const KID_VIEW_POST_ROUTES = new Set(['/api/chores', '/api/chores/grab', '/api/rewards', '/api/rewards/goal', '/api/grown-up-code/unlock']);
 
 function isKidViewPost(pathname: string): boolean {
   return KID_VIEW_POST_ROUTES.has(pathname);
@@ -156,9 +158,15 @@ const PROTECTED_GET_ROUTES = [
   '/api/calendars',
   '/api/backgrounds/directories',
   '/api/backup/pictures',
+  // Automatic backups: their status, copies and download link token. The
+  // copy a link fetches is /api/backup/latest, which proves itself with the
+  // token instead.
+  '/api/backup/auto',
   // Browsing Immich, Unsplash or NASA one picture at a time is for choosing
   // a picture in the editor; a wall reads /api/photo-source/media instead.
   '/api/photo-source/browse',
+  // What a wall is showing, for the phone's "On the wall now" card.
+  '/api/art',
   '/api/system/backups',
   '/api/system/changelog',
   '/api/system/version',
@@ -236,8 +244,12 @@ export function proxy(request: NextRequest) {
             { status: 403 },
           );
         }
-        // Page routes → redirect to /login (where the note explains the situation)
+        // Page routes → redirect to /login (where the note explains the
+        // situation), remembering the page so it can go back by itself once
+        // this address is allowed again: the screen plugged into the hub has
+        // nobody at a keyboard to find its way back to /display.
         const loginUrl = new URL('/login', request.url);
+        loginUrl.searchParams.set('from', pathname + request.nextUrl.search);
         return NextResponse.redirect(loginUrl);
       }
     }
@@ -273,9 +285,12 @@ export function proxy(request: NextRequest) {
 
   // Cheap credential-presence check (no signature validation here — real
   // validation happens in requireSession / requireDisplayAuth in route handlers).
-  // Accept session cookie, Bearer token, or ?token= query param.
+  // Accept session cookie, Bearer token, or ?token= query param. A wall's
+  // own cookie counts for API routes only: a wall is not the editor, so it
+  // must never be what gets someone past the gate to /editor or /remote.
   const session = request.cookies.get('hs-session');
   if (session?.value) return NextResponse.next();
+  if (pathname.startsWith('/api/') && request.cookies.get('hs-display')?.value) return NextResponse.next();
   const authHeader = request.headers.get('authorization') ?? '';
   if (authHeader.startsWith('Bearer ')) return NextResponse.next();
   if (request.nextUrl.searchParams.has('token')) return NextResponse.next();

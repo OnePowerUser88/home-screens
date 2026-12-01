@@ -6,6 +6,19 @@ import Button from '@/components/ui/Button';
 import Toggle from '@/components/ui/Toggle';
 import { useTranslate } from '@/i18n';
 import type { IpAllowlistData } from './types';
+import { cidrFault, type CidrFault } from '@/lib/cidr';
+import { SettingsSectionHeading } from '@/components/editor/settings/shared/SettingsPanel';
+import { SETTINGS_INPUT_SM_CLASS } from '@/components/ui/input-classes';
+import FieldHint from '@/components/ui/FieldHint';
+import Notice from '@/components/ui/Notice';
+import IconButton from '@/components/ui/IconButton';
+import { refusalSentence } from '@/lib/hub-request';
+
+const ENTRY_FAULT_KEY: Record<CidrFault, string> = {
+  format: 'invalidCidr',
+  address: 'invalidIp',
+  prefix: 'invalidPrefix',
+};
 
 type IpStatusKind = 'success' | 'error';
 interface IpStatus {
@@ -33,6 +46,13 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
   const [ipStatus, setIpStatus] = useState<IpStatus | null>(null);
   const [ipDirty, setIpDirty] = useState(false);
   const [ipLockoutConfirm, setIpLockoutConfirm] = useState(false);
+  // The screen plugged into the hub opens the wall from 127.0.0.1. `asking`
+  // is the save that hit it (and whether that save had already been told to
+  // go ahead without this browser); `leftOut` is a list saved before the
+  // question existed, which is blanking that screen now.
+  const [hubScreen, setHubScreen] = useState<{ asking: { force: boolean } | null; leftOut: boolean; address: string }>(
+    { asking: null, leftOut: false, address: '' },
+  );
 
   // Seed local state when the parent's fetch resolves — same timing as the
   // original single-component version, where these setters ran when the
@@ -43,29 +63,18 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
     setIpBypassAuth(initial.bypassAuth);
     setIpRestrictAccess(initial.restrictAccess);
     setIpCallerIp(initial.callerIp);
+    setHubScreen((h) => ({ ...h, leftOut: initial.hubScreenLeftOut === true, address: initial.hubScreenAddress }));
   }, [initial]);
 
   function handleAddIpEntry() {
     const entry = ipNewEntry.trim();
     if (!entry) return;
 
-    // Client-side validation: basic format check (full validation on server)
-    const parts = entry.split('/');
-    if (parts.length > 2) {
-      setIpEntryError(t('settings.securityPage.ipAllowlist.errors.invalidCidr'));
+    // The hub's own rule, so nothing lands in the list that Save would refuse.
+    const fault = cidrFault(entry);
+    if (fault) {
+      setIpEntryError(t(`settings.securityPage.ipAllowlist.errors.${ENTRY_FAULT_KEY[fault]}`));
       return;
-    }
-    const ipPart = parts[0];
-    if (!/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(ipPart)) {
-      setIpEntryError(t('settings.securityPage.ipAllowlist.errors.invalidIp'));
-      return;
-    }
-    if (parts.length === 2) {
-      const prefix = Number(parts[1]);
-      if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) {
-        setIpEntryError(t('settings.securityPage.ipAllowlist.errors.invalidPrefix'));
-        return;
-      }
     }
     if (ipAllowlist.includes(entry)) {
       setIpEntryError(t('settings.securityPage.ipAllowlist.errors.alreadyInList'));
@@ -83,19 +92,24 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
     setIpDirty(true);
   }
 
-  async function handleSaveIpAllowlist(force = false) {
+  async function handleSaveIpAllowlist(
+    force = false,
+    { forceHubScreen = false, allowlist = ipAllowlist }: { forceHubScreen?: boolean; allowlist?: string[] } = {},
+  ) {
     setIpSaving(true);
     setIpStatus(null);
     if (!force) setIpLockoutConfirm(false);
+    setHubScreen((h) => ({ ...h, asking: null }));
     try {
       const res = await editorFetch('/api/auth/ip-allowlist', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          allowlist: ipAllowlist,
+          allowlist,
           bypassAuth: ipBypassAuth,
           restrictAccess: ipRestrictAccess,
           force,
+          forceHubScreen,
         }),
       });
       const data = await res.json();
@@ -104,16 +118,21 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
         setIpLockoutConfirm(true);
         return;
       }
+      if (res.status === 409 && data.reason === 'hub_screen_not_in_allowlist') {
+        setIpLockoutConfirm(false);
+        setHubScreen((h) => ({ ...h, asking: { force }, address: data.hubScreenAddress ?? h.address }));
+        return;
+      }
       if (!res.ok) {
         setIpStatus({
-          message: data.code === 'invalid_address' && typeof data.entry === 'string'
-            ? t('settings.securityPage.errors.invalidAddress', { entry: data.entry })
-            : data.error || t('common.saveFailed'),
+          message: refusalSentence(data, tCore) ?? tCore('refusals.saveFailed'),
           kind: 'error',
         });
         return;
       }
       setIpLockoutConfirm(false);
+      // Asked and answered, either way: no notice until the next visit.
+      setHubScreen((h) => ({ ...h, leftOut: false }));
       setIpStatus({
         message: t('common.saved'),
         kind: 'success',
@@ -122,7 +141,7 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
       setTimeout(() => setIpStatus(null), 2000);
     } catch {
       setIpStatus({
-        message: t('common.networkError'),
+        message: tCore('refusals.hubUnreachable'),
         kind: 'error',
       });
     } finally {
@@ -130,13 +149,35 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
     }
   }
 
+  /** Put the hub's own screen on the list and save, keeping whatever the save already agreed to. */
+  function addHubScreenAndSave(force: boolean) {
+    const allowlist = ipAllowlist.includes(hubScreen.address) ? ipAllowlist : [...ipAllowlist, hubScreen.address];
+    setIpAllowlist(allowlist);
+    void handleSaveIpAllowlist(force, { allowlist });
+  }
+
   return (
     <div className="mt-6 pt-6 border-t border-hs-border">
-      <h3 className="text-sm font-medium text-hs-text-secondary mb-3 uppercase tracking-wider">
+      <SettingsSectionHeading>
         {t('settings.securityPage.ipAllowlist.heading')}
-      </h3>
+      </SettingsSectionHeading>
 
       <div className="space-y-4">
+        {/* Saved before the save asked about it: the wall on this box shows
+            "Access restricted" right now. */}
+        {hubScreen.leftOut && !hubScreen.asking && (
+          <Notice tone="warning" title={t('settings.securityPage.ipAllowlist.hubScreen.leftOutTitle')} testId="hub-screen-left-out">
+            <p className="text-hs-text-muted mt-1">
+              {t('settings.securityPage.ipAllowlist.hubScreen.leftOutBody', { address: hubScreen.address })}
+            </p>
+            <div className="flex items-center gap-2 mt-2">
+              <Button variant="primary" size="sm" onClick={() => addHubScreenAndSave(false)} disabled={ipSaving}>
+                {ipSaving ? tCore('status.saving') : t('settings.securityPage.ipAllowlist.hubScreen.addAndSave')}
+              </Button>
+            </div>
+          </Notice>
+        )}
+
         {/* Toggles */}
         <div data-field-id="security.ipAllowlistBypassAuth">
           <Toggle
@@ -144,10 +185,8 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
             checked={ipBypassAuth}
             onChange={(v) => { setIpBypassAuth(v); setIpDirty(true); }}
             disabled={ipAllowlist.length === 0}
+            description={t('settings.securityPage.ipAllowlist.bypassAuth.help')}
           />
-          <p className="text-xs text-hs-text-faint">
-            {t('settings.securityPage.ipAllowlist.bypassAuth.help')}
-          </p>
         </div>
 
         <div data-field-id="security.ipAllowlistRestrictAccess">
@@ -156,16 +195,14 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
             checked={ipRestrictAccess}
             onChange={(v) => { setIpRestrictAccess(v); setIpDirty(true); }}
             disabled={ipAllowlist.length === 0}
+            description={t('settings.securityPage.ipAllowlist.restrictAccess.help')}
           />
-          <p className="text-xs text-hs-text-faint">
-            {t('settings.securityPage.ipAllowlist.restrictAccess.help')}
-          </p>
         </div>
 
         {ipAllowlist.length === 0 && (
-          <p className="text-xs text-hs-text-faint">
+          <FieldHint>
             {t('settings.securityPage.ipAllowlist.emptyHint')}
-          </p>
+          </FieldHint>
         )}
 
         {/* Entry list */}
@@ -175,14 +212,10 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
               <code className="flex-1 text-xs bg-hs-card border border-hs-border-strong rounded px-2 py-1.5 text-hs-text-secondary font-mono">
                 {entry}
               </code>
-              <button
-                type="button"
+              <IconButton
                 onClick={() => handleRemoveIpEntry(i)}
-                className="text-xs text-hs-text-faint hover:text-hs-danger transition-colors px-1"
-                aria-label={t('settings.securityPage.ipAllowlist.removeAriaLabel', { entry })}
-              >
-                ✕
-              </button>
+                label={t('settings.securityPage.ipAllowlist.removeAriaLabel', { entry })}
+              />
             </div>
           ))}
         </div>
@@ -195,7 +228,7 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
             onChange={(e) => { setIpNewEntry(e.target.value); setIpEntryError(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddIpEntry(); } }}
             placeholder={t('settings.securityPage.ipAllowlist.addPlaceholder')}
-            className="flex-1 rounded-md bg-hs-card border border-hs-border-strong text-sm text-hs-text-body px-3 py-1.5 font-mono focus:outline-none focus:border-hs-accent"
+            className={`flex-1 font-mono ${SETTINGS_INPUT_SM_CLASS}`}
           />
           <Button variant="secondary" size="sm" onClick={handleAddIpEntry}>
             {t('settings.securityPage.ipAllowlist.addButton')}
@@ -205,19 +238,16 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
 
         {/* Caller IP info */}
         {ipCallerIp && (
-          <p className="text-xs text-hs-text-faint">
+          <FieldHint>
             {t('settings.securityPage.ipAllowlist.callerIpLabel')}
             <code className="text-hs-text-secondary font-mono">{ipCallerIp}</code>
-          </p>
+          </FieldHint>
         )}
 
         {/* Lockout warning dialog */}
         {ipLockoutConfirm && (
-          <div className="rounded-lg bg-hs-warning/10 border border-hs-warning/30 px-4 py-3">
-            <p className="text-sm text-hs-warning font-medium">
-              {t('settings.securityPage.ipAllowlist.lockoutWarning.title')}
-            </p>
-            <p className="text-xs text-hs-text-muted mt-1">
+          <Notice tone="warning" title={t('settings.securityPage.ipAllowlist.lockoutWarning.title')}>
+            <p className="text-hs-text-muted mt-1">
               {t('settings.securityPage.ipAllowlist.lockoutWarning.messagePart1')}
               {ipCallerIp}
               {t('settings.securityPage.ipAllowlist.lockoutWarning.messagePart2')}
@@ -232,15 +262,40 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
                 {t('settings.securityPage.ipAllowlist.lockoutWarning.cancel')}
               </Button>
             </div>
-          </div>
+          </Notice>
+        )}
+
+        {/* The screen plugged into the hub would be turned away. */}
+        {hubScreen.asking && (
+          <Notice tone="warning" title={t('settings.securityPage.ipAllowlist.hubScreen.title')} testId="hub-screen-confirm">
+            <p className="text-hs-text-muted mt-1">
+              {t('settings.securityPage.ipAllowlist.hubScreen.body', { address: hubScreen.address })}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <Button variant="primary" size="sm" onClick={() => addHubScreenAndSave(hubScreen.asking!.force)} disabled={ipSaving}>
+                {ipSaving ? tCore('status.saving') : t('settings.securityPage.ipAllowlist.hubScreen.addAndSave')}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleSaveIpAllowlist(hubScreen.asking!.force, { forceHubScreen: true })}
+                disabled={ipSaving}
+              >
+                {t('settings.securityPage.ipAllowlist.hubScreen.saveWithout')}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setHubScreen((h) => ({ ...h, asking: null }))}>
+                {t('settings.securityPage.ipAllowlist.lockoutWarning.cancel')}
+              </Button>
+            </div>
+          </Notice>
         )}
 
         {/* Save button */}
-        {ipDirty && !ipLockoutConfirm && (
+        {ipDirty && !ipLockoutConfirm && !hubScreen.asking && (
           <Button variant="primary" size="sm" onClick={() => handleSaveIpAllowlist(false)} disabled={ipSaving}>
             {ipSaving
               ? tCore('status.saving')
-              : t('settings.securityPage.ipAllowlist.saveButton')}
+              : tCore('actions.save')}
           </Button>
         )}
 
@@ -254,15 +309,15 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
           </p>
         )}
 
-        <p className="text-xs text-hs-text-faint">
+        <FieldHint>
           {t('settings.securityPage.ipAllowlist.lockedOutHintPart1')}
           <code className="text-hs-text-faint">
             {t('settings.securityPage.ipAllowlist.lockedOutHintCode')}
           </code>
           {t('settings.securityPage.ipAllowlist.lockedOutHintPart2')}
-        </p>
-        <p className="text-xs text-hs-text-faint">
-          <strong className="text-hs-warning">
+        </FieldHint>
+        <FieldHint>
+          <strong className="text-hs-warning-ink">
             {t('settings.securityPage.ipAllowlist.ipv4Warning.strong')}
           </strong>
           {t('settings.securityPage.ipAllowlist.ipv4Warning.part1')}
@@ -274,13 +329,13 @@ export default function IpAllowlistPanel({ initial }: IpAllowlistPanelProps) {
             {t('settings.securityPage.ipAllowlist.ipv4Warning.linkLocal')}
           </code>
           {t('settings.securityPage.ipAllowlist.ipv4Warning.part2')}
-        </p>
-        <p className="text-xs text-hs-text-faint">
-          <strong className="text-hs-warning">
+        </FieldHint>
+        <FieldHint>
+          <strong className="text-hs-warning-ink">
             {t('settings.securityPage.ipAllowlist.trustedNetworksWarning.strong')}
           </strong>
           {t('settings.securityPage.ipAllowlist.trustedNetworksWarning.part1')}
-        </p>
+        </FieldHint>
       </div>
     </div>
   );

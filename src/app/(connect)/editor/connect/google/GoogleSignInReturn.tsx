@@ -2,27 +2,38 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, LoaderCircle, TriangleAlert, Undo2 } from 'lucide-react';
+import { Check, TriangleAlert, Undo2 } from 'lucide-react';
 import HomeScreensLogo from '@/components/brand/HomeScreensLogo';
 import Button from '@/components/ui/Button';
 import { useTranslate } from '@/i18n';
+import Spinner from '@/components/ui/Spinner';
+import { settingsPlaceText } from '@/lib/settings-route';
 
 type Outcome =
   | { kind: 'working' }
-  | { kind: 'connected' }
+  /**
+   * `calendar`: a Calendar sign-in to add events; `canAddEvents` is false when
+   * Google's box was left empty. `justFinished`: this visit redeemed the code,
+   * rather than being opened again afterwards.
+   */
+  | { kind: 'connected'; purpose?: 'photos' | 'calendar'; canAddEvents?: boolean; justFinished?: boolean }
   | { kind: 'expired' }
   | { kind: 'cancelled' }
-  | { kind: 'failed'; message: string | null };
+  | { kind: 'failed' };
 
 /** How long a refused window.close() gets before the page says so. */
 const CLOSE_CHECK_MS = 300;
+/** How long the tick shows before a finished sign-in closes its own tab. */
+const AUTO_CLOSE_MS = 1500;
 
 /**
- * The end of a Google Photos sign-in on the hub itself. homescreens.dev
- * forwards Google's answer here (`?code=…&state=…`, or `?error=…` when the
- * family said no); this page hands the code to the hub, which checks the
- * one-time value in `state` and redeems it with its PKCE verifier. The editor
- * tab that started the sign-in notices through its own status check.
+ * The end of a Google web sign-in on the hub itself: Google Photos import, or
+ * Calendar when it adds events. homescreens.dev forwards Google's answer here
+ * (`?code=…&state=…`, or `?error=…` when the family said no); this page hands
+ * the code to the hub, which checks the one-time value in `state`, redeems it
+ * with its PKCE verifier into the right grant, and says which one it was.
+ * The editor tab that started the sign-in notices through its own status
+ * check.
  */
 async function finishSignIn(search: string): Promise<Outcome> {
   const params = new URLSearchParams(search);
@@ -39,7 +50,7 @@ async function finishSignIn(search: string): Promise<Outcome> {
       return status?.connected ? { kind: 'connected' } : { kind: 'expired' };
     }
 
-    const res = await fetch('/api/google-picker/auth', {
+    const res = await fetch('/api/auth/google/return', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, state }),
@@ -50,16 +61,21 @@ async function finishSignIn(search: string): Promise<Outcome> {
       window.location.href = `/login?from=${encodeURIComponent(`${window.location.pathname}${search}`)}`;
       return { kind: 'working' };
     }
-    if (res.ok) return { kind: 'connected' };
-    const data = await res.json().catch(() => ({})) as { error?: string; expired?: boolean };
-    return data.expired ? { kind: 'expired' } : { kind: 'failed', message: data.error ?? null };
+    if (res.ok) {
+      const done = await res.json().catch(() => ({})) as { purpose?: 'photos' | 'calendar'; canAddEvents?: boolean };
+      return { kind: 'connected', purpose: done.purpose, canAddEvents: done.canAddEvents, justFinished: true };
+    }
+    const data = await res.json().catch(() => ({})) as { expired?: boolean };
+    // The hub's reason is English for its log; the page says it in our words.
+    return data.expired ? { kind: 'expired' } : { kind: 'failed' };
   } catch {
-    return { kind: 'failed', message: null };
+    return { kind: 'failed' };
   }
 }
 
 export default function GoogleSignInReturn() {
   const t = useTranslate('editor');
+  const tCore = useTranslate('core');
   const router = useRouter();
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'working' });
   const [closeBlocked, setCloseBlocked] = useState(false);
@@ -84,6 +100,17 @@ export default function GoogleSignInReturn() {
     });
   }, [router]);
 
+  // A sign-in that just finished goes back to the editor tab that started
+  // it, which catches up when it comes to the front. Browsers only let a page
+  // close a tab a script opened; any other tab keeps the button. A Calendar
+  // sign-in with Google's box left empty stays open to say so.
+  const finished = outcome.kind === 'connected' && outcome.justFinished === true && outcome.canAddEvents !== false;
+  useEffect(() => {
+    if (!finished) return;
+    const timer = setTimeout(() => window.close(), AUTO_CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [finished]);
+
   // Browsers only let a page close a tab that a script opened, so check.
   const closeTab = () => {
     window.close();
@@ -103,19 +130,35 @@ export default function GoogleSignInReturn() {
         <HomeScreensLogo className="mb-8 justify-center" />
 
         {outcome.kind === 'working' && (
-          <p className="flex items-center justify-center gap-2 text-sm text-hs-text-muted">
-            <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
+          <p role="status" className="flex items-center justify-center gap-2 text-sm text-hs-text-muted">
+            <Spinner size="md" />
             {t('connectGoogle.finishing')}
           </p>
         )}
 
         {outcome.kind === 'connected' && (
           <>
-            <Badge tone="success"><Check className="h-5 w-5" strokeWidth={2.5} /></Badge>
-            <h1 className="text-lg font-semibold text-hs-text-primary">{t('connectGoogle.connectedTitle')}</h1>
-            <p className="mt-1.5 mb-4 text-sm text-hs-text-muted">
-              {withBold(t('connectGoogle.connectedBody'), '{choosePhotos}', choosePhotos)}
-            </p>
+            {outcome.purpose === 'calendar' ? (
+              <>
+                {outcome.canAddEvents === false
+                  ? <Badge tone="warning"><TriangleAlert className="h-5 w-5" /></Badge>
+                  : <Badge tone="success"><Check className="h-5 w-5" strokeWidth={2.5} /></Badge>}
+                <h1 className="text-lg font-semibold text-hs-text-primary">
+                  {outcome.canAddEvents === false ? t('settings.calendarPage.adding.scopeMissingTitle') : t('connectGoogle.calendarConnectedTitle')}
+                </h1>
+                <p className="mt-1.5 mb-4 text-sm text-hs-text-muted">
+                  {t(outcome.canAddEvents === false ? 'connectGoogle.calendarReadOnlyBody' : 'connectGoogle.calendarConnectedBody', { place: settingsPlaceText(tCore, 'calendar') })}
+                </p>
+              </>
+            ) : (
+              <>
+                <Badge tone="success"><Check className="h-5 w-5" strokeWidth={2.5} /></Badge>
+                <h1 className="text-lg font-semibold text-hs-text-primary">{t('connectGoogle.connectedTitle')}</h1>
+                <p className="mt-1.5 mb-4 text-sm text-hs-text-muted">
+                  {withBold(t('connectGoogle.connectedBody'), '{choosePhotos}', choosePhotos)}
+                </p>
+              </>
+            )}
             <Button variant="primary" onClick={closeTab}>{t('connectGoogle.closeTab')}</Button>
             {closeBlocked && (
               <p className="mt-3 text-xs text-hs-text-faint">{t('connectGoogle.closeBlocked')}</p>
@@ -148,7 +191,7 @@ export default function GoogleSignInReturn() {
             <Badge tone="warning"><TriangleAlert className="h-5 w-5" /></Badge>
             <h1 className="text-lg font-semibold text-hs-text-primary">{t('connectGoogle.failedTitle')}</h1>
             <p className="mt-1.5 mb-4 text-sm text-hs-text-muted">
-              {outcome.message ?? t('configSections.googlePhotosImport.genericError')}
+              {t('configSections.googlePhotosImport.genericError')}
             </p>
             <Button onClick={backToEditor}>{t('connectGoogle.backToEditor')}</Button>
           </>
@@ -160,7 +203,7 @@ export default function GoogleSignInReturn() {
 
 const BADGE_TONES = {
   success: 'bg-hs-success/15 text-hs-success',
-  warning: 'bg-hs-warning/15 text-hs-warning',
+  warning: 'bg-hs-warning/15 text-hs-warning-ink',
   neutral: 'bg-hs-card text-hs-text-muted',
 };
 

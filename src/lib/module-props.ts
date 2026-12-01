@@ -6,6 +6,7 @@ import { hasCalendarOwners, livePersonSources } from '@/lib/calendar-source-refs
 import { settingsPath } from './settings-route';
 import type { FetchError } from './fetch-error';
 import type { DisplayDescriptor } from './display-filter';
+import { DEFAULT_WEATHER_PROVIDER, isWeatherProviderId, type WeatherProviderId } from './weather-providers';
 
 /**
  * Raw per-provider weather payloads plus the calendar payload, fetched once by
@@ -14,35 +15,21 @@ import type { DisplayDescriptor } from './display-filter';
  * lib layer importing a React component.
  */
 export interface SharedDisplayData {
-  owmData: unknown;
-  wapiData: unknown;
-  pirateData: unknown;
-  noaaData: unknown;
-  openMeteoData: unknown;
-  yrData: unknown;
-  smhiData: unknown;
-  metofficeData: unknown;
-  envcanadaData: unknown;
+  /** The latest payload from each weather source; null or undefined until one lands. */
+  weatherByProvider: Record<WeatherProviderId, unknown>;
   /** Providers whose latest fetch failed, keyed by provider id. */
   weatherErrors: Partial<Record<string, FetchError>>;
+  /**
+   * For a failing provider whose last reading is still on screen, when that
+   * reading was fetched. Absent for a provider that is answering.
+   */
+  weatherStaleSince?: Partial<Record<string, number>>;
   calendarData: unknown;
   calendarStatus: CalendarFetchStatus;
   familyMembers?: FamilyMember[];
   familyGroups?: FamilyGroup[];
   familyState?: 'loading' | 'failed';
 }
-
-const PROVIDER_KEY: Record<string, keyof SharedDisplayData> = {
-  openweathermap: 'owmData',
-  weatherapi: 'wapiData',
-  pirateweather: 'pirateData',
-  noaa: 'noaaData',
-  'open-meteo': 'openMeteoData',
-  yr: 'yrData',
-  smhi: 'smhiData',
-  metoffice: 'metofficeData',
-  envcanada: 'envcanadaData',
-};
 
 /** One provider's weather response, as far as the prop builder cares. */
 export interface WeatherPayload {
@@ -64,6 +51,8 @@ export interface PreviewSettings {
   timeFormat: TimeFormat | undefined;
   /** Settings > Family, for the per-person calendar views. */
   calendarPeople: CalendarPerson[] | undefined;
+  /** The household's calendar priority order, so the preview orders events as the wall does. */
+  calendarOrder?: string[];
   calendarPeopleState?: 'loading' | 'failed';
   /**
    * Family groups. Only the calendar modules are handed them as a prop (color
@@ -122,6 +111,12 @@ export interface ModuleDataSource {
     payloadFor(provider: string): WeatherPayload | null;
     /** Why `payloadFor` is null for this provider, when the surface knows. */
     errorFor(provider: string): FetchError | null;
+    /**
+     * When the reading `payloadFor` holds was fetched, while this provider's
+     * refreshes are failing; null while it answers, or where the surface has
+     * no fetch loop (the editor preview).
+     */
+    staleSinceFor(provider: string): number | null;
   };
   calendarEvents: unknown[] | null;
   /** null = surface has no fetch-health signal (editor preview). */
@@ -130,6 +125,16 @@ export interface ModuleDataSource {
   calendarSourceStatus: CalendarSourceStatus[] | null;
   /** People with assigned calendars; null when none are set up. */
   calendarPeople: CalendarPerson[] | null;
+  /**
+   * The household's calendar priority order, most wanted first. Null means
+   * none chosen, which leaves every surface in plain time order.
+   */
+  calendarOrder: string[] | null;
+  /**
+   * The colours the wall's own recolour sheet offers. Null means the ones
+   * every calendar is offered in Settings, which is the normal case.
+   */
+  calendarSwatches: string[] | null;
   calendarPeopleState?: 'loading' | 'failed';
   /** Family groups; null when there are none. */
   familyGroups: FamilyGroup[] | null;
@@ -177,7 +182,7 @@ export function resolveProvider(
  * events, weather data, display registry).
  *
  * Used by the display renderer, the background-provider layer, and the editor
- * canvas preview — all three go through this one function so a module sees the
+ * canvas preview. All three go through this one function so a module sees the
  * same props wherever it renders.
  */
 export function buildModuleProps(
@@ -217,7 +222,7 @@ export function buildModuleProps(
   if (needsCalendar && !source.calendarConfigured) {
     props.calendarSetup = 'noSources';
   }
-  // Attached only while the fetch is actually failing — that IS the
+  // Attached only while the fetch is actually failing, and that IS the
   // semantic: a healthy display and the editor preview (which has no fetch
   // loop) both mean "nothing to report", so they build identical props and
   // modules read the prop's mere presence as the failure signal.
@@ -248,6 +253,15 @@ export function buildModuleProps(
   if (needsCalendar && source.familyGroups && source.familyGroups.length > 0) {
     props.groups = source.familyGroups;
   }
+  if (needsCalendar && source.calendarOrder && source.calendarOrder.length > 0) {
+    props.calendarOrder = source.calendarOrder;
+  }
+  // Same presence semantic as the rest: attached only once a household has
+  // chosen its own colours, so the default case builds the props it always
+  // did and the sheet falls back on its own.
+  if (needsCalendar && source.calendarSwatches && source.calendarSwatches.length > 0) {
+    props.swatches = source.calendarSwatches;
+  }
 
   if (needsWeather) {
     if (!source.location) props.locationMissing = true;
@@ -265,6 +279,9 @@ export function buildModuleProps(
       const error = source.weather.errorFor(provider);
       if (error) props.weatherError = error;
     }
+    // A kept reading whose refreshes are failing: the card says how old it is.
+    const staleSince = payload ? source.weather.staleSinceFor(provider) : null;
+    if (staleSince != null) props.weatherStaleSince = staleSince;
     props.units = source.weather.units;
     // The "show location" header needs the geocoded name (coordinates as
     // its fallback were injected above).
@@ -356,9 +373,11 @@ export function toDisplaySource(
     weather: {
       globalProvider: settings.weather.provider,
       units: settings.weather.units,
-      payloadFor: (provider) =>
-        (sharedData[PROVIDER_KEY[provider]] as WeatherPayload | null | undefined) ?? null,
+      payloadFor: (provider) => (isWeatherProviderId(provider)
+        ? (sharedData.weatherByProvider[provider] as WeatherPayload | null | undefined) ?? null
+        : null),
       errorFor: (provider) => sharedData.weatherErrors[provider] ?? null,
+      staleSinceFor: (provider) => sharedData.weatherStaleSince?.[provider] ?? null,
     },
     calendarEvents: extractCalendarEvents(calendarData),
     calendarStatus: sharedData.calendarStatus,
@@ -369,6 +388,8 @@ export function toDisplaySource(
       ? ((calendarData as Record<string, unknown>).sourceStatus as CalendarSourceStatus[] | undefined) ?? null
       : null,
     calendarPeople: calendarPeopleForFamily(sharedData.familyMembers ?? [], settings.calendar),
+    calendarOrder: settings.calendar?.calendarOrder ?? null,
+    calendarSwatches: settings.calendar?.swatches ?? null,
     calendarPeopleState: hasCalendarOwners(settings.calendar) ? sharedData.familyState : undefined,
     familyGroups: sharedData.familyGroups ?? null,
     calendarConfigured: hasAnyCalendarSource(settings.calendar),
@@ -385,7 +406,7 @@ export function toEditorSource(
   previewData: PreviewData,
   displays: DisplayDescriptor[] = [],
 ): ModuleDataSource {
-  const globalProvider = settings?.globalProvider ?? 'open-meteo';
+  const globalProvider = settings?.globalProvider ?? DEFAULT_WEATHER_PROVIDER;
   return {
     surface: 'editor',
     timezone: settings?.timezone,
@@ -400,6 +421,7 @@ export function toEditorSource(
       units: settings?.units ?? 'imperial',
       payloadFor: (provider) => previewData.weatherByProvider[provider] ?? null,
       errorFor: (provider) => previewData.weatherErrors[provider] ?? null,
+      staleSinceFor: () => null,
     },
     calendarEvents: previewData.calendarEvents,
     // The editor preview has no display fetch loop to report on (null reads
@@ -410,6 +432,12 @@ export function toEditorSource(
     calendarStatus: null,
     calendarSourceStatus: previewData.calendarSourceStatus,
     calendarPeople: settings?.calendarPeople ?? null,
+    // The preview orders events the same way the wall does, so a change to
+    // the order can be judged without walking to the screen.
+    calendarOrder: settings?.calendarOrder ?? null,
+    // The preview never shows the sheet (it is display-only), but the
+    // field is required, so it is answered rather than left to drift.
+    calendarSwatches: null,
     calendarPeopleState: settings?.calendarPeopleState,
     familyGroups: settings?.familyGroups ?? null,
     // No settings yet means the editor is still loading, not that the

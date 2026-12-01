@@ -36,8 +36,18 @@
   --hs-success:        #22c55e;
   --hs-danger:         #f87171;
   --hs-warning:        #f59e0b;
+  /* Amber as small words or a thin line on the page (a chosen chip's label):
+     the warning amber here, deeper in the light theme so it reads on white. */
+  --hs-warning-ink:    #f59e0b;
   /* Text on a solid warning fill: dark on amber reads in both themes. */
   --hs-on-warning:     #1b1200;
+  /* Text on a solid success or danger fill (a "give" or "take" button):
+     dark on this theme's light green and light red, which white fails on. */
+  --hs-on-success:     #0a0a0a;
+  --hs-on-danger:      #1a0505;
+  /* Text on a solid --hs-warning-ink fill (a chart's amber when it has no
+     accent of its own): dark here, white on the light theme's deeper amber. */
+  --hs-on-warning-ink: #1b1200;
 
   /* Kid-surface tokens (dark). Distinguishes the ungated /chores page from
      the password-protectable /remote wherever both are offered — same shape,
@@ -47,6 +57,16 @@
   --hs-kid-soft:       rgba(168, 85, 247, 0.10);
   --hs-kid-ring:       rgba(168, 85, 247, 0.32);
   --hs-kid-hover:      rgba(168, 85, 247, 0.18);
+
+  /* Meal planner identity (dark): the amber that says "this is the meal
+     plan" across the editor's meal planner window, kept apart from the
+     warning colour so a selected meal never reads as a problem. */
+  --hs-meal:           #f59e0b;
+  --hs-meal-soft:      rgba(245, 158, 11, 0.10);
+  --hs-meal-ring:      rgba(245, 158, 11, 0.45);
+  --hs-meal-hover:     rgba(245, 158, 11, 0.18);
+  /* Text on a solid meal fill. */
+  --hs-on-meal:        #1b1200;
 
   /* Property-panel subgroup card (dark) */
   --hs-group-card-bg:      #1e2128;
@@ -103,13 +123,24 @@
   --hs-success:        #059669;
   --hs-danger:         #dc2626;
   --hs-warning:        #d97706;
+  --hs-warning-ink:    #b45309;
   --hs-on-warning:     #1b1200;
+  --hs-on-success:     #0a0a0a;
+  --hs-on-danger:      #ffffff;
+  --hs-on-warning-ink: #ffffff;
 
   /* Kid-surface tokens (light) */
   --hs-kid:            #7e22ce;
   --hs-kid-soft:       #f5edff;
   --hs-kid-ring:       rgba(126, 34, 206, 0.24);
   --hs-kid-hover:      #ecdcff;
+
+  /* Meal planner identity (light): a deeper amber that reads on the light panels. */
+  --hs-meal:           #b45309;
+  --hs-meal-soft:      #fef3c7;
+  --hs-meal-ring:      rgba(180, 83, 9, 0.35);
+  --hs-meal-hover:     #fde68a;
+  --hs-on-meal:        #ffffff;
 
   /* Property-panel subgroup card (light) */
   --hs-group-card-bg:      #ffffff;
@@ -140,6 +171,8 @@
   --z-index-modal: 60;
   --z-index-confirm: 70;
   --z-index-nested: 80;
+  /* Editor toasts, over every window so an Undo is never covered. */
+  --z-index-toast: 90;
 
   /* Background tokens */
   --color-hs-body:         var(--hs-bg-body);
@@ -176,13 +209,24 @@
   --color-hs-success:  var(--hs-success);
   --color-hs-danger:   var(--hs-danger);
   --color-hs-warning:  var(--hs-warning);
+  --color-hs-warning-ink: var(--hs-warning-ink);
   --color-hs-on-warning: var(--hs-on-warning);
+  --color-hs-on-success: var(--hs-on-success);
+  --color-hs-on-danger:  var(--hs-on-danger);
+  --color-hs-on-warning-ink: var(--hs-on-warning-ink);
 
   /* Kid-surface tokens */
   --color-hs-kid:       var(--hs-kid);
   --color-hs-kid-soft:  var(--hs-kid-soft);
   --color-hs-kid-ring:  var(--hs-kid-ring);
   --color-hs-kid-hover: var(--hs-kid-hover);
+
+  /* Meal planner identity tokens */
+  --color-hs-meal:       var(--hs-meal);
+  --color-hs-meal-soft:  var(--hs-meal-soft);
+  --color-hs-meal-ring:  var(--hs-meal-ring);
+  --color-hs-meal-hover: var(--hs-meal-hover);
+  --color-hs-on-meal:    var(--hs-on-meal);
 
   /* Property-panel subgroup tokens */
   --color-hs-group-card-bg:     var(--hs-group-card-bg);
@@ -217,8 +261,11 @@ body {
    takes a quarter of a second to draw, and a tap with no answer gets tapped
    again. `scale`, not `transform`, so a button placed with a transform of
    its own stays where it is. */
+/* A calendar's day number or header that opens the day is a button too. */
 .wall-btn[data-pressed],
-.wall-btn:active {
+.wall-btn:active,
+[data-open-day][data-pressed],
+[data-open-day]:active {
   filter: brightness(0.85);
   scale: 0.94;
 }
@@ -229,21 +276,53 @@ body {
   background-color: color-mix(in srgb, var(--module-ink, currentcolor) 6%, transparent);
 }
 
+/* A Notes material's "and N more" line is a line of its own handwriting;
+   its tap target reaches past the letters so a finger need not land on them. */
+.notes-more-tap {
+  position: relative;
+}
+.notes-more-tap::after {
+  content: '';
+  position: absolute;
+  inset: -0.7em -0.5em;
+}
+
 /* Sheets and cards over the wall (`WallOverlay`): the scrim fades in, a
    sheet rises from the bottom, a card grows into place. */
+/* A painting that fills the screen grows a little and slides, too slowly to catch, then holds. */
+@keyframes hs-art-drift { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.06) translate(-1.2%, -1.6%); } }
 @keyframes wall-scrim-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes wall-sheet-in { from { transform: translate(-50%, 10%); opacity: 0.4; } to { transform: translate(-50%, 0); opacity: 1; } }
 @keyframes wall-card-in { from { transform: translate(-50%, -50%) scale(0.95); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+/* Where the next letter typed on the wall's keyboard goes (`WallCaret`). */
+@keyframes wall-caret { 50% { opacity: 0; } }
 .wall-sheet-panel::-webkit-scrollbar { display: none; }
+/* The bar of big buttons a tap brings up (`WallControlBar`) rises a little as
+   its shade fades in. `translate`, not `transform`, which centres the bar. */
+@keyframes wall-bar-in { from { translate: 0 18%; opacity: 0; } to { translate: 0 0; opacity: 1; } }
+.wall-control-bar { animation: wall-bar-in 220ms ease-out; }
+.wall-control-shade { animation: wall-scrim-in 200ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .wall-overlay, .wall-overlay * { animation: none !important; }
+  .wall-overlay, .wall-overlay *, .wall-control-bar, .wall-control-shade { animation: none !important; }
 }
+
+/* A wrong grown-up code: the dots shake once, red, then empty. */
+@keyframes grown-up-shake { 0%, 100% { translate: 0; } 20%, 60% { translate: -14px; } 40%, 80% { translate: 14px; } }
+.grown-up-dots-wrong { animation: grown-up-shake 360ms ease-in-out; }
 
 /* A list moving under a finger inside a frosted card: the card's glass rests
    until the list stops (`WALL_SCROLL_GLASS_REST_MS`). Re-blurring the card
    behind every scrolled frame is most of a Pi 4's frame. */
 [data-module-card][data-wall-scrolling] {
   /* Unprefixed only: given both, the build keeps just the -webkit- one, which Chromium ignores here. */
+  backdrop-filter: none !important;
+}
+
+/* The drawing sheet is open (`NoteDrawSheet`): every card behind its shade
+   rests its glass until it closes. Each new piece of a line redraws the wall,
+   and re-blurring the cards under the shade is most of a Pi 4's frame. */
+[data-wall-drawing] [data-module-card] {
+  /* Unprefixed only, as above. */
   backdrop-filter: none !important;
 }
 
@@ -327,6 +406,21 @@ body {
   100% { transform: translateX(-50%); }
 }
 
+/* Photo slides (SlideImage): the next picture comes in from the right while
+   the last one leaves to the left; a zoom settles the arriving picture. */
+@keyframes hs-slide-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes hs-slide-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+@keyframes hs-zoom-in {
+  from { transform: scale(1.3); }
+  to { transform: scale(1); }
+}
+
 /* Highlight sweep across the upgrade modal's progress bar while running */
 @keyframes hs-shimmer {
   from { transform: translateX(-100%); }
@@ -338,6 +432,13 @@ body {
 @keyframes hs-timer-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }
+}
+
+/* "Time's up!" in a Quick Timer box breathes a few times, then rests.
+   Opacity only, so it stays on the compositor on a Pi. */
+@keyframes hs-quick-timer-done {
+  from { opacity: 1; }
+  to { opacity: 0.62; }
 }
 
 /* Slow confetti drift on the timer celebration screen. Each piece sets its
@@ -488,8 +589,10 @@ body {
 }
 
 /* ============================================================================
-   Mobile tap feedback — inline styles can't express :active, so these utility
-   classes provide press-state transforms for the phone's chores page.
+   Phone tap feedback: inline styles can't express :active, so these utility
+   classes give every tappable thing on the phone (/remote, /chores) its
+   pressed look. `press-scale` for rows and cards, `-sm` for chips and small
+   buttons, `-xs` for icon buttons, `press-btn` for filled buttons.
    ============================================================================ */
 
 .press-scale:active {
@@ -545,6 +648,22 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .hs-pop-in,
   .hs-pulse-once {
+    animation: none;
+  }
+}
+
+/* An editor toast (`ui/Toast.tsx`) rises a little into its stack. */
+@keyframes hs-toast-in {
+  from { opacity: 0; translate: 0 12px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+
+.hs-toast-in {
+  animation: hs-toast-in 0.3s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-toast-in {
     animation: none;
   }
 }

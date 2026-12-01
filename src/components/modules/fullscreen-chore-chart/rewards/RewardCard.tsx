@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import { clampLines } from '@/components/modules/shared/clampLines';
+import { wallPressProps } from '@/components/modules/shared/wallPress';
 import { Ticket } from 'lucide-react';
 import type { RewardDefinition } from '@/lib/reward-data';
 import ChoreIcon from '@/components/modules/chore-chart/ChoreIcon';
@@ -18,17 +20,14 @@ interface RewardCardProps {
   onRedeem: (reward: RewardDefinition) => void;
   metrics: CardMetrics;
   onAccent: string;
+  /** Nobody has tapped their name yet: no pill and no "more to go", only the price. */
+  undecided?: boolean;
 }
 
-const clampLines = (lines: number): React.CSSProperties => ({
-  display: '-webkit-box',
-  WebkitLineClamp: lines,
-  WebkitBoxOrient: 'vertical',
-  overflow: 'hidden',
-  overflowWrap: 'anywhere',
-});
-const clampName = clampLines(NAME_MAX_LINES);
-const clampDesc = clampLines(DESC_MAX_LINES);
+/** A reward's name can be one long word with no place to break. */
+const clampAnywhere = (lines: number): React.CSSProperties => ({ ...clampLines(lines), overflowWrap: 'anywhere' });
+const clampName = clampAnywhere(NAME_MAX_LINES);
+const clampDesc = clampAnywhere(DESC_MAX_LINES);
 
 /**
  * One reward. The glyph is the hero, the name the headline; cost and the
@@ -37,16 +36,18 @@ const clampDesc = clampLines(DESC_MAX_LINES);
  * more tickets it takes, in the same slot the pill would fill, so nothing
  * reflows when they switch members.
  */
-export default function RewardCard({ reward, balance, isGoal = false, allowTouch, onRedeem, metrics: m, onAccent }: RewardCardProps) {
+export default function RewardCard({ reward, balance, isGoal = false, allowTouch, onRedeem, metrics: m, onAccent, undecided = false }: RewardCardProps) {
   const tr = useTranslate('modules');
   const canAfford = canAffordReward(balance, reward);
-  const tappable = allowTouch && canAfford;
+  const tappable = allowTouch && canAfford && !undecided;
   const Tag: 'button' | 'div' = tappable ? 'button' : 'div';
   // The pill's own height plus a little air, so the glyph under it never touches it.
   const tagHeight = m.pillText * 0.62 * 1.2 + m.pillText * 0.44 + m.pillText * 0.3;
 
   let slot: React.ReactNode;
-  if (!canAfford) {
+  if (undecided) {
+    slot = null;
+  } else if (!canAfford) {
     slot = (
       <span style={{ fontSize: m.cost * 0.92, fontWeight: 600, color: 'var(--fcc-text-3)', lineHeight: 1.2 }}>
         {tr('fullscreen-chore-chart.rewardsStore.moreTickets', { count: ticketsStillNeeded(balance, reward) })}
@@ -87,6 +88,8 @@ export default function RewardCard({ reward, balance, isGoal = false, allowTouch
   return (
     <Tag
       data-testid="fcc-reward-card"
+      // A card that can be spent looks pressed the moment a finger lands.
+      {...(tappable ? { ...wallPressProps, type: 'button' as const } : {})}
       onClick={tappable ? () => onRedeem(reward) : undefined}
       style={{
         display: 'flex',

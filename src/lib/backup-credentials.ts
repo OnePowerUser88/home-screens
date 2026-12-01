@@ -19,8 +19,10 @@ import { onedriveTokenStore } from './onedrive';
 import { readAllPluginSecrets, SECRETS_DIR } from './plugin-secrets';
 import { readPluginTokensRaw, TOKENS_DIR } from './plugin-auth';
 import { readAuthState, type AuthState } from './auth';
+import { hasPassword } from './auth-posture';
 import { isIpAllowed } from './ip-allowlist';
 import { sanitizePluginId } from './plugin-utils';
+import { AUTO_BACKUP_SECRETS_FILE, readAutoBackupSecrets, sanitizeAutoBackupSecrets } from './auto-backup-secrets';
 import { logger } from './logger';
 import type { StoredOAuthTokens, OAuthTokenStore } from './oauth-token-store';
 import type { PluginTokens } from './plugin-auth-types';
@@ -124,6 +126,11 @@ export async function collectCredentials(): Promise<CredentialPayload> {
     !!auth.passwordHash || !!auth.displayToken || (auth.ipAllowlist?.length ?? 0) > 0;
   if (authIsInteresting) payload.auth = auth;
 
+  const { backupPassword, destination } = await readAutoBackupSecrets();
+  if (backupPassword || destination) {
+    payload.autoBackup = { ...(backupPassword ? { backupPassword } : {}), ...(destination ? { destination } : {}) };
+  }
+
   return payload;
 }
 
@@ -219,7 +226,10 @@ const AUTH_STATE_KEYS: readonly (keyof AuthState)[] = [
 function authStateIsCoherent(auth: AuthState): boolean {
   if (!auth || typeof auth !== 'object' || Array.isArray(auth)) return false;
   if (!AUTH_STATE_KEYS.some((key) => key in auth)) return false;
-  const hasHash = typeof auth.passwordHash === 'string' && auth.passwordHash.length > 0;
+  // A hash that is not text is nothing the app writes, and the rule the gate
+  // and the guards share would read it as a password nobody can enter.
+  if (auth.passwordHash != null && typeof auth.passwordHash !== 'string') return false;
+  const hasHash = hasPassword(auth);
   const hasSalt = typeof auth.salt === 'string' && auth.salt.length > 0;
   if (hasHash !== hasSalt) return false;
   if (hasHash && !auth.cookieSecret) return false;
@@ -238,12 +248,17 @@ function authStateIsCoherent(auth: AuthState): boolean {
  * guard: restoring `ipRestrictAccess` from a device that isn't on the restored
  * allowlist would make this hub unreachable, and on a headless Pi the only
  * way back is SSH.
+ *
+ * `bringsFirstPassword` is true when the restore gives a hub with no password
+ * one: the backup route then starts the walls changeover window once the
+ * restore has landed.
  */
 export async function planCredentialRestore(
   payload: CredentialPayload,
   clientIp: string,
-): Promise<{ changes: TransactionChange[]; result: CredentialApplyResult }> {
+): Promise<{ changes: TransactionChange[]; result: CredentialApplyResult; bringsFirstPassword: boolean }> {
   const changes: TransactionChange[] = [];
+  let bringsFirstPassword = false;
   const applied: CredentialSection[] = [];
   const skipped: string[] = [];
   const plan = async (file: string, value: unknown, dirMode?: number) => {
@@ -307,10 +322,27 @@ export async function planCredentialRestore(
         next = { ...next, ipRestrictAccess: false };
         skipped.push('auth.ipRestrictAccess');
       }
+      bringsFirstPassword = hasPassword(next) && !hasPassword(await readAuthState());
       await plan('data/auth.json', next);
       applied.push('auth');
     }
   }
 
-  return { changes, result: { applied, skipped } };
+  if (payload.autoBackup !== undefined) {
+    const carried = sanitizeAutoBackupSecrets(payload.autoBackup);
+    // This hub's own download link stays: whatever fetches from it keeps
+    // working, and a backup never carries one to begin with.
+    let current: ReturnType<typeof sanitizeAutoBackupSecrets> = {};
+    try {
+      current = sanitizeAutoBackupSecrets(JSON.parse((await readTransactionFile(AUTO_BACKUP_SECRETS_FILE)) ?? '{}'));
+    } catch { /* unreadable: nothing of this hub's to keep */ }
+    await plan(AUTO_BACKUP_SECRETS_FILE, {
+      ...(carried.backupPassword ? { backupPassword: carried.backupPassword } : {}),
+      ...(carried.destination ? { destination: carried.destination } : {}),
+      ...(current.linkToken ? { linkToken: current.linkToken } : {}),
+    });
+    applied.push('autoBackup');
+  }
+
+  return { changes, result: { applied, skipped }, bringsFirstPassword };
 }

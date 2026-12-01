@@ -10,6 +10,8 @@ vi.mock('@/lib/auth', () => ({
   requireDisplayAuth: vi.fn(),
   requireSession: vi.fn(),
   isAuthEnabled: vi.fn().mockResolvedValue(false),
+  // The editor unless a case says otherwise; a wall has no session.
+  hasEditorSession: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock('@/lib/google-calendar', () => ({
@@ -216,6 +218,17 @@ describe('calendar ID resolution', () => {
     const res = await GET(req);
 
     expect(res.status).toBe(200);
+  });
+
+  it('reads a wall only the calendars the household picked, whatever it asks for', async () => {
+    const { hasEditorSession } = await import('@/lib/auth');
+    vi.mocked(hasEditorSession).mockResolvedValueOnce(false);
+    mockReadConfig.mockResolvedValue(makeConfig({ googleCalendarIds: ['family@group.calendar.google.com'] }));
+    mockFetchGoogle.mockResolvedValue({ events: [], results: [{ id: 'mock-ok', ok: true }] });
+
+    await GET(makeRequest({ calendarIds: 'family@group.calendar.google.com,parent-work@group.calendar.google.com' }));
+
+    expect(mockFetchGoogle).toHaveBeenCalledWith(['family@group.calendar.google.com'], expect.any(String), expect.any(String), false);
   });
 
   it('filters out empty strings from calendarIds query param', async () => {
@@ -1142,6 +1155,27 @@ describe('Google sign-in classification', () => {
     expect(res.status).toBe(200);
     const google = body.sourceStatus.find((s: { id: string }) => s.id === 'primary');
     expect(google).toMatchObject({ ok: false, messageKey: 'googleUnreachable' });
+  });
+
+  it("names a failing Google calendar by its owner's address and never by a code", async () => {
+    mockReadConfig.mockResolvedValue(makeConfig({
+      googleCalendarIds: ['primary', 'sam.rivera@gmail.com', 'c_abc123@group.calendar.google.com'],
+      icalSources: [
+        { id: 'ics-1', type: 'ical', name: 'ICS', url: 'https://example.com/cal.ics', color: '#ff0000', enabled: true },
+      ],
+    }));
+    mockFetchGoogle.mockRejectedValue(new Error('socket hang up'));
+    mockFetchICal.mockResolvedValue({ events: [makeEvent('i1', '2026-03-13T10:00:00Z')], results: [{ id: 'ics-1', name: 'ICS', ok: true }] });
+
+    const body = await (await GET(makeRequest())).json();
+    const named = Object.fromEntries(body.sourceStatus.map((s: { id: string; name?: string }) => [s.id, s.name]));
+
+    expect(named).toEqual({
+      'ics-1': 'ICS',
+      primary: undefined,
+      'sam.rivera@gmail.com': 'sam.rivera',
+      'c_abc123@group.calendar.google.com': undefined,
+    });
   });
 
   it('still returns an error when a sign-in problem sits next to another failing source', async () => {

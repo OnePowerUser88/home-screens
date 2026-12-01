@@ -1,5 +1,6 @@
 'use client';
 
+import { airQualityLevel } from '@/lib/weather/condition-sentences';
 import { Wind } from 'lucide-react';
 import type { AirQualityConfig, ModuleStyle } from '@/types/config';
 import ModuleWrapper from './ModuleWrapper';
@@ -8,7 +9,8 @@ import { LocationRequired } from './LocationRequired';
 import { useFetchData } from '@/hooks/useFetchData';
 import { airQualityUrl, FETCH_KEY_REGISTRY } from '@/lib/fetch-keys';
 import { TEXT_OPACITY, ink } from '@/lib/constants';
-import { useTranslate } from '@/i18n';
+import { useFormattingLocale, useTranslate } from '@/i18n';
+import { formatNumber } from '@/i18n/formatters';
 import { ContentCard } from './shared/ContentCard';
 import { withAlpha } from '@/lib/hex-color';
 
@@ -27,14 +29,6 @@ interface AirQualityData {
   o3: number;
   no2: number;
 }
-
-const AQI_LABEL_KEYS: Record<number, string> = {
-  1: 'good',
-  2: 'fair',
-  3: 'moderate',
-  4: 'poor',
-  5: 'veryPoor',
-};
 
 const AQI_COLORS: Record<number, string> = {
   1: '#22c55e',
@@ -60,6 +54,7 @@ function PollutantBar({ label, value, unit, threshold, color }: {
   threshold: number;
   color: string;
 }) {
+  const locale = useFormattingLocale();
   const pct = Math.min(100, (value / threshold) * 100);
   return (
     <ContentCard>
@@ -69,7 +64,7 @@ function PollutantBar({ label, value, unit, threshold, color }: {
           <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: color, opacity: 0.8, transition: 'width 0.5s ease' }} />
         </div>
         <span className="tabular-nums shrink-0" style={{ opacity: TEXT_OPACITY.tertiary, minWidth: '5em', textAlign: 'right' }}>
-          {value.toFixed(1)} {unit}
+          {formatNumber(value, { locale, minimumFractionDigits: 1, maximumFractionDigits: 1 })} {unit}
         </span>
       </div>
     </ContentCard>
@@ -94,7 +89,8 @@ export default function AirQualityModule({ config, style, latitude, longitude, l
   const gate = moduleGate({ style, data, error, loadingMessage: t('air-quality.loading') });
   if (gate || !data) return gate;
 
-  const labelKey = AQI_LABEL_KEYS[data.aqi];
+  // The same naming the weather Conditions card uses; a reading that is not a number has no name.
+  const labelKey = Number.isFinite(data.aqi) ? airQualityLevel(data.aqi) : undefined;
   const aqiLabel = labelKey ? t(`air-quality.labels.${labelKey}`) : t('air-quality.labels.unknown');
   const aqiColor = AQI_COLORS[data.aqi] ?? '#6b7280';
 

@@ -1,9 +1,10 @@
 'use client';
 
 import { Fragment, useCallback, useMemo, useRef, type CSSProperties } from 'react';
+import { Star } from 'lucide-react';
 import type { MealPlannerConfig, MealSettings, SavedMeal, PlannedMeal, MealSlotType, TimeFormat } from '@/types/config';
-import { TEXT_OPACITY, ink } from '@/lib/constants';
-import { SLOT_META, getLocalizedDayNames, resolveMealWithEntry, dateToDayIndex, formatMealTime, resolvePlannedMealTime, weekPlannedSlots } from '@/lib/meal-constants';
+import { TEXT_OPACITY, ink, NO_VALUE } from '@/lib/constants';
+import { SLOT_META, getLocalizedDayNames, resolveMealWithEntry, formatMealTime, resolvePlannedMealTime, weekPlannedSlots } from '@/lib/meal-constants';
 import { useFormattingLocale, useTranslate } from '@/i18n';
 import { useElementBox } from '@/hooks/useElementBox';
 import { weekCellLayout, weekCellPieces, weekCellWords, weekRowFloorPx, WEEK_GAP_PX, WEEK_LINE_GAP_PX } from '@/lib/meal-week-cell';
@@ -15,6 +16,13 @@ import { GRID_PICTURE_SIZE } from '@/lib/meal-constants';
 import { WallScroller } from '../shared/WallScroller';
 import { smallWallScrollLook } from '../shared/wallScrollLook';
 import { withAlpha } from '@/lib/hex-color';
+import { familyMealAverage } from '@/lib/meal-ratings';
+import { useMealVotes } from '@/components/meals/meal-votes';
+import { isoWeekday } from '@/lib/iso-date';
+import { DEFAULT_ACCENT_COLOR } from '@/lib/meal-constants';
+import { MealPlanPlus, useWallMealPick } from '../shared/WallMealPickSheet';
+import { useWallMenuWords } from '../shared/wallMenu';
+import { wallPressProps } from '../shared/wallPress';
 
 interface WeekViewProps {
   config: MealPlannerConfig;
@@ -53,6 +61,8 @@ const TIME_CHAR_EM = 0.6;
 const COUNT_PAD_EM = 0.42;
 /** The line under a name: the course count's pill is the taller of what it holds. */
 const SMALL_LINE_HEIGHT = 1.45;
+/** The rating's star and the gap after it, in em of the small line's type. */
+const RATING_STAR_EM = 1.25;
 /** A word of a dish name too long for a line of its cell: cut with an ellipsis. */
 const LONG_WORD_STYLE: CSSProperties = {
   display: 'inline-block',
@@ -65,11 +75,16 @@ const LONG_WORD_STYLE: CSSProperties = {
 
 export function WeekView({ config, settings, timeFormat, plan, savedMeals, weekDates, todayISO, recipeTapMode, fontSize, interactive }: WeekViewProps) {
   const t = useTranslate('modules');
+  const tCore = useTranslate('core');
   const formattingLocale = useFormattingLocale();
+  const votes = useMealVotes();
+  const showRatings = config.showFamilyRatings !== false;
   const dayNames = useMemo(() => getLocalizedDayNames(formattingLocale, 'short'), [formattingLocale]);
   // Another week has no today to rest at: it starts at its top.
   const showsToday = weekDates.includes(todayISO);
   const showEmoji = config.showEmoji ?? true;
+  const menuWords = useWallMenuWords(weekDates);
+  const pick = useWallMealPick();
   // Only slots the week uses get a column; four columns for one apple squeezed
   // every dish name to a stub. A week with nothing in any slot keeps them all,
   // though the module shows its empty state before it gets here.
@@ -77,7 +92,9 @@ export function WeekView({ config, settings, timeFormat, plan, savedMeals, weekD
     const { usedSlots: used } = weekPlannedSlots(weekDates, settings.enabledSlots, plan, savedMeals);
     return used.length > 0 ? used : settings.enabledSlots;
   }, [settings.enabledSlots, weekDates, plan, savedMeals]);
-  const slots = usedSlots;
+  // Where the wall may plan this week, every meal the household plans keeps
+  // its column, so a week of dinners still has a plus for a lunch.
+  const slots = weekDates.some(pick.canPlan) ? settings.enabledSlots : usedSlots;
 
   // Spelled-out slot names when the columns have room; single letters otherwise.
   const [frameRef, frame] = useElementBox();
@@ -142,7 +159,7 @@ export function WeekView({ config, settings, timeFormat, plan, savedMeals, weekD
       >
         {weekDates.map((date) => {
           const isToday = date === todayISO;
-          const dayIdx = dateToDayIndex(date);
+          const dayIdx = isoWeekday(date);
           return (
             <div
               key={date}
@@ -170,10 +187,14 @@ export function WeekView({ config, settings, timeFormat, plan, savedMeals, weekD
               {slots.map((slot) => {
                 const { meal, planned, name, courses } = resolveMealWithEntry(date, slot, plan, savedMeals);
                 const time = resolvePlannedMealTime(planned, slot, settings.defaultSlotTimes);
-                const timeLabel = time ? formatMealTime(time, timeFormat) : '';
+                const timeLabel = time ? formatMealTime(time, timeFormat, formattingLocale) : '';
                 const pictured = showEmoji && mealHasPicture(meal);
                 const courseCount = courses.length;
                 const words = name ? weekCellWords(name) : [];
+                const rating = showRatings && meal ? familyMealAverage(votes, meal.id) : null;
+                const ratingText = rating && rating.average !== null
+                  ? rating.average.toLocaleString(formattingLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+                  : '';
                 const layout = weekCellLayout({
                   cellPx,
                   rowPx,
@@ -183,6 +204,7 @@ export function WeekView({ config, settings, timeFormat, plan, savedMeals, weekD
                   picturePx: pictured ? PICTURE_LINE_EM * fontSize : 0,
                   timePx: timeLabel.length * TIME_CHAR_EM * smallPx,
                   countPx: courseCount > 0 ? (String(courseCount).length + 1) * TIME_CHAR_EM * smallPx + 2 * COUNT_PAD_EM * smallPx : 0,
+                  ratingPx: ratingText ? (ratingText.length * TIME_CHAR_EM + RATING_STAR_EM) * smallPx : 0,
                   smallLinePx: SMALL_LINE_HEIGHT * smallPx,
                 });
                 const count = <MealCourseCount count={courseCount} color={SLOT_META[slot].color} fontSize="max(0.55em, 11px)" />;
@@ -247,8 +269,10 @@ export function WeekView({ config, settings, timeFormat, plan, savedMeals, weekD
                           {layout.countAt === 'name' && count}
                         </MealTapTarget>
                         {/* The serving time, under the name where it costs the
-                            name no width; left off when the row has no room. */}
-                        {(layout.showTime || layout.countAt === 'line') && (
+                            name no width; left off when the row has no room. The
+                            family's rating follows it, one star and the average:
+                            five stars are wider than most cells. */}
+                        {(layout.showTime || layout.countAt === 'line' || layout.showRating) && (
                           <span className="flex flex-wrap items-center min-w-0" style={{ gap: `${WEEK_LINE_GAP_PX}px ${WEEK_GAP_PX}px` }}>
                             {layout.showTime && (
                               <span
@@ -265,11 +289,43 @@ export function WeekView({ config, settings, timeFormat, plan, savedMeals, weekD
                               </span>
                             )}
                             {layout.countAt === 'line' && count}
+                            {layout.showRating && rating && (
+                              <span
+                                role="img"
+                                data-meal-week-rating=""
+                                aria-label={tCore('mealRatings.average', { average: ratingText, count: rating.count })}
+                                className="inline-flex items-center"
+                                style={{
+                                  gap: '0.25em',
+                                  fontSize: 'max(0.55em, 11px)',
+                                  lineHeight: 1.3,
+                                  opacity: TEXT_OPACITY.tertiary,
+                                  fontVariantNumeric: 'tabular-nums',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                <Star size="0.95em" fill="currentColor" strokeWidth={0} aria-hidden="true" />
+                                {ratingText}
+                              </span>
+                            )}
                           </span>
                         )}
                       </>
+                    ) : pick.canPlan(date) ? (
+                      // A meal the wall may plan: the whole cell opens the recipe book for it.
+                      <button
+                        type="button"
+                        {...wallPressProps}
+                        data-testid="meal-week-plan"
+                        aria-label={t('meal-planner.menu.pick.planAria', { when: menuWords.when(date, slot) })}
+                        onClick={() => pick.open(date, slot)}
+                        className="flex items-center self-stretch"
+                        style={{ flex: 1, minHeight: 0, border: 0, padding: 0, background: 'none', font: 'inherit', color: 'inherit', cursor: 'pointer' }}
+                      >
+                        <MealPlanPlus size={Math.max(22, Math.min(38, fontSize * 1.5))} color={config.accentColor || DEFAULT_ACCENT_COLOR} />
+                      </button>
                     ) : (
-                      <span style={{ fontSize: '0.6em', opacity: 0.2 }}>&mdash;</span>
+                      <span style={{ fontSize: '0.6em', opacity: 0.2 }}>{NO_VALUE}</span>
                     )}
                   </div>
                 );
@@ -278,6 +334,7 @@ export function WeekView({ config, settings, timeFormat, plan, savedMeals, weekD
           );
         })}
       </WallScroller>
+      {pick.sheet}
     </div>
   );
 }

@@ -222,6 +222,29 @@ describe('POST /api/auth/login', () => {
     expect(verifyPassword).toHaveBeenCalledTimes(LOGIN_MAX_ATTEMPTS);
   });
 
+  it('gives a burst of wrong passwords sent at once no more guesses than one at a time', async () => {
+    // The check is slow on purpose (it is a password hash), so every request
+    // in a burst arrives before the first wrong answer has been counted.
+    vi.mocked(verifyPassword).mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(false), 5)),
+    );
+
+    const answers = await Promise.all(
+      Array.from({ length: 60 }, (_, i) =>
+        loginRoute.POST(
+          makePostRequest('/api/auth/login', { password: `wrong-${i}` }, {
+            'x-hs-client-ip': '10.0.0.77',
+          }),
+        ),
+      ),
+    );
+
+    const statuses = answers.map((res) => res.status);
+    expect(statuses.filter((s) => s === 401)).toHaveLength(LOGIN_MAX_ATTEMPTS);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(60 - LOGIN_MAX_ATTEMPTS);
+    expect(verifyPassword).toHaveBeenCalledTimes(LOGIN_MAX_ATTEMPTS);
+  });
+
   it('rate limit does not affect different IPs', async () => {
     vi.mocked(verifyPassword).mockResolvedValue(false);
 
@@ -819,8 +842,9 @@ describe('POST /api/auth/logout', () => {
 /* ─── /api/auth/display-token ─────────────────── */
 
 describe('GET /api/auth/display-token', () => {
-  it('returns null when auth is disabled', async () => {
+  it('returns the key with no password too, so Home Assistant can hold it before one is set', async () => {
     vi.mocked(isAuthEnabled).mockResolvedValue(false);
+    vi.mocked(getDisplayToken).mockResolvedValue('ready-before-password');
 
     const res = await displayTokenRoute.GET(
       makeGetRequest('/api/auth/display-token'),
@@ -828,7 +852,7 @@ describe('GET /api/auth/display-token', () => {
     const json = await res.json();
 
     expect(res.status).toBe(200);
-    expect(json.displayToken).toBeNull();
+    expect(json).toEqual({ displayToken: 'ready-before-password', lastRefused: null });
   });
 
   it('returns display token when auth is enabled', async () => {
@@ -846,16 +870,17 @@ describe('GET /api/auth/display-token', () => {
 });
 
 describe('POST /api/auth/display-token', () => {
-  it('returns error when auth is disabled', async () => {
+  it('makes a new key with no password too', async () => {
     vi.mocked(isAuthEnabled).mockResolvedValue(false);
+    vi.mocked(regenerateDisplayToken).mockResolvedValue('fresh-key');
 
     const res = await displayTokenRoute.POST(
       makePostRequest('/api/auth/display-token'),
     );
     const json = await res.json();
 
-    expect(res.status).toBe(400);
-    expect(json.error).toBeTruthy();
+    expect(res.status).toBe(200);
+    expect(json.displayToken).toBe('fresh-key');
   });
 
   it('regenerates and returns new token when auth is enabled', async () => {

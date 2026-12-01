@@ -4,6 +4,7 @@ import { FULL_BAR_INTENSITY, isPrecipitating, precipitationOutlook } from '@/lib
 import type { SkyCondition } from './sky-layer';
 import type { SunTimes } from '@/lib/weather/sun-times';
 import type { Orientation } from '@/lib/orientation';
+import { formatClockMinutes } from '@/lib/clock-time';
 
 /**
  * Scale system shared by every view.
@@ -113,6 +114,8 @@ export const CARD_PAD_Y_U = 2.1;
 export const DAILY_RAIN_SHOWN_PCT = 8;
 /** Rain chance below which an hourly entry draws no bar. */
 export const HOURLY_RAIN_SHOWN_PCT = 5;
+/** The blue of rain bars and rain percentages on the charts. */
+export const RAIN_COLOR = '#38bdf8';
 
 /** `daysToShow` is 3..7; anything else (unset, NaN, out of range) is 7. */
 export function clampDaysToShow(value: number | undefined): number {
@@ -160,9 +163,14 @@ export interface WeatherViewProps {
 export { isNightHour } from '@/lib/weather/sun-times';
 export type { SunTimes } from '@/lib/weather/sun-times';
 
-/** Short hour label: 0 -> "12a", 13 -> "1p"; "00", "13" in 24-hour mode. */
-export function hourLabel(hour: number, timeFormat: '12h' | '24h' = '12h'): string {
-  if (timeFormat === '24h') return `${String(hour).padStart(2, '0')}`;
+/**
+ * Short hour label for a chart axis: 0 -> "12a", 13 -> "1p" in 12-hour mode;
+ * in 24-hour mode the hour number as the language writes it in a time ("00",
+ * "13", Spanish "0"), without the "Uhr" or "h" some languages put after an
+ * hour alone.
+ */
+export function hourLabel(hour: number, timeFormat: '12h' | '24h', locale: string): string {
+  if (timeFormat === '24h') return formatClockMinutes((hour % 24) * 60, '24h', locale, { hourOnly: true, bare: true });
   if (hour === 0) return '12a';
   if (hour === 12) return '12p';
   return hour < 12 ? `${hour}a` : `${hour - 12}p`;
@@ -227,26 +235,9 @@ export function tzDayKey(date: Date, timezone?: string): string {
   return cachedFormat('en-US', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 }
 
-/**
- * The entries that fall inside the next `hours` hours, by timestamp.
- *
- * Providers disagree on step size (OpenWeatherMap is 3-hourly), so slicing a
- * fixed count would put 36 hours under a "Next 12 hours" heading. The window
- * is half-open from the first entry, so a 3-hour source yields 0h..9h (four
- * entries) and an hourly source yields 0h..11h (twelve).
- */
-export function hoursWithin(hourly: HourlyWeather[], hours: number): HourlyWeather[] {
-  if (hourly.length === 0) return [];
-  const start = new Date(hourly[0].time).getTime();
-  const end = start + hours * 3600_000;
-  const out: HourlyWeather[] = [];
-  for (const h of hourly) {
-    const at = new Date(h.time).getTime();
-    if (Number.isNaN(at) || at >= end) break;
-    out.push(h);
-  }
-  return out;
-}
+import { hoursWithin } from '@/lib/weather/hourly-window';
+
+export { hoursWithin };
 
 /**
  * The entries the Hour-by-hour view draws.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { daySheetHeading, daySheetRows } from '@/lib/calendar-day-sheet';
+import { daySheetHeading, daySheetRows, daySheetTime } from '@/lib/calendar-day-sheet';
 
 /** Friday, November 6 2026, the busy day in the mockup. */
 const FRIDAY = new Date(2026, 10, 6);
@@ -64,6 +64,22 @@ describe('daySheetRows', () => {
     expect(rows[0].allDay).toBe(true);
   });
 
+  it('works from the day itself whatever time of the day it is handed', () => {
+    // The phone passes noon. Thanksgiving is Thursday only, Black Friday Friday only.
+    const events = [
+      ev('thanksgiving', 'Thanksgiving Day', '2026-11-26', '2026-11-27', true),
+      ev('friday', 'Black Friday', '2026-11-27', '2026-11-28', true),
+      ev('breakfast', 'Breakfast', '2026-11-27T08:00:00', '2026-11-27T09:00:00'),
+    ];
+    const at = (day: number) => daySheetRows(events, new Date(2026, 10, day, 12), 'America/Chicago');
+    expect(at(25)).toEqual([]);
+    expect(at(26).map((r) => r.event.id)).toEqual(['thanksgiving']);
+    const friday = at(27);
+    expect(friday.map((r) => r.event.id)).toEqual(['friday', 'breakfast']);
+    // A morning event on the day did not start on an earlier one.
+    expect(friday[1]).toMatchObject({ allDay: false, startsEarlier: false, endsLater: false });
+  });
+
   it('reads timed events in the display time zone', () => {
     // 03:30 UTC on Friday is 21:30 on Thursday in Chicago; 03:30 UTC on
     // Saturday is 21:30 on Friday there.
@@ -89,5 +105,13 @@ describe('daySheetHeading', () => {
     // The label runs mid-sentence ("Voir toute la journée du vendredi 6 novembre").
     expect(fr.full).toBe('vendredi 6 novembre');
     expect(daySheetHeading(FRIDAY, 'da-DK').date).toBe('6. november');
+  });
+});
+
+describe('daySheetTime', () => {
+  it('prints the clock time, with its weekday when it falls on another day', () => {
+    const friday4pm = new Date(2026, 10, 27, 16, 0);
+    expect(daySheetTime(friday4pm, false, '12h', 'en-US')).toBe('4:00 PM');
+    expect(daySheetTime(friday4pm, true, '12h', 'en-US')).toBe('Fri 4:00 PM');
   });
 });

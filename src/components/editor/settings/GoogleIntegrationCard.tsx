@@ -5,12 +5,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import SecretField, { type SecretCheck, type SecretStatus } from './shared/SecretField';
 import IntegrationCard from './shared/IntegrationCard';
+import { Switch } from '@/components/ui/Toggle';
 import { getStatusInfo } from './shared/integration-status';
 import { useTranslate, type TranslateFn } from '@/i18n';
 import { hostedSignInOn, type GoogleAppsStatus } from '@/lib/google-apps';
 import { googleAppPreference } from '@/lib/google-app-choice';
 import { settingsPath } from '@/lib/settings-route';
 import { useEditorStore } from '@/stores/editor-store';
+import FieldHint from '@/components/ui/FieldHint';
+import Notice from '@/components/ui/Notice';
+import ServiceAttentionNotice from './shared/ServiceAttentionNotice';
+import type { ServiceAttention } from '@/lib/service-attention';
 
 function GoogleIcon() {
   return (
@@ -59,7 +64,7 @@ function GoogleBand({
           {t('settings.integrationsPage.google.stepByStep')}
         </a>
       </div>
-      <p className="mt-0.5 max-w-[640px] text-xs text-hs-text-faint">{help}</p>
+      <FieldHint className="mt-0.5 max-w-[640px]">{help}</FieldHint>
     </div>
   );
 }
@@ -79,22 +84,25 @@ interface Props {
   onSaved: () => void;
   /** What the hub reports; null (loading or failed) shows the card as it always was. */
   apps: GoogleAppsStatus | null;
+  /** Set when Google Calendar has calendars picked and its sign-in no longer works. */
+  attention?: ServiceAttention;
 }
 
 /**
  * The Google card on the API keys page.
  *
- * With Home Screens' own Google app off (the default, and whenever the hub's
- * answer is missing) this is exactly the card it always was: five boxes in
- * three labelled bands. With it on, Calendar and Photos need nothing here, so
- * the card leads with "ready to use", keeps the Maps key in the open (it has
- * nothing to do with signing in), and folds the four sign-in boxes under
- * "Use your own Google app". A household that saved its own app finds that
- * section open, and its sign-ins carry on exactly as before; a switch on its
- * header row lets it hand sign-ins to Home Screens' app and back without
- * losing the saved details (the rule is in google-app-choice.ts).
+ * With Home Screens' own Google apps switched off (HS_GOOGLE_HOSTED=0, and
+ * whenever the hub's answer is missing) this is exactly the card it always
+ * was: five boxes in three labelled bands. With them on (the default),
+ * Calendar and Photos need nothing here, so the card leads with "ready to
+ * use", keeps the Maps key in the open (it has nothing to do with signing
+ * in), and folds the four sign-in boxes under "Use your own Google app". A
+ * household that saved its own app finds that section open, and its
+ * sign-ins carry on exactly as before; a switch on its header row lets it
+ * hand sign-ins to Home Screens' app and back without losing the saved
+ * details (the rule is in google-app-choice.ts).
  */
-export default function GoogleIntegrationCard({ status, onSaved, apps }: Props) {
+export default function GoogleIntegrationCard({ status, onSaved, apps, attention }: Props) {
   const t = useTranslate('editor');
 
   const validateGoogleClientId = useCallback(
@@ -181,10 +189,11 @@ export default function GoogleIntegrationCard({ status, onSaved, apps }: Props) 
         iconBg="linear-gradient(135deg, #4285f4 0%, #34a853 50%, #fbbc05 75%, #ea4335 100%)"
         name={t('settings.integrationsPage.google.name')}
         description={t('settings.integrationsPage.google.description')}
-        statusLabel={google.label}
-        statusType={google.type}
-        defaultOpen={google.type !== 'none'}
+        statusLabel={attention ? t('settings.serviceAttention.needsAttention') : google.label}
+        statusType={attention ? 'attention' : google.type}
+        defaultOpen={google.type !== 'none' || !!attention}
       >
+        {attention && <ServiceAttentionNotice attention={attention} name={t('settings.integrationsPage.google.name')} className="mb-4" />}
         {/* Three labelled bands rather than three anonymous hairline-
             separated rows. The card holds five credentials for three
             unrelated jobs, and nothing used to say which two the calendar
@@ -226,6 +235,7 @@ export default function GoogleIntegrationCard({ status, onSaved, apps }: Props) 
       status={status}
       apps={apps!}
       onSaved={onSaved}
+      attention={attention}
       t={t}
       calendarFields={calendarFields}
       photosFields={photosFields}
@@ -238,6 +248,7 @@ function HostedGoogleCard({
   status,
   apps,
   onSaved,
+  attention,
   t,
   calendarFields,
   photosFields,
@@ -246,6 +257,7 @@ function HostedGoogleCard({
   status: SecretStatus;
   apps: GoogleAppsStatus;
   onSaved: () => void;
+  attention?: ServiceAttention;
   t: TranslateFn;
   calendarFields: React.ReactNode;
   photosFields: React.ReactNode;
@@ -322,11 +334,13 @@ function HostedGoogleCard({
       iconBg="linear-gradient(135deg, #4285f4 0%, #34a853 50%, #fbbc05 75%, #ea4335 100%)"
       name={t('settings.integrationsPage.google.name')}
       description={t('settings.integrationsPage.google.description')}
-      statusLabel={ownInUse ? t('settings.integrationsPage.status.ownApp') : t('settings.integrationsPage.status.ready')}
-      statusType={ownInUse ? 'own' : 'connected'}
+      statusLabel={attention ? t('settings.serviceAttention.needsAttention') : ownInUse ? t('settings.integrationsPage.status.ownApp') : t('settings.integrationsPage.status.ready')}
+      statusType={attention ? 'attention' : ownInUse ? 'own' : 'connected'}
       defaultOpen
     >
-      {readyTitle && (
+      {/* A lapsed sign-in replaces "ready to use": the calendars have stopped. */}
+      {attention && <ServiceAttentionNotice attention={attention} name={t('settings.integrationsPage.google.name')} className="mb-4" />}
+      {readyTitle && !attention && (
         <div className="flex gap-3 mb-4 pb-4 border-b border-hs-border-strong/60" data-testid="google-ready">
           <span className="mt-px grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-hs-success/15 text-hs-success">
             <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -389,32 +403,19 @@ function HostedGoogleCard({
             // The switch: on, the saved app signs the household in; off, Home
             // Screens' app does and the details stay saved. No switch until
             // there is something to switch to.
-            <button
-              type="button"
-              role="switch"
-              aria-checked={preference === 'own'}
-              aria-label={t('settings.integrationsPage.google.ownApp.title')}
+            <Switch
+              checked={preference === 'own'}
+              ariaLabel={t('settings.integrationsPage.google.ownApp.title')}
               disabled={switching}
-              onClick={() => void flipApp()}
-              data-testid="google-own-app-switch"
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-                preference === 'own' ? 'bg-hs-accent' : 'bg-hs-card'
-              }`}
-            >
-              <span
-                className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
-                  preference === 'own' ? 'translate-x-[18px]' : 'translate-x-[3px]'
-                }`}
-              />
-            </button>
+              onChange={() => void flipApp()}
+              testId="google-own-app-switch"
+            />
           )}
         </div>
         {ownOpen && (
           <div className="pb-4" data-testid="google-own-app">
             {callout && (
-              <p className="mb-4 rounded-lg border border-hs-warning/35 bg-hs-warning/10 px-3 py-2.5 text-xs text-hs-warning">
-                {callout}
-              </p>
+              <Notice tone="warning" className="mb-4">{callout}</Notice>
             )}
             {/* Saved but switched off: dimmed so the eye lands on the switch, still editable. */}
             <div className={ownSaved && preference === 'hosted' ? 'opacity-60' : undefined} data-testid="google-own-app-fields">

@@ -34,6 +34,9 @@ const nextConfig = {
   experimental: {
     workerThreads: false,
     cpus: 2,
+    // Nudge coding agents to upgrade Next only when the installed version has
+    // a published security advisory, not for every new release.
+    agentUpgrade: 'security',
     // The proxy (src/proxy.ts) buffers request bodies with a 10MB default cap
     // and silently TRUNCATES anything larger, which made >10MB video uploads
     // die in formData() parsing with a 500. Sized above the 200MB per-video
@@ -107,10 +110,9 @@ const nextConfig = {
               scriptSrc,
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' blob: https: http: data:",
-              // Mirrors img-src: slideshow video plays straight from remote CDNs
-              // (iCloud shared albums serve raw Apple-signed URLs, no proxy).
-              // Without this, <video> falls back to default-src 'self' and every
-              // cross-origin clip is blocked.
+              // Mirrors img-src: a video given by its web address plays straight
+              // from that server. Without this, <video> falls back to
+              // default-src 'self' and every cross-origin clip is blocked.
               "media-src 'self' blob: https: http: data:",
               "connect-src 'self' https: http://localhost:*",
               "frame-src 'self' https: http:",

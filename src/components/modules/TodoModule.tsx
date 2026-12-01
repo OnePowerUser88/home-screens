@@ -1,29 +1,38 @@
 'use client';
 
-import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import type { TodoConfig, TodoCompletedPlacement, ModuleStyle } from '@/types/config';
 import type { TodoList, TodoListItem } from '@/types/todos';
 import type { FamilyMember } from '@/types/family';
 import ModuleWrapper from './ModuleWrapper';
-import { ModuleEmptyState } from './ModuleStates';
+import { ModuleEmptyState, ModuleNotUpdatingState } from './ModuleStates';
+import { useFitCount } from './shared/useFitCount';
+import { MoreLine as SharedMoreLine } from './shared/MoreLine';
 import { TEXT_OPACITY, DIVIDER, ink, hasAccentColor } from '@/lib/constants';
-import { MetadataText } from './shared/MetadataText';
 import { TapCheckbox, TAP_CHECKBOX_ACCENT } from './shared/TapCheckbox';
 import { wallRowPress } from './shared/wallPress';
 import { usePressedKey } from './shared/usePressedKey';
 import { WallScroller } from './shared/WallScroller';
+import { useScrolledFromTop } from './shared/useScrolledFromTop';
 import { smallWallScrollLook } from './shared/wallScrollLook';
 import { wallScrollOn } from '@/lib/wall-scroll-views';
 import { useScaledFontSize } from '@/hooks/useScaledFontSize';
 import { useTranslate, useFormattingLocale, type TranslateFn } from '@/i18n';
-import { classifyDue, formatDueLabel, localISODate, parseISODate } from '@/lib/todo-due-labels';
+import { classifyDue, formatDueLabel, localISODate } from '@/lib/todo-due-labels';
 import { useFetchData } from '@/hooks/useFetchData';
 import { useTZClock } from '@/hooks/useTZClock';
 import { useOptimisticMutation } from '@/hooks/useOptimisticMutation';
 import { displayFetch } from '@/lib/display-fetch';
 import { todoListsUrl, familyUrl, FETCH_KEY_REGISTRY } from '@/lib/fetch-keys';
 import { sendTodoWrite, updateItemRequest, TODO_LISTS_TTL_MS, type TodoListsPayload } from '@/lib/todo-client';
-import { memberInitials, memberInk } from '@/lib/family-avatar';
+import { getUniqueInitials, memberInitials } from '@/lib/family-avatar';
+import { MemberBadge } from './shared/MemberBadge';
+import { parseIsoDate } from '@/lib/iso-date';
+import { todoCardAdds } from '@/lib/todo-wall';
+import { WallAddRow } from './shared/WallAddRow';
+import { WallAddSheet, type WallAddResult } from './shared/WallAddSheet';
+import { addToTodoListFromWall } from './shared/wallListAdd';
+import { ModuleTitleRow, TITLE_ROW_RIGHT_EM } from './shared/ModuleTitleRow';
 
 /** Members change about never; one poll a minute keeps initials current. */
 const MEMBERS_TTL_MS = FETCH_KEY_REGISTRY['family']?.ttlMs ?? 60_000;
@@ -38,8 +47,11 @@ const OVERDUE_AMBER = '#f59e0b';
 
 /** How many open items the focus and progress views name before "and N more". */
 const FOCUS_ITEMS = 3;
-/** How many items a board column lists before "and N more". */
-const BOARD_ITEMS = 5;
+
+/** How long a row the wall just added (or found already there) glows on the card behind the add sheet. */
+const FRESH_MS = 2_500;
+/** The glow on a row the wall found already on the list: the warning amber, not the accent of something new. */
+const ALREADY_AMBER = '#facc15';
 
 /** localStorage flag: the "tap a box" hint has been shown on this display. */
 const TAP_HINT_SEEN_KEY = 'hs:todo-tap-hint-seen';
@@ -111,7 +123,7 @@ export function describeDue(
   locale: string,
   completed = false,
 ): { label: string; tone: DueTone } | null {
-  if (!parseISODate(dueDate)) return null;
+  if (!parseIsoDate(dueDate)) return null;
   const todayISO = localISODate(now);
   const kind = classifyDue(dueDate, todayISO, completed);
   const label = formatDueLabel(
@@ -195,6 +207,8 @@ function DueChip({ label, tone, accentColor }: { label: string; tone: DueTone; a
 
 /** Up to two initials in member colours, then a "+N" bubble. */
 function Assignees({ ids, members }: { ids: string[]; members: ReadonlyMap<string, FamilyMember> }) {
+  // The bubbles have no names beside them, so two people never share a letter.
+  const initials = useMemo(() => getUniqueInitials([...members.values()]), [members]);
   const known = ids.map((id) => members.get(id)).filter((m): m is FamilyMember => !!m);
   if (known.length === 0) return null;
   const shown = known.slice(0, MAX_INITIALS);
@@ -213,15 +227,15 @@ function Assignees({ ids, members }: { ids: string[]; members: ReadonlyMap<strin
       style={{ paddingLeft: '0.24em', paddingRight: RING_PX }}
     >
       {shown.map((m) => (
-        <span
+        <MemberBadge
           key={m.id}
-          className={bubble}
           title={m.name}
-          // Ink picked for the member's colour: chip ink, not card ink.
-          style={{ ...bubbleStyle, backgroundColor: m.color, color: memberInk(m.color), boxShadow: ring }}
-        >
-          {memberInitials(m.name)}
-        </span>
+          initials={initials.get(m.id) ?? memberInitials(m.name)}
+          color={m.color}
+          fontSize={bubbleStyle.fontSize}
+          size={bubbleStyle.width}
+          style={{ marginLeft: bubbleStyle.marginLeft, fontWeight: 800, boxShadow: ring }}
+        />
       ))}
       {extra > 0 && (
         <span className={bubble} style={{ ...bubbleStyle, backgroundColor: ink(0.15), color: ink(0.7) }}>
@@ -244,18 +258,11 @@ function Header({ title, showTitle, done, total, right, t }: {
 }) {
   const allDone = total > 0 && done === total;
   return (
-    <div className="flex items-baseline justify-between" style={{ marginBottom: '0.56em', gap: '0.5em' }}>
-      {showTitle && (
-        <h2 className="font-semibold truncate" style={{ fontSize: '1.25em', letterSpacing: '-0.01em' }}>
-          {title}
-        </h2>
-      )}
-      <span className="ml-auto shrink-0">
-        {allDone ? <AllDoneBadge label={t('todo.allDone')} /> : right ?? (
-          <MetadataText className="tabular-nums">{done}/{total}</MetadataText>
-        )}
-      </span>
-    </div>
+    <ModuleTitleRow
+      title={showTitle ? title : undefined}
+      // The badge keeps its own size inside the row's smaller right-hand slot.
+      right={allDone ? <AllDoneBadge label={t('todo.allDone')} size={1 / TITLE_ROW_RIGHT_EM} /> : right ?? `${done}/${total}`}
+    />
   );
 }
 
@@ -270,68 +277,19 @@ function RepeatLine({ list, t, className = 'mt-auto' }: { list: TodoList; t: Tra
 }
 
 // ─── Fitting rows to the box ───
+//
+// A wall module has no scrollbar, so a list taller than its card would clip
+// whichever row fell on the edge in half. The rows that do not fit are
+// dropped and an "and N more" line takes the last slot (useFitCount, shared
+// with the notes views). Where a finger may scroll the list ("Tap on the
+// wall" on), every wall still shows that at rest, with the rest of the rows
+// under the line for a swipe to reach: a wall with no touchscreen showed a
+// row cut in half and nothing counting the hidden ones.
 
-/**
- * How many of a list's rows fit the box whole. A wall module has no
- * scrollbar, so a list taller than its card used to clip whichever row fell
- * on the edge in half. Instead the rows that do not fit are dropped and an
- * "and N more" line takes the last slot, the way the focus and progress
- * views already count what they leave out.
- *
- * Every change to the rows (a poll, a tap, a resize) renders them all once,
- * measures, and then renders only the ones that fit; the layout effect runs
- * before paint so the full render never shows.
- *
- * Not `active` (a touch wall, where a finger scrolls the whole list instead):
- * every row stays, nothing is measured, and the answer is always null.
- */
-function useFitRows(
-  ulRef: React.RefObject<HTMLUListElement | null>,
-  rowsKey: string,
-  reservePx: number,
-  active = true,
-): number | null {
-  const [visible, setVisible] = useState<number | null>(null);
-  const [measureKey, setMeasureKey] = useState(rowsKey);
-  if (measureKey !== rowsKey) {
-    // A new set of rows: show them all for one render so they can be measured.
-    setMeasureKey(rowsKey);
-    setVisible(null);
-  }
-  // Taps switched off while a fit was held: measure afresh when they come back.
-  if (!active && visible !== null) setVisible(null);
-  const measure = useCallback(() => {
-    const ul = ulRef.current;
-    if (!ul) return;
-    const rows = Array.from(ul.children) as HTMLElement[];
-    const box = ul.getBoundingClientRect();
-    if (box.height <= 0) return;
-    // Fractional rects, with a pixel of slack: rows are often n.5px tall,
-    // and rounded offsets put the last row a pixel past a rounded height
-    // that it fits in perfectly well.
-    const limit = box.bottom + 1;
-    const bottoms = rows.map((r) => r.getBoundingClientRect().bottom);
-    let fit = rows.length;
-    for (let i = 0; i < rows.length; i++) {
-      if (bottoms[i] > limit) { fit = i; break; }
-    }
-    if (fit >= rows.length) { setVisible((v) => (v === null ? v : null)); return; }
-    // Something has to go: leave room for the "and N more" line too.
-    while (fit > 0 && bottoms[fit - 1] > limit - reservePx) fit--;
-    setVisible((v) => (v === fit ? v : fit));
-  }, [ulRef, reservePx]);
-  useLayoutEffect(() => {
-    if (active && visible === null) measure();
-  }, [active, visible, measure, rowsKey]);
-  useEffect(() => {
-    const ul = ulRef.current;
-    if (!active || !ul || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setVisible(null));
-    ro.observe(ul);
-    return () => ro.disconnect();
-  }, [ulRef, active]);
-  return active ? visible : null;
-}
+/** The rows of a to-do `<ul>`, for useFitCount. */
+const ROW_SELECTOR = ':scope > li';
+/** The same rows measured from the scrolling box around the lists. */
+const SCROLL_ROW_SELECTOR = ':scope > ul > li';
 
 function rowsKeyOf(items: TodoListItem[]): string {
   return items.map((it) => `${it.id}:${it.completed ? 1 : 0}:${it.text.length}`).join('|');
@@ -339,14 +297,23 @@ function rowsKeyOf(items: TodoListItem[]): string {
 
 /** "and N more" under a list that did not fit. */
 function MoreLine({ n, t }: { n: number; t: TranslateFn }) {
-  return (
-    <div data-testid="todo-more" style={{ fontSize: '0.7em', color: ink(0.5), paddingTop: '0.3em' }}>
-      {t('todo.andMore', { n })}
-    </div>
-  );
+  return <SharedMoreLine n={n} label={t('todo.andMore', { n })} testId="todo-more" style={{ fontSize: '0.7em', paddingTop: '0.3em' }} />;
 }
 
 // ─── Rows ───
+
+/** A row the wall just added, or found already there, glowing for a moment on the card. */
+type Fresh = { id: string; tone: 'new' | 'already' };
+
+/** The glow for one row: the accent for something new, amber for something already there, fading out. */
+function freshGlow(fresh: Fresh | null, itemId: string, accentColor: string): React.CSSProperties {
+  const on = fresh?.id === itemId;
+  const tint = fresh?.tone === 'already' ? ALREADY_AMBER : accentColor;
+  return {
+    backgroundImage: on ? `linear-gradient(90deg, color-mix(in srgb, ${tint} 32%, transparent), transparent 85%)` : undefined,
+    transition: 'background-image 600ms ease',
+  };
+}
 
 interface RowContext {
   accentColor: string;
@@ -356,6 +323,7 @@ interface RowContext {
   now: Date;
   locale: string;
   t: TranslateFn;
+  fresh: Fresh | null;
 }
 
 /** Row contents: the box, the text, then any due chip and initials. */
@@ -409,7 +377,7 @@ function Row({ item, listId, ctx, tappable, pressed, onToggle, last, dense }: {
   const opacity = item.completed ? TEXT_OPACITY.dim : TEXT_OPACITY.primary;
   if (tappable) {
     return (
-      <li style={{ borderBottom }}>
+      <li data-item-id={item.id} style={{ borderBottom, ...freshGlow(ctx.fresh, item.id, ctx.accentColor) }}>
         <button
           type="button"
           data-testid="todo-item"
@@ -439,6 +407,7 @@ function Row({ item, listId, ctx, tappable, pressed, onToggle, last, dense }: {
   return (
     <li
       data-testid="todo-item"
+      data-item-id={item.id}
       className="flex items-center"
       style={{
         gap: dense ? '0.4em' : '0.56em',
@@ -446,6 +415,7 @@ function Row({ item, listId, ctx, tappable, pressed, onToggle, last, dense }: {
         minHeight: dense ? undefined : '2.08em',
         borderBottom,
         opacity,
+        ...freshGlow(ctx.fresh, item.id, ctx.accentColor),
       }}
     >
       <RowBody item={item} ctx={ctx} tappable={false} pressed={false} />
@@ -459,6 +429,12 @@ export default function TodoModule({ config, style, screenId, moduleId, timezone
   const t = useTranslate('modules');
   const locale = useFormattingLocale();
   const { containerRef, scaledFontSize } = useScaledFontSize(style, 0.06);
+  // The card's own element too, to find a row the add sheet just added.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const attachRoot = useCallback((el: HTMLDivElement | null) => {
+    rootRef.current = el;
+    containerRef(el);
+  }, [containerRef]);
   // A black accent (the pre-v2 default) reads as a hole on a dark card once a
   // box is filled; the shared tap-checkbox blue stands in for it.
   const accentColor = hasAccentColor(config.accentColor) ? config.accentColor : TAP_CHECKBOX_ACCENT;
@@ -475,6 +451,11 @@ export default function TodoModule({ config, style, screenId, moduleId, timezone
   // On that same touch wall a finger scrolls the List and Compact views past
   // the rows that fit, instead of the card leaving them out and counting them.
   const scroll = wallScrollOn(!!config.interactive, screenId, moduleId) && (view === 'list' || view === 'compact');
+  // An Add row under the list (each column, on the board) opens the add
+  // sheet: the same rule the hub holds the wall to (`todoCardAdds`).
+  const adds = interactive && todoCardAdds(config);
+  const [addingTo, setAddingTo] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<Fresh | null>(null);
 
   const [fetched, fetchError] = useFetchData<TodoListsPayload>(todoListsUrl(), TODO_LISTS_TTL_MS);
   const serverLists = useMemo(() => fetched?.lists ?? [], [fetched]);
@@ -487,7 +468,6 @@ export default function TodoModule({ config, style, screenId, moduleId, timezone
   // predates the tap can't flash the old value back.
   const { run: runToggle, pending: pendingRef } = useOptimisticMutation();
   const [pressedId, press] = usePressedKey();
-  const tapHint = useTapHint(tappable);
   // After a successful write we hold local state for one poll interval. The
   // lists GET is a plain read, not serialized with the write, so a poll that
   // read the file before our write landed can resolve after the request
@@ -539,6 +519,9 @@ export default function TodoModule({ config, style, screenId, moduleId, timezone
   // household that never assigns anything never makes the request. Several
   // cards cost one: useFetchData shares a request per URL.
   const visibleLists = view === 'board' ? lists : list ? [list] : [];
+  // Shown once per wall, and only where there is a box to tap: an empty card
+  // must not use it up for the card beside it, or for this one once it fills.
+  const tapHint = useTapHint(tappable && visibleLists.some((l) => l.items.length > 0));
   const needsMembers = showAssignees
     && visibleLists.some((l) => l.items.some((it) => it.assigneeIds && it.assigneeIds.length > 0));
   const [membersData] = useFetchData<FamilyPayload>(needsMembers ? familyUrl() : '', MEMBERS_TTL_MS);
@@ -578,16 +561,55 @@ export default function TodoModule({ config, style, screenId, moduleId, timezone
     [runToggle, press, tapHint],
   );
 
+  /**
+   * One Add from the sheet (`addToTodoListFromWall`). The card scrolls to the
+   * row the add landed on and it glows for a moment behind the sheet.
+   */
+  const addTo = useCallback(async (listId: string, text: string): Promise<WallAddResult> => {
+    const { itemId, ...result } = await addToTodoListFromWall(listId, text, t('wallAdd.failed'));
+    if (itemId) {
+      // A tick held on this card a moment ago must not hide the item being put back.
+      setOverrides((prev) => {
+        if (!(itemId in prev)) return prev;
+        const next = { ...prev };
+        delete next[itemId];
+        return next;
+      });
+      setFresh({ id: itemId, tone: result.outcome === 'already' ? 'already' : 'new' });
+    }
+    return result;
+  }, [t]);
+
+  // The glowing row comes into view inside a card that scrolls (once the
+  // answered lists have drawn it), then the glow fades.
+  useEffect(() => {
+    if (!fresh) return;
+    const rows = rootRef.current?.querySelectorAll<HTMLElement>('[data-item-id]') ?? [];
+    const row = Array.from(rows).find((el) => el.dataset.itemId === fresh.id);
+    const box = row?.closest<HTMLElement>('[data-wall-scroll="on"]');
+    if (!row || !box) return;
+    const r = row.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    // The screen may be drawn scaled; scrollTop is in the box's own pixels.
+    const scale = b.height > 0 ? box.clientHeight / b.height : 1;
+    if (r.bottom > b.bottom) box.scrollTop += (r.bottom - b.bottom) * scale;
+    else if (r.top < b.top) box.scrollTop -= (b.top - r.top) * scale;
+  }, [fresh, lists]);
+  useEffect(() => {
+    if (!fresh) return;
+    const timer = setTimeout(() => setFresh(null), FRESH_MS);
+    return () => clearTimeout(timer);
+  }, [fresh]);
+
   // "Today" for the due chips is the household's day, not the Pi's: the
   // shipped image keeps the OS on UTC, so an item due today would read
   // Overdue from early evening onwards otherwise. A ticking clock, because an
   // unchanged poll no longer re-renders the card: "Due today" turns into
   // "Overdue" at midnight without anyone touching the list.
   const now = useTZClock(timezone);
-  const ctx: RowContext = { accentColor, showDueDates, showAssignees, members, now, locale, t };
+  const ctx: RowContext = { accentColor, showDueDates, showAssignees, members, now, locale, t, fresh };
 
-  // First fetch still in flight: a plain card, never a crash. A failed fetch
-  // falls through to the empty states below rather than a blank card forever.
+  // First fetch still in flight: a plain card, never a crash.
   if (!fetched && !fetchError) {
     return (
       <ModuleWrapper style={style}>
@@ -595,11 +617,40 @@ export default function TodoModule({ config, style, screenId, moduleId, timezone
       </ModuleWrapper>
     );
   }
+  // The first read failed: say so. "Pick a list in the editor" would send
+  // someone to fix a setting that is fine.
+  if (!fetched) return <ModuleNotUpdatingState style={style} error={fetchError} />;
+
+  const sheetList = addingTo ? lists.find((l) => l.id === addingTo) ?? null : null;
+  // The list as this card names it: its heading override, if it has one (a
+  // board column always shows the list's own name). A card with its heading
+  // hidden says just "Add", and its sheet keeps the name it shows elsewhere.
+  const shownName = (target: TodoList) => (view === 'board' ? target.name : config.title?.trim() || target.name);
+  const namesList = view !== 'board' && config.showTitle !== false;
+  // The list was removed while the sheet was open: it closes rather than adding to nothing.
+  const sheet = adds && sheetList && (
+    <WallAddSheet
+      listName={shownName(sheetList)}
+      aside={t('todo.nLeft', { n: sheetList.items.filter((it) => !it.completed).length })}
+      accent={accentColor}
+      onAdd={(text) => addTo(sheetList.id, text)}
+      onClose={() => setAddingTo(null)}
+    />
+  );
+  const addRow = (target: TodoList, size: 'regular' | 'small' = 'regular') => adds && (
+    <WallAddRow
+      label={namesList ? t('wallAdd.rowLabel', { list: shownName(target) }) : t('wallAdd.rowShort')}
+      accent={view === 'board' ? target.color || accentColor : accentColor}
+      size={size}
+      testId={`todo-add-${target.id}`}
+      onPress={() => { tapHint.dismiss(); setAddingTo(target.id); }}
+    />
+  );
 
   const shell = (body: ReactNode) => (
     <ModuleWrapper style={style}>
       <div
-        ref={containerRef}
+        ref={attachRoot}
         data-testid="todo-module"
         data-view={view}
         className="flex flex-col h-full relative"
@@ -612,7 +663,8 @@ export default function TodoModule({ config, style, screenId, moduleId, timezone
             role="status"
             className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full font-semibold pointer-events-none"
             style={{
-              bottom: '0.4em',
+              // Above the Add row, which it would otherwise cover for its first seconds.
+              bottom: adds ? '2.8em' : '0.4em',
               fontSize: '0.8em',
               padding: '0.45em 1.1em',
               // A light pill with its own dark text, readable on any card: chip ink.
@@ -626,6 +678,7 @@ export default function TodoModule({ config, style, screenId, moduleId, timezone
             {t('todo.tapHint')}
           </div>
         )}
+        {sheet}
       </div>
     </ModuleWrapper>
   );
@@ -635,7 +688,16 @@ export default function TodoModule({ config, style, screenId, moduleId, timezone
       return <ModuleEmptyState style={style} type="todo" message={t('todo.noListsYet')} />;
     }
     return shell(
-      <BoardView lists={lists} placement={placement} ctx={ctx} tappable={tappable} pressedId={pressedId} onToggle={toggle} />,
+      <BoardView
+        lists={lists}
+        placement={placement}
+        ctx={ctx}
+        tappable={tappable}
+        pressedId={pressedId}
+        onToggle={toggle}
+        fontPx={scaledFontSize}
+        addRow={adds ? (l) => addRow(l, 'small') : undefined}
+      />,
     );
   }
 
@@ -643,7 +705,18 @@ export default function TodoModule({ config, style, screenId, moduleId, timezone
     return <ModuleEmptyState style={style} type="todo" message={t('todo.pickAList')} />;
   }
   if (list.items.length === 0) {
-    return <ModuleEmptyState style={style} type="todo" message={t('todo.noTasksYet')} />;
+    if (!adds) return <ModuleEmptyState style={style} type="todo" message={t('todo.noTasksYet')} />;
+    // A wall that can add says so, rather than sending everyone to the phone.
+    return shell(
+      <>
+        <Header title={config.title?.trim() || list.name} showTitle={config.showTitle !== false} done={0} total={0} right={<></>} t={t} />
+        <div data-testid="todo-empty-add" className="flex flex-col flex-1 min-h-0 items-center justify-center text-center" style={{ gap: '0.3em' }}>
+          <div className="font-semibold" style={{ fontSize: '1em' }}>{t('wallAdd.emptyTitle', { list: shownName(list) })}</div>
+          <div style={{ fontSize: '0.72em', color: ink(0.55) }}>{t('wallAdd.emptyHint')}</div>
+        </div>
+        {addRow(list)}
+      </>,
+    );
   }
 
   const viewProps: ViewProps = {
@@ -657,9 +730,9 @@ export default function TodoModule({ config, style, screenId, moduleId, timezone
 
   if (view === 'focus') return shell(<FocusView {...viewProps} />);
   if (view === 'progress') return shell(<ProgressView {...viewProps} />);
-  if (view === 'compact') return shell(<CompactView {...viewProps} fontPx={scaledFontSize} scroll={scroll} />);
+  if (view === 'compact') return shell(<CompactView {...viewProps} fontPx={scaledFontSize} scroll={scroll} fresh={fresh} addRow={addRow(list, 'small')} />);
   return shell(
-    <ListView {...viewProps} ctx={ctx} tappable={tappable} pressedId={pressedId} onToggle={toggle} fontPx={scaledFontSize} scroll={scroll} />,
+    <ListView {...viewProps} ctx={ctx} tappable={tappable} pressedId={pressedId} onToggle={toggle} fontPx={scaledFontSize} scroll={scroll} addRow={addRow(list)} />,
   );
 }
 
@@ -684,61 +757,83 @@ interface TappableViewProps extends ViewProps {
 interface FittedListProps {
   /** Module font size in px; the room kept for "and N more" is measured from it. */
   fontPx: number;
-  /** A touch wall: a finger scrolls every row, and the list goes back to the top by itself. */
+  /** Taps on: "and N more" at rest, and a finger scrolls on to the rest; the list goes back to the top by itself. */
   scroll: boolean;
+  /** The Add row (`WallAddRow`), at the card's foot under the rows; nothing when the wall can't add. */
+  addRow?: ReactNode;
+}
+
+/** The Add row at the foot of a card, under the rows and any "starts fresh" line. */
+function AddRowSlot({ addRow, below }: { addRow: ReactNode; below: boolean }) {
+  if (!addRow) return null;
+  // Under the "starts fresh" line, which already sits at the foot; otherwise pushed there itself.
+  return <div className={below ? 'shrink-0' : 'mt-auto shrink-0'}>{addRow}</div>;
 }
 
 /**
- * The rows, either clipped to the ones that fit (the editor preview, a wall
- * nobody can touch) or in a box a finger scrolls through all of them. `ulRef`
- * is what `useFitRows` measures; the scrolling list has no use for it.
+ * The rows that fit and their "and N more" line, and where taps are on, the
+ * rest below that line for a swipe to reach. `fitRef` is what useFitCount
+ * measures: the list itself, or the scrolling box around the lists.
  */
-function Rows({ ulRef, scroll, accentColor, t, testId, children }: {
-  ulRef: React.RefObject<HTMLUListElement | null>;
+function Rows({ fitRef, scroll, accentColor, t, testId, children, rest, more }: {
+  fitRef: React.RefObject<HTMLElement | null>;
   scroll: boolean;
   accentColor: string;
   t: TranslateFn;
   testId: string;
+  /** The rows that fit. */
   children: ReactNode;
+  /** The rows after them, which only a scrolling list draws. */
+  rest: ReactNode;
+  more: number;
 }) {
   const look = useMemo(() => smallWallScrollLook(accentColor), [accentColor]);
+  // The rest shows once a finger moves the list, never in the room under the line at rest.
+  const moved = useScrolledFromTop(fitRef, scroll);
   if (!scroll) {
-    return <ul ref={ulRef} className="relative flex flex-col min-h-0 overflow-hidden">{children}</ul>;
+    return (
+      <>
+        <ul ref={fitRef as React.RefObject<HTMLUListElement | null>} className="relative flex flex-col min-h-0 overflow-hidden">{children}</ul>
+        <MoreLine n={more} t={t} />
+      </>
+    );
   }
   return (
-    <WallScroller enabled backLabel={t('wallScroll.backToTop')} {...look} testId={testId}>
+    <WallScroller enabled boxRef={fitRef as React.RefObject<HTMLDivElement | null>} backLabel={t('wallScroll.backToTop')} {...look} testId={testId}>
       <ul className="relative flex flex-col">{children}</ul>
+      {more > 0 && <MoreLine n={more} t={t} />}
+      {more > 0 && <ul data-rest="" className="relative flex flex-col" style={{ visibility: moved ? 'visible' : 'hidden' }}>{rest}</ul>}
     </WallScroller>
   );
 }
 
-function ListView({ list, title, showTitle, placement, accentColor, ctx, tappable, pressedId, onToggle, fontPx, scroll }: TappableViewProps & FittedListProps) {
+function ListView({ list, title, showTitle, placement, accentColor, ctx, tappable, pressedId, onToggle, fontPx, scroll, addRow }: TappableViewProps & FittedListProps) {
   const { done, total } = countDone(list.items);
   const items = arrangeItems(list.items, placement);
   const allDone = total > 0 && done === total;
-  const ulRef = useRef<HTMLUListElement>(null);
-  const visible = useFitRows(ulRef, rowsKeyOf(items), fontPx * 1.3, !scroll);
+  const fitRef = useRef<HTMLElement>(null);
+  const visible = useFitCount(fitRef, rowsKeyOf(items), fontPx * 1.3, { itemSelector: scroll ? SCROLL_ROW_SELECTOR : ROW_SELECTOR });
   const shown = visible === null ? items : items.slice(0, visible);
   const more = items.length - shown.length;
+  const row = (item: TodoListItem, last: boolean) => (
+    <Row key={item.id} item={item} listId={list.id} ctx={ctx} tappable={tappable} pressed={pressedId === item.id} onToggle={onToggle} last={last} />
+  );
   return (
     <>
       <Header title={title} showTitle={showTitle} done={done} total={total} t={ctx.t} />
-      <Rows ulRef={ulRef} scroll={scroll} accentColor={accentColor} t={ctx.t} testId="todo-list-scroll">
-        {shown.map((item, i) => (
-          <Row
-            key={item.id}
-            item={item}
-            listId={list.id}
-            ctx={ctx}
-            tappable={tappable}
-            pressed={pressedId === item.id}
-            onToggle={onToggle}
-            last={i === shown.length - 1}
-          />
-        ))}
+      <Rows
+        fitRef={fitRef}
+        scroll={scroll}
+        accentColor={accentColor}
+        t={ctx.t}
+        testId="todo-list-scroll"
+        more={more}
+        rest={items.slice(shown.length).map((item, i, rest) => row(item, i === rest.length - 1))}
+      >
+        {shown.map((item, i) => row(item, i === shown.length - 1))}
       </Rows>
-      {more > 0 && <MoreLine n={more} t={ctx.t} />}
       {allDone && <RepeatLine list={list} t={ctx.t} />}
+      <AddRowSlot addRow={addRow} below={allDone && list.repeat !== 'never'} />
     </>
   );
 }
@@ -763,12 +858,12 @@ function FocusView({ list, title, showTitle, placement, accentColor, t }: ViewPr
         showTitle={showTitle}
         done={done}
         total={total}
-        right={<MetadataText className="tabular-nums">{t('todo.nLeft', { n: open.length })}</MetadataText>}
+        right={t('todo.nLeft', { n: open.length })}
         t={t}
       />
       {!allDone && (
         <div className="font-bold uppercase" style={{ fontSize: '0.6em', letterSpacing: '0.12em', color: ink(0.5), marginBottom: '0.32em' }}>
-          {t('todo.upNext')}
+          {t('common.upNext')}
         </div>
       )}
       <div className="flex flex-col min-h-0 overflow-hidden">
@@ -880,102 +975,127 @@ function ProgressView({ list, title, showTitle, placement, accentColor, t }: Vie
   );
 }
 
-function CompactView({ list, title, showTitle, placement, accentColor, t, fontPx, scroll }: ViewProps & FittedListProps) {
+function CompactView({ list, title, showTitle, placement, accentColor, t, fontPx, scroll, addRow, fresh = null }: ViewProps & FittedListProps & { fresh?: Fresh | null }) {
   const { done, total } = countDone(list.items);
   const allDone = total > 0 && done === total;
   const items = arrangeItems(list.items, placement);
-  const ulRef = useRef<HTMLUListElement>(null);
-  const visible = useFitRows(ulRef, rowsKeyOf(items), fontPx * 1.1, !scroll);
+  const fitRef = useRef<HTMLElement>(null);
+  const visible = useFitCount(fitRef, rowsKeyOf(items), fontPx * 1.1, { itemSelector: scroll ? SCROLL_ROW_SELECTOR : ROW_SELECTOR });
   const shown = visible === null ? items : items.slice(0, visible);
   const more = items.length - shown.length;
+  const row = (item: TodoListItem) => (
+      <li
+        key={item.id}
+        data-testid="todo-item"
+        data-item-id={item.id}
+        className="flex items-center"
+        style={{ gap: '0.4em', padding: '0.28em 0', fontSize: '0.85em', opacity: item.completed ? TEXT_OPACITY.secondary : TEXT_OPACITY.primary, ...freshGlow(fresh, item.id, accentColor) }}
+      >
+        <span
+          className="rounded-full shrink-0"
+          style={{ width: '0.32em', height: '0.32em', backgroundColor: item.completed ? ink(0.35) : accentColor }}
+          aria-hidden="true"
+        />
+        <span
+          className="truncate"
+          style={{ lineHeight: 1.2, textDecorationLine: item.completed ? 'line-through' : 'none', textDecorationColor: item.completed ? accentColor : undefined }}
+        >
+          {item.text}
+        </span>
+      </li>
+  );
   return (
     <>
       <Header title={title} showTitle={showTitle} done={done} total={total} t={t} />
-      <Rows ulRef={ulRef} scroll={scroll} accentColor={accentColor} t={t} testId="todo-compact-scroll">
-        {shown.map((item) => (
-          <li
-            key={item.id}
-            data-testid="todo-item"
-            className="flex items-center"
-            style={{ gap: '0.4em', padding: '0.28em 0', fontSize: '0.85em', opacity: item.completed ? TEXT_OPACITY.secondary : TEXT_OPACITY.primary }}
-          >
-            <span
-              className="rounded-full shrink-0"
-              style={{ width: '0.32em', height: '0.32em', backgroundColor: item.completed ? ink(0.35) : accentColor }}
-              aria-hidden="true"
-            />
-            <span
-              className="truncate"
-              style={{ lineHeight: 1.2, textDecorationLine: item.completed ? 'line-through' : 'none', textDecorationColor: item.completed ? accentColor : undefined }}
-            >
-              {item.text}
-            </span>
-          </li>
-        ))}
+      <Rows fitRef={fitRef} scroll={scroll} accentColor={accentColor} t={t} testId="todo-compact-scroll" more={more} rest={items.slice(shown.length).map(row)}>
+        {shown.map(row)}
       </Rows>
-      {more > 0 && <MoreLine n={more} t={t} />}
       {allDone && <RepeatLine list={list} t={t} />}
+      <AddRowSlot addRow={addRow} below={allDone && list.repeat !== 'never'} />
     </>
   );
 }
 
-function BoardView({ lists, placement, ctx, tappable, pressedId, onToggle }: {
+/**
+ * One list of the board. Its rows are fitted to the column like the List
+ * view's: a tall board shows every item there is room for, and a short one
+ * drops the rows that would be cut in half and counts them.
+ */
+function BoardColumn({ list, placement, ctx, tappable, pressedId, onToggle, fontPx, addRow }: {
+  list: TodoList;
+  placement: TodoCompletedPlacement;
+  ctx: RowContext;
+  tappable: boolean;
+  pressedId: string | null;
+  onToggle: (listId: string, item: TodoListItem) => void;
+  fontPx: number;
+  /** The column's Add row, at its foot so every column's lines up. */
+  addRow?: (list: TodoList) => ReactNode;
+}) {
+  const { done, total } = countDone(list.items);
+  const allDone = total > 0 && done === total;
+  const items = arrangeItems(list.items, placement);
+  const ulRef = useRef<HTMLUListElement>(null);
+  // Room for the column's own "and N more": 0.62em type and its 0.24em gap.
+  const visible = useFitCount(ulRef, `${rowsKeyOf(items)}#${tappable}`, fontPx * 1.1, { itemSelector: ROW_SELECTOR });
+  const shown = visible === null ? items : items.slice(0, visible);
+  const more = items.length - shown.length;
+  return (
+    <div data-testid="todo-board-column" className="flex flex-col flex-1 min-w-0 min-h-0">
+      <div
+        className="flex items-center shrink-0"
+        style={{ gap: '0.4em', marginBottom: '0.4em', paddingBottom: '0.4em', borderBottom: `2px solid ${ink(0.14)}` }}
+      >
+        <span
+          className="rounded-full shrink-0"
+          style={{ width: '0.48em', height: '0.48em', backgroundColor: list.color || ctx.accentColor }}
+          aria-hidden="true"
+        />
+        <span className="font-bold truncate flex-1" style={{ fontSize: '0.95em' }}>{list.name}</span>
+        {allDone ? (
+          <AllDoneBadge label={ctx.t('todo.allDone')} size={0.78} />
+        ) : (
+          <span className="tabular-nums shrink-0" style={{ fontSize: '0.62em', color: ink(0.55) }}>
+            {ctx.t('todo.nLeft', { n: total - done })}
+          </span>
+        )}
+      </div>
+      <ul ref={ulRef} className="flex flex-col min-h-0 overflow-hidden" style={{ fontSize: '0.82em' }}>
+        {shown.map((item, i) => (
+          <Row
+            key={item.id}
+            item={item}
+            listId={list.id}
+            ctx={ctx}
+            tappable={tappable}
+            pressed={pressedId === item.id}
+            onToggle={onToggle}
+            last={i === shown.length - 1}
+            dense
+          />
+        ))}
+      </ul>
+      {more > 0 && (
+        <div className="shrink-0" data-testid="todo-board-more" style={{ fontSize: '0.62em', color: ink(0.45), marginTop: '0.24em' }}>{ctx.t('todo.andMore', { n: more })}</div>
+      )}
+      <AddRowSlot addRow={addRow?.(list)} below={false} />
+    </div>
+  );
+}
+
+function BoardView({ lists, ...column }: {
   lists: TodoList[];
   placement: TodoCompletedPlacement;
   ctx: RowContext;
   tappable: boolean;
   pressedId: string | null;
   onToggle: (listId: string, item: TodoListItem) => void;
+  fontPx: number;
+  addRow?: (list: TodoList) => ReactNode;
 }) {
   return (
     <div className="flex h-full min-h-0" style={{ gap: '0.96em' }}>
-      {lists.map((list) => {
-        const { done, total } = countDone(list.items);
-        const allDone = total > 0 && done === total;
-        const items = arrangeItems(list.items, placement);
-        const shown = items.slice(0, BOARD_ITEMS);
-        const more = items.length - shown.length;
-        return (
-          <div key={list.id} data-testid="todo-board-column" className="flex flex-col flex-1 min-w-0">
-            <div
-              className="flex items-center"
-              style={{ gap: '0.4em', marginBottom: '0.4em', paddingBottom: '0.4em', borderBottom: `2px solid ${ink(0.14)}` }}
-            >
-              <span
-                className="rounded-full shrink-0"
-                style={{ width: '0.48em', height: '0.48em', backgroundColor: list.color || ctx.accentColor }}
-                aria-hidden="true"
-              />
-              <span className="font-bold truncate flex-1" style={{ fontSize: '0.95em' }}>{list.name}</span>
-              {allDone ? (
-                <AllDoneBadge label={ctx.t('todo.allDone')} size={0.78} />
-              ) : (
-                <span className="tabular-nums shrink-0" style={{ fontSize: '0.62em', color: ink(0.55) }}>
-                  {ctx.t('todo.nLeft', { n: total - done })}
-                </span>
-              )}
-            </div>
-            <ul className="flex flex-col min-h-0 overflow-hidden" style={{ fontSize: '0.82em' }}>
-              {shown.map((item, i) => (
-                <Row
-                  key={item.id}
-                  item={item}
-                  listId={list.id}
-                  ctx={ctx}
-                  tappable={tappable}
-                  pressed={pressedId === item.id}
-                  onToggle={onToggle}
-                  last={i === shown.length - 1}
-                  dense
-                />
-              ))}
-            </ul>
-            {more > 0 && (
-              <div style={{ fontSize: '0.62em', color: ink(0.45), marginTop: '0.24em' }}>{ctx.t('todo.andMore', { n: more })}</div>
-            )}
-          </div>
-        );
-      })}
+      {lists.map((list) => <BoardColumn key={list.id} list={list} {...column} />)}
     </div>
   );
 }

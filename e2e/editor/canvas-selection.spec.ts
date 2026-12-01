@@ -2,6 +2,7 @@ import { test, expect } from '../fixtures';
 import type { Page } from '@playwright/test';
 import { putConfig, getConfig } from '../helpers/api';
 import { baseConfig, makeScreen, textModule } from '../helpers/config-fixtures';
+import { openEditor } from '../helpers/editor';
 
 /**
  * Selection on the canvas and the controls around it:
@@ -21,11 +22,6 @@ function stackedScreen() {
     textModule('BACK', { id: 'back', size: { w: 800, h: 400 }, zIndex: 1 }),
     textModule('FRONT', { id: 'front', size: { w: 800, h: 200 }, zIndex: 2 }),
   ]);
-}
-
-async function openEditor(page: Page) {
-  await page.goto('/editor');
-  await expect(page.getByTestId('editor-canvas')).toBeVisible();
 }
 
 /** Height of the selection ring in canvas pixels (1080-wide display). */
@@ -61,7 +57,7 @@ test('the module menu reaches the module behind and reorders the stack', async (
   expect(await selectedHeight(page)).toBe(400);
 
   await page.locator('[data-module-id="front"]').click({ button: 'right' });
-  await page.getByTestId('module-context-menu').getByRole('menuitem', { name: 'Send to Back' }).click();
+  await page.getByTestId('module-context-menu').getByRole('menuitem', { name: 'Send to back' }).click();
   await expect.poll(async () => {
     const mods = (await getConfig(request)).screens[0].modules;
     const z = Object.fromEntries(mods.map((m) => [m.id, m.zIndex]));

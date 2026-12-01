@@ -1,8 +1,8 @@
 import { addDays, differenceInMinutes, startOfDay } from 'date-fns';
 import type { AgendaSeparators, CalendarEvent, CalendarTitleFilter, ScheduleStartAnchor, TimeFormat, WeekStartDay } from '@/types/config';
-import { formatDateSync } from '@/i18n/formatters';
+import { formatDateSync, relativeTimeFormatter } from '@/i18n/formatters';
 import type { TranslateFn } from '@/i18n';
-import { isoDateInTZ, parseDateInTZ, toTZWallTime } from '@/lib/timezone';
+import { formatTimeOfDay, isoDateInTZ, parseDateInTZ, toTZWallTime } from '@/lib/timezone';
 
 /** Clamp a multi-week grid's weeksToShow to its 2-12 range. The view and the
  * fetch window share these bounds; 6 is the default when unset or not a
@@ -250,13 +250,11 @@ export function eventsForDay<T extends { start: string; end: string; allDay?: bo
  * constant-width ("20:05"); 12h defaults to the unpadded "8:05 AM" that
  * list surfaces have always shown, with `pad` opting stacked grid pills
  * into zero-padded "08:05 AM" so every prefix renders at the same width.
- * `trim()` drops the trailing space for locales whose day-period token
- * renders empty (e.g. locales without AM/PM); no shipped locale renders an
- * empty day period today, so it is defensive only.
+ * `date` is already the wall reading (a shifted Date), so this is
+ * `formatTimeOfDay` with no zone.
  */
 export function formatEventTime(date: Date, timeFormat: TimeFormat, locale: string, pad = false): string {
-  const pattern = timeFormat === '24h' ? 'HH:mm' : pad ? 'hh:mm a' : 'h:mm a';
-  return formatDateSync(date, pattern, { locale }).trim();
+  return formatTimeOfDay(date, { timeFormat, locale, pad });
 }
 
 /**
@@ -280,13 +278,15 @@ export function eventEndLabel(start: Date, end: Date, timeFormat: TimeFormat, lo
 /**
  * Compact grid-pill time: "8a", "5:30p" (12h) or "17:30" (24h). The modern
  * multi-week themes use this so the title, not the timestamp, owns the pill
- * width. 'aaaaa' is date-fns' narrow day period ("a"/"p" in en-US); locales
- * without a short day period keep whatever their narrow form is.
+ * width. The numbers are written the language's way (`17.30`, `5.30p` in
+ * Danish); 'aaaaa' is date-fns' narrow day period ("a"/"p" in en-US), since
+ * Intl has none, and locales without a short one keep whatever their narrow
+ * form is.
  */
 export function formatEventTimeCompact(date: Date, timeFormat: TimeFormat, locale: string): string {
-  if (timeFormat === '24h') return formatDateSync(date, 'HH:mm', { locale });
-  const pattern = date.getMinutes() === 0 ? 'haaaaa' : 'h:mmaaaaa';
-  return formatDateSync(date, pattern, { locale }).trim();
+  if (timeFormat === '24h') return formatTimeOfDay(date, { timeFormat, locale });
+  const numbers = formatTimeOfDay(date, { timeFormat, locale, bare: true, hourOnly: date.getMinutes() === 0 });
+  return `${numbers}${formatDateSync(date, 'aaaaa', { locale }).trim()}`;
 }
 
 /**
@@ -413,6 +413,27 @@ export function classifyTimedSpan(evStart: Date, evEnd: Date, date: Date): Event
 }
 
 /**
+ * The time a grid pill shows for a timed event on the day cell it sits in.
+ * An event that runs over midnight sits in every day it covers, and printing
+ * its start in each one makes the day people come home read as an evening
+ * start. So: the start on the day it starts, nothing on the days in between
+ * (null), and "Until 4p" on the day it ends, the same three cases the list
+ * views label. `format` is the pill's own time style (compact or padded).
+ */
+export function gridPillTimeLabel(
+  start: Date,
+  end: Date,
+  date: Date,
+  format: (time: Date) => string,
+  t: TranslateFn,
+): string | null {
+  const segment = classifyTimedSpan(start, end, date);
+  if (segment === 'middle') return null;
+  if (segment === 'last') return t('calendar.untilTime', { time: format(end) });
+  return format(start);
+}
+
+/**
  * One day's events in list-view display order: rows that render as all-day
  * (true all-day events plus middle days of split multi-day events, which
  * promote to all-day rendering) first, then timed rows by start. The
@@ -461,19 +482,11 @@ export function resolveScheduleStart(
   return today;
 }
 
-// One formatter per locale for the lifetime of the tab: list views call
-// formatCountdown per event row on every 60s clock tick, and constructing
-// Intl.RelativeTimeFormat is ~13× the cost of formatting with it (same
-// rationale as the formatter caches in src/lib/timezone.ts).
-const rtfCache = new Map<string, Intl.RelativeTimeFormat>();
-
+// List views call formatCountdown per event row on every 60s clock tick, so
+// the formatter comes from the shared cache: constructing
+// Intl.RelativeTimeFormat is ~13× the cost of formatting with it.
 function relativeFormatter(locale: string): Intl.RelativeTimeFormat {
-  let rtf = rtfCache.get(locale);
-  if (!rtf) {
-    rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-    rtfCache.set(locale, rtf);
-  }
-  return rtf;
+  return relativeTimeFormatter(locale, 'auto', 'long');
 }
 
 /**

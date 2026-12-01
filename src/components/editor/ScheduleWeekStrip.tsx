@@ -4,6 +4,8 @@ import { useCallback, useMemo, useRef, useState, type PointerEvent as ReactPoint
 import { useFormattingLocale, useTranslate } from '@/i18n';
 import { getLocalizedDayNames } from '@/lib/meal-constants';
 import { describeSchedule } from '@/lib/schedule-summary';
+import { EVERY_DAY } from '@/lib/schedule';
+import { formatClockMinutes, householdTimeFormat, parseTimeToMinutes } from '@/lib/clock-time';
 
 import {
   computeWeekSegments,
@@ -13,7 +15,6 @@ import {
 } from '@/lib/schedule-timeline';
 import type { ModuleSchedule, TimeFormat } from '@/types/config';
 
-const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const HOUR_TICKS = [0, 6, 12, 18, 0];
 /** Row height plus its bottom margin, used to map a drag's Y to a day row. */
 const ROW_PITCH = 21;
@@ -148,11 +149,34 @@ export default function ScheduleWeekStrip({
 
   /** Pointer position → the day row and the snapped minute under it. */
   const pointToSlot = useCallback((clientX: number, clientY: number) => {
-    const box = rowsRef.current?.getBoundingClientRect();
-    if (!box) return null;
-    const day = Math.max(0, Math.min(6, Math.floor((clientY - box.top) / ROW_PITCH)));
-    // Tracks are inset by the chip gutter; measure against a track, not the row.
-    const track = rowsRef.current?.querySelector('[data-track]')?.getBoundingClientRect();
+    // Hit-test the row under the pointer directly rather than deriving it
+    // from a remembered container top and a hardcoded row pitch: a fixed
+    // arithmetic offset silently goes stale the moment anything above the
+    // strip reflows between the drag's start and a later pointermove, and a
+    // captured `clientY` is never re-validated against the row it was aimed
+    // at. Hit-testing always reflects the row actually under the cursor right
+    // now, so it self-corrects regardless of any such shift.
+    // Only a row of this strip counts. The drag listens on the window, so the
+    // pointer can be over another strip (a second time condition below this
+    // one), whose rows carry days of their own.
+    const under = document
+      .elementFromPoint(clientX, clientY)
+      ?.closest<HTMLElement>('[data-track]');
+    const hit = under && rowsRef.current?.contains(under) ? under : null;
+    const dayAttr = hit?.dataset.day;
+    let day: number;
+    let track: DOMRect | undefined;
+    if (dayAttr !== undefined) {
+      day = Number(dayAttr);
+      track = hit!.getBoundingClientRect();
+    } else {
+      // Between rows (the gutter margin) or off the strip entirely: fall
+      // back to the pitch estimate, clamped to a valid row.
+      const box = rowsRef.current?.getBoundingClientRect();
+      if (!box) return null;
+      day = Math.max(0, Math.min(6, Math.floor((clientY - box.top) / ROW_PITCH)));
+      track = rowsRef.current?.querySelector('[data-track]')?.getBoundingClientRect();
+    }
     if (!track || track.width === 0) return null;
     const ratio = Math.max(0, Math.min(1, (clientX - track.left) / track.width));
     const minute = Math.round((ratio * MINUTES_PER_DAY) / SNAP_MINUTES) * SNAP_MINUTES;
@@ -173,7 +197,7 @@ export default function ScheduleWeekStrip({
 
       // Read through a ref: the listeners below outlive several renders.
       const live = scheduleRef.current;
-      const start = clockToMinutes(live.startTime ?? '') ?? 0;
+      const start = parseTimeToMinutes(live.startTime) ?? 0;
 
       // Drag the end as a length, not as a position, so it can never land
       // before its own start and the wrap past Saturday needs no special case.
@@ -237,12 +261,15 @@ export default function ScheduleWeekStrip({
     window.addEventListener('pointercancel', up);
   };
 
-  // 12 AM / 6 AM / 12 PM / 6 PM / 12 AM in en-US; 24-hour locales vary by Intl
-  // data. The final tick reuses hour 0, meaning midnight of the next day.
-  const hourLabels = useMemo(() => {
-    const fmt = new Intl.DateTimeFormat(formattingLocale, { hour: 'numeric' });
-    return HOUR_TICKS.map((h) => fmt.format(new Date(2000, 0, 1, h)));
-  }, [formattingLocale]);
+  // The hours as the language writes them alone, on the household's clock:
+  // 12 AM / 6 AM / 12 PM / 6 PM / 12 AM, or 00 / 06 / 12 / 18 / 00 (German
+  // "00 Uhr", French "00 h"). The final tick reuses hour 0, meaning midnight
+  // of the next day.
+  const clock = householdTimeFormat(timeFormat, formattingLocale);
+  const hourLabels = useMemo(
+    () => HOUR_TICKS.map((h) => formatClockMinutes(h * 60, clock, formattingLocale, { hourOnly: true })),
+    [clock, formattingLocale],
+  );
 
   // The strip is the only description of the schedule on screen, and a bar
   // chart says nothing to a screen reader. `describeSchedule` already produces
@@ -329,6 +356,7 @@ export default function ScheduleWeekStrip({
                   off the square band ends that carry the "continues" signal. */}
               <div
                 data-track
+                data-day={day}
                 data-testid={`schedule-track-${day}`}
                 className="relative flex-1 h-[18px] rounded-sm bg-hs-card"
               >
@@ -356,13 +384,4 @@ export default function ScheduleWeekStrip({
       </div>
     </div>
   );
-}
-
-function clockToMinutes(hhmm: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
-  if (!m) return null;
-  const h = Number(m[1]);
-  const min = Number(m[2]);
-  if (h > 23 || min > 59) return null;
-  return h * 60 + min;
 }

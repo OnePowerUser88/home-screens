@@ -10,8 +10,11 @@ import { readMealAnswer, type MealAnswer } from '@/lib/meal-client';
 import { mealieStatus, type MealieStatus } from '@/lib/meal-sources';
 import { DEFAULT_MEAL_SETTINGS, filterPlanToWeek, getWeekDatesForRange, minutesOfDay, resolveMealTimeFormat, toISODate } from '@/lib/meal-constants';
 import { resolveRecipeTapMode, type RecipeTapMode } from './MealTapTarget';
+import { mealCardPlans } from '@/lib/meal-plan-wall';
 import type { MealRecipeContextValue } from './MealRecipeContext';
 import { useWallGrocery, type WallGrocery } from './useWallGrocery';
+import { useVotesWithPending } from '@/components/meals/meal-votes';
+import type { FamilyMealRating } from '@/types/meal-ratings';
 
 const NO_MEALS: SavedMeal[] = [];
 const NO_PLAN: PlannedMeal[] = [];
@@ -23,7 +26,7 @@ export interface WallMealsOptions {
   timezone: string | undefined;
   /** The full-screen theme a recipe card is drawn in. */
   theme: string | undefined;
-  config: { tapRecipeAction?: RecipeTapAction; interactive?: boolean };
+  config: { tapRecipeAction?: RecipeTapAction; interactive?: boolean; showFamilyRatings?: boolean; wallPlan?: boolean };
   screenId: string | undefined;
   moduleId: string | undefined;
 }
@@ -50,11 +53,15 @@ export interface WallMeals {
   mealie: MealieStatus;
   /** The grocery list, read only while the module shows it. */
   grocery: WallGrocery;
+  /** The family's votes, this wall's own just-made ones included. */
+  familyRatings: readonly FamilyMealRating[];
   /** A real display with taps switched on; the editor preview draws the rows only. */
   interactive: boolean;
   recipeTapMode: RecipeTapMode;
   /** What a recipe card opened from any of the module's views needs. */
   recipeContext: MealRecipeContextValue;
+  /** The wall may plan meals from this module (`MealRecipeContextValue.wallPlan`). */
+  wallPlan: boolean;
 }
 
 export interface MealWeek {
@@ -107,12 +114,21 @@ export function useWallMeals({ moduleType, view, timezone, theme, config, screen
     () => (data ? { plan: data.plan, savedMeals: data.savedMeals, groceryChecked: data.groceryChecked, settings: data.settings } : null),
     [data],
   );
-  const grocery = useWallGrocery(grocerySource, localGrocery, todayISO);
-
-  const recipeContext = useMemo<MealRecipeContextValue>(
-    () => ({ theme, plan: fullPlan, savedMeals, settings, timeFormat, now }),
-    [theme, fullPlan, savedMeals, settings, timeFormat, now],
+  const grocery = useWallGrocery(
+    grocerySource, localGrocery, todayISO,
+    mealie.state === 'stale' || mealie.state === 'unreachable' ? mealie.problem : 'unreachable',
   );
+
+  // The ratings switch rides along so a recipe card, portalled out of the module, follows it too.
+  // Planning is a tap on a real wall: never in the editor's preview, which has no screen to address.
+  const wallPlan = mealCardPlans(config) && !!screenId && !!moduleId;
+  const planInMealie = data?.source === 'mealie';
+  const recipeContext = useMemo<MealRecipeContextValue>(
+    () => ({ theme, showFamilyRatings: config.showFamilyRatings !== false, plan: fullPlan, savedMeals, settings, timeFormat, now, wallPlan, planInMealie }),
+    [theme, config.showFamilyRatings, fullPlan, savedMeals, settings, timeFormat, now, wallPlan, planInMealie],
+  );
+  // The family's votes ride the meals answer; a vote made on this wall shows before the next one lands.
+  const familyRatings = useVotesWithPending(data?.familyRatings);
 
   return {
     data,
@@ -128,10 +144,12 @@ export function useWallMeals({ moduleType, view, timezone, theme, config, screen
     plan,
     mealie,
     grocery,
+    familyRatings,
     interactive: config.interactive !== false && !!screenId && !!moduleId,
     // Opening a recipe is a tap on the wall, so it follows "Tap on the Wall":
     // with that off the rows are not tappable and show no "›".
     recipeTapMode: config.interactive === false ? 'off' : resolveRecipeTapMode(config.tapRecipeAction, screenId, moduleId),
     recipeContext,
+    wallPlan,
   };
 }

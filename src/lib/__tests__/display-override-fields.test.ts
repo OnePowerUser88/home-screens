@@ -5,6 +5,7 @@ import {
   DISPLAY_OVERRIDE_FIELDS,
   SLEEP_OVERRIDE_FIELDS,
   ALERT_OVERRIDE_FIELDS,
+  CALENDAR_OVERRIDE_FIELDS,
   overrideUnitOf,
 } from '../display-override-fields';
 
@@ -46,6 +47,8 @@ function declaredFields(interfaceName: string): string[] {
  * mirror on `DisplayNodeSettings` is the drift this catches.
  */
 const GLOBAL_ONLY: Record<string, string> = {
+  artHidden: "the household's own list of paintings not to show, read by the hub when it picks one for any wall",
+  newCardsTouchOff: "the last press of the Touch box; a display keeps its own on the node itself (`DisplayNode.newCardsTouchOff`), read by the editor when a module is added and never by a wall",
   latitude: 'server routes read location via readConfig, not filterConfigForDisplay (see the note on DisplayNodeSettings)',
   longitude: 'see latitude',
   locationName: 'see latitude',
@@ -59,6 +62,7 @@ const GLOBAL_ONLY: Record<string, string> = {
   backupReminder: 'hub maintenance, surfaced in the editor',
   updateNotification: 'hub maintenance, surfaced in the editor',
   autoUpdate: 'the hub installs its own updates; display-only Pis already follow the hub by themselves',
+  autoBackup: 'the hub backs up its own data; display-only Pis keep none of their own',
   locale: 'global-only by design, like timeFormat (see LanguageFields)',
   formattingLocale: 'see locale',
   timeFormat: 'household preference, global-only by design (see TimeFormatFields)',
@@ -80,14 +84,14 @@ const NOT_OVERRIDE_ROWS: Record<string, string> = {
 };
 
 describe('per-display override field lists', () => {
-  const lists = [...DISPLAY_OVERRIDE_FIELDS, ...SLEEP_OVERRIDE_FIELDS, ...ALERT_OVERRIDE_FIELDS] as string[];
+  const lists = [...DISPLAY_OVERRIDE_FIELDS, ...SLEEP_OVERRIDE_FIELDS, ...ALERT_OVERRIDE_FIELDS, ...CALENDAR_OVERRIDE_FIELDS] as string[];
 
   it('covers every field on DisplayNodeSettings, or explains why not', () => {
     const missing = declaredFields('DisplayNodeSettings').filter((f) => !lists.includes(f) && !(f in NOT_OVERRIDE_ROWS));
     expect(
       missing,
       `DisplayNodeSettings fields with no override list entry and no reasoned exemption: ${missing.join(', ')}. `
-      + 'Add each to DISPLAY_OVERRIDE_FIELDS / SLEEP_OVERRIDE_FIELDS / ALERT_OVERRIDE_FIELDS, '
+      + 'Add each to DISPLAY_OVERRIDE_FIELDS / SLEEP_OVERRIDE_FIELDS / ALERT_OVERRIDE_FIELDS / CALENDAR_OVERRIDE_FIELDS, '
       + 'or to NOT_OVERRIDE_ROWS in this test with the reason it is owned elsewhere.',
     ).toEqual([]);
   });

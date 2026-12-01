@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { ChevronRight, ExternalLink, ShoppingCart } from 'lucide-react';
+import { Check, ChevronRight, ExternalLink, ShoppingCart } from 'lucide-react';
 import { editorFetch } from '@/lib/editor-fetch';
 import { shortNameList } from '@/lib/grocery-utils';
 import {
@@ -16,15 +16,15 @@ import { useMealieLink } from '@/components/meals/useMealieLink';
 import { useMealieShoppingList } from '@/components/meals/useMealieShoppingList';
 import { useShoppingAddBox } from '@/components/meals/useShoppingAddBox';
 import { MODAL_INPUT_CLASS } from '@/components/ui/input-classes';
-import { useLocale, useTranslate } from '@/i18n';
-import { mealSaveFailedKey } from './save-failed-words';
-import { mealieProblemKey } from './mealie-problem-words';
+import { formatList, useLocale, useTranslate } from '@/i18n';
+import { mealSaveFailedText } from './save-failed-words';
+import { mealieProblemBody, mealieProblemTitleKey } from './mealie-problem-words';
 
 const linkButton =
   'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md border border-hs-border-strong bg-hs-card text-hs-text-body hover:bg-hs-hover transition-colors whitespace-nowrap';
 const primaryButton =
-  'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-amber-500 text-black hover:bg-amber-400 transition-colors whitespace-nowrap';
-const lineButton = 'ml-auto shrink-0 px-2 font-semibold text-hs-warning hover:underline';
+  'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold rounded-md bg-hs-meal text-hs-on-meal hover:opacity-90 transition-colors whitespace-nowrap';
+const lineButton = 'ml-auto shrink-0 px-2 font-semibold text-hs-warning-ink hover:underline';
 
 /**
  * The Grocery tab while the plan lives in Mealie: the family's Mealie
@@ -45,21 +45,26 @@ export function MealieGrocery({
   onError: (message: string) => void;
 }) {
   const t = useTranslate('editor');
+  const tCore = useTranslate('core');
   const locale = useLocale();
   const mealieLink = useMealieLink();
   const handleError = useCallback((failure: MealieShoppingFailure) => {
     const words = mealieShoppingErrorWords(failure);
     if (!words) return;
     if (words.key === 'saveFailed') {
-      onError(t(mealSaveFailedKey({ problem: words.reason }, false)));
+      onError(mealSaveFailedText({ problem: words.reason }, false, t, tCore));
+      return;
+    }
+    if (words.key === 'noConnection') {
+      onError(tCore('refusals.hubUnreachable'));
       return;
     }
     const items = failure.items ?? [];
-    onError(t(`mealPlannerModal.mealie.grocery.${words.key}`, {
-      items: shortNameList(items, locale, (count) => t('mealPlannerModal.mealie.grocery.moreItems', { count })),
+    onError(tCore(`mealie.grocery.${words.key}`, {
+      items: shortNameList(items, locale, (count) => tCore('mealie.grocery.moreItems', { count })),
       count: items.length,
     }));
-  }, [onError, t, locale]);
+  }, [onError, t, tCore, locale]);
   const shopping = useMealieShoppingList(editorFetch, { onError: handleError, planBaseUrl });
   const { draft, setDraft, canAdd, submit } = useShoppingAddBox(shopping);
   const [cartOpen, setCartOpen] = useState(false);
@@ -69,29 +74,28 @@ export function MealieGrocery({
   const href = shopping.mealieUrl ? mealieLink(shopping.mealieUrl) : null;
 
   if (shopping.state === 'loading') {
-    return <p data-testid="mealie-grocery" className="flex-1 p-8 text-center text-sm text-hs-text-faint">{t('mealPlannerModal.mealie.grocery.loading')}</p>;
+    return <p data-testid="mealie-grocery" className="flex-1 p-8 text-center text-sm text-hs-text-faint">{tCore('mealie.grocery.loading')}</p>;
   }
 
   if (shopping.state === 'failed' || !list) {
     const failed = shopping.state === 'failed';
     const connection = shopping.problem === 'connection';
-    const words = mealieProblemKey(shopping.problem === 'connection' ? null : shopping.problem);
     return (
       <div data-testid="mealie-grocery" data-state={failed ? 'failed' : 'no-lists'} className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
-        <span className="w-11 h-11 rounded-full bg-amber-500/10 text-amber-500 flex items-center justify-center">
+        <span className="w-11 h-11 rounded-full bg-hs-meal-soft text-hs-meal flex items-center justify-center">
           <ShoppingCart className="w-5 h-5" aria-hidden />
         </span>
         <p className="text-sm font-semibold text-hs-text-body">
           {!failed
-            ? t('mealPlannerModal.mealie.grocery.noListsTitle')
-            : connection ? t('mealPlannerModal.mealie.grocery.connectionTitle') : t(`${words}Title`)}
+            ? tCore('mealie.grocery.noListsTitle')
+            : tCore(mealieProblemTitleKey(shopping.problem))}
         </p>
         <p className="text-xs text-hs-text-faint leading-relaxed max-w-[280px]">
           {!failed
-            ? t('mealPlannerModal.mealie.grocery.noListsBody')
-            : connection
+            ? tCore('mealie.grocery.noListsDescription')
+            : shopping.problem === 'connection'
               ? t('mealPlannerModal.mealie.grocery.connectionBody')
-              : t(shopping.problem === 'unreachable' ? 'mealPlannerModal.mealie.grocery.unreachableBody' : `${words}Body`)}
+              : shopping.problem === 'unreachable' ? tCore('mealie.grocery.unreachableDescription') : mealieProblemBody(shopping.problem, t, tCore)}
         </p>
         <div className="flex gap-2">
           {failed && (
@@ -101,7 +105,7 @@ export function MealieGrocery({
           )}
           {href && !connection && (
             <a href={href} target="_blank" rel="noopener noreferrer" className={failed ? linkButton : primaryButton}>
-              {t('mealPlannerModal.mealie.openMealie')}
+              {tCore('mealie.openMealie')}
               <ExternalLink className="w-3.5 h-3.5" aria-hidden />
             </a>
           )}
@@ -113,15 +117,14 @@ export function MealieGrocery({
   const { total, got } = shopping.counts;
   const { groups, folded } = shopping.view;
   const headings = groups.length > 1;
-  const listFormatRecipes = new Intl.ListFormat(locale, { type: 'conjunction' });
   const added = shopping.justAdded;
   const notice = shopping.notice;
-  const lineWords = ({ key, vars }: { key: string; vars: Record<string, string> }) => t(`mealPlannerModal.mealie.grocery.${key}`, vars);
+  const lineWords = ({ key, vars }: { key: string; vars: Record<string, string> }) => tCore(`mealie.grocery.${key}`, vars);
 
   const itemRow = (item: ShoppingItem) => {
     const detail = [
       item.note,
-      item.recipes.length ? t('mealPlannerModal.mealie.grocery.forRecipes', { recipes: listFormatRecipes.format(item.recipes) }) : '',
+      item.recipes.length ? tCore('mealie.grocery.forRecipes', { recipes: formatList(item.recipes, locale) }) : '',
     ].filter(Boolean).join(' · ');
     const waiting = shopping.pending.has(item.id);
     return (
@@ -139,10 +142,10 @@ export function MealieGrocery({
         <span
           aria-hidden
           className={`w-4.5 h-4.5 rounded border-2 flex items-center justify-center text-[10px] shrink-0 transition ${
-            item.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-hs-border-strong'
+            item.checked ? 'bg-hs-success border-hs-success text-hs-on-success' : 'border-hs-border-strong'
           } ${waiting ? 'border-dashed opacity-50' : ''}`}
         >
-          {item.checked && '✓'}
+          {item.checked && <Check className="w-3 h-3" strokeWidth={3} aria-hidden />}
         </span>
         <span className="flex-1 min-w-0">
           <span className={`block text-sm font-medium break-words ${item.checked ? 'line-through text-hs-text-faint' : 'text-hs-text-secondary'}`}>
@@ -186,7 +189,7 @@ export function MealieGrocery({
             <>
               <span className="min-w-0">{lineWords(mealieShoppingNoticeWords(notice))}</span>
               {notice.kind === 'picked' && (
-                <button type="button" onClick={notice.undo} className={lineButton}>{t('mealPlannerModal.mealie.grocery.undo')}</button>
+                <button type="button" onClick={notice.undo} className={lineButton}>{tCore('mealie.grocery.undo')}</button>
               )}
             </>
           )}
@@ -198,29 +201,29 @@ export function MealieGrocery({
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder={t('mealPlannerModal.mealie.grocery.addPlaceholder', { list: list.name })}
-              aria-label={t('mealPlannerModal.mealie.grocery.addPlaceholder', { list: list.name })}
+              placeholder={tCore('mealie.grocery.addPlaceholder', { list: list.name })}
+              aria-label={tCore('mealie.grocery.addPlaceholder', { list: list.name })}
               maxLength={200}
               disabled={busy}
               className={`flex-1 ${MODAL_INPUT_CLASS}`}
             />
             <button type="submit" disabled={!canAdd} className={`${linkButton} disabled:opacity-50 disabled:cursor-default`}>
-              {t('mealPlannerModal.mealie.grocery.add')}
+              {tCore('mealie.grocery.addButton')}
             </button>
           </form>
-          <div role="status" data-testid="mealie-grocery-added" className="flex items-center min-h-5 mt-1 mb-2 text-[11px] text-emerald-500">
+          <div role="status" data-testid="mealie-grocery-added" className="flex items-center min-h-5 mt-1 mb-2 text-[11px] text-hs-success">
             {added && (
               <>
                 <span className="min-w-0 truncate">{lineWords(mealieShoppingAddedWords(added))}</span>
-                {added.undo && <button type="button" onClick={added.undo} className={lineButton}>{t('mealPlannerModal.mealie.grocery.undo')}</button>}
+                {added.undo && <button type="button" onClick={added.undo} className={lineButton}>{tCore('mealie.grocery.undo')}</button>}
               </>
             )}
           </div>
 
           {total === 0 ? (
             <div className="flex flex-col items-center gap-1.5 py-12 text-center">
-              <p className="text-sm font-semibold text-hs-text-body">{t('mealPlannerModal.mealie.grocery.emptyTitle', { list: list.name })}</p>
-              <p className="text-xs text-hs-text-faint max-w-[280px] leading-relaxed">{t('mealPlannerModal.mealie.grocery.emptyBody')}</p>
+              <p className="text-sm font-semibold text-hs-text-body">{tCore('mealie.grocery.emptyTitle', { list: list.name })}</p>
+              <p className="text-xs text-hs-text-faint max-w-[280px] leading-relaxed">{tCore('mealie.grocery.emptyDescription')}</p>
             </div>
           ) : (
             <>
@@ -228,14 +231,14 @@ export function MealieGrocery({
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   {/* What is left, like the list menu and the wall; the bar fills as things are checked off. */}
                   <span className="text-sm font-semibold text-hs-text-secondary" data-testid="mealie-grocery-count">
-                    {total - got > 0 ? t('mealPlannerModal.mealie.grocery.toGet', { count: total - got }) : t('mealPlannerModal.mealie.grocery.allGot')}
+                    {total - got > 0 ? tCore('mealie.grocery.toGet', { count: total - got }) : tCore('mealie.grocery.allGot')}
                   </span>
                   {href && (
                     <a
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={t('mealPlannerModal.mealie.grocery.openListAria', { list: list.name })}
+                      aria-label={tCore('mealie.grocery.openListAria', { list: list.name })}
                       className="inline-flex items-center gap-1 text-[11px] font-medium text-hs-text-muted hover:text-hs-text-body whitespace-nowrap"
                     >
                       {t('mealPlannerModal.mealie.grocery.openList')}
@@ -244,13 +247,13 @@ export function MealieGrocery({
                   )}
                 </div>
                 <div className="h-1 bg-hs-card rounded-full overflow-hidden">
-                  <div className="h-full rounded-full bg-emerald-500 transition-all duration-300" style={{ width: `${(got / total) * 100}%` }} />
+                  <div className="h-full rounded-full bg-hs-success transition-all duration-300" style={{ width: `${(got / total) * 100}%` }} />
                 </div>
                 {shopping.stale && (
-                  <p role="status" data-testid="mealie-grocery-stale" className="mt-2 text-xs text-hs-warning">
+                  <p role="status" data-testid="mealie-grocery-stale" className="mt-2 text-xs text-hs-warning-ink">
                     {shopping.fetchedAt
-                      ? t(`mealPlannerModal.mealie.grocery.${mealieShoppingStaleKey(shopping.problem)}`, { time: formatTime(shopping.fetchedAt) })
-                      : t(shopping.problem === 'connection' ? 'mealPlannerModal.mealie.grocery.connectionTitle' : `${mealieProblemKey(shopping.problem)}Title`)}
+                      ? tCore(`mealie.grocery.${mealieShoppingStaleKey(shopping.problem)}`, { time: formatTime(shopping.fetchedAt) })
+                      : tCore(mealieProblemTitleKey(shopping.problem))}
                   </p>
                 )}
               </div>
@@ -260,11 +263,11 @@ export function MealieGrocery({
                   {headings && (
                     <div className="flex items-center gap-1.5 mb-1.5">
                       <span role="heading" aria-level={3} className="text-[10px] font-bold uppercase tracking-wider text-hs-text-faint">
-                        {group.label ?? t('mealPlannerModal.mealie.grocery.noLabel')}
+                        {group.label ?? tCore('mealie.grocery.noLabel')}
                       </span>
                       {/* What is left in this group, like the count above. */}
                       <span
-                        aria-label={t('mealPlannerModal.mealie.grocery.toGet', { count: group.left })}
+                        aria-label={tCore('mealie.grocery.toGet', { count: group.left })}
                         className="ml-auto text-[10px] px-1.5 rounded bg-hs-card text-hs-text-faint"
                       >
                         {group.left}
@@ -284,7 +287,7 @@ export function MealieGrocery({
                     onClick={() => setCartOpen((open) => !open)}
                     className="w-full flex items-center gap-2 px-3 py-2 mb-1.5 rounded-md border border-dashed border-hs-border-strong text-sm font-semibold text-hs-text-muted hover:bg-hs-card cursor-pointer"
                   >
-                    {t('mealPlannerModal.mealie.grocery.inCart', { count: folded.length })}
+                    {tCore('mealie.grocery.inCart', { count: folded.length })}
                     <ChevronRight aria-hidden className={`ml-auto w-4 h-4 text-hs-text-faint transition-transform ${cartOpen ? 'rotate-90' : ''}`} />
                   </button>
                   {cartOpen && folded.map(itemRow)}

@@ -1,5 +1,6 @@
-import { addDays } from 'date-fns';
-import { compareEventStarts, isAllDayEvent, isEventOnDay, parseEventWallTime } from '@/lib/calendar-utils';
+import { addDays, startOfDay } from 'date-fns';
+import { compareEventStarts, formatEventTime, isAllDayEvent, isEventOnDay, parseEventWallTime } from '@/lib/calendar-utils';
+import type { TimeFormat } from '@/types/config';
 import { dayMonthPattern, formatDateSync, fullDatePattern } from '@/i18n';
 
 /**
@@ -33,8 +34,13 @@ export interface DaySheetRow<T extends SheetEvent> {
  * rule filters); an event listed twice (a day header that gathers several
  * rows of a family grid) is kept once, and one that no longer falls on the day
  * after a refresh is left out.
+ *
+ * `day` may be any moment of the day: the rows are worked out from its local
+ * midnight. The phone hands it noon (the time it formats days with), and
+ * comparing from noon put an all-day event on the day before as well.
  */
-export function daySheetRows<T extends SheetEvent>(events: readonly T[], day: Date, timezone?: string): DaySheetRow<T>[] {
+export function daySheetRows<T extends SheetEvent>(events: readonly T[], moment: Date, timezone?: string): DaySheetRow<T>[] {
+  const day = startOfDay(moment);
   const dayEnd = addDays(day, 1);
   const seen = new Set<string>();
   const rows: DaySheetRow<T>[] = [];
@@ -57,6 +63,17 @@ export function daySheetRows<T extends SheetEvent>(events: readonly T[], day: Da
       || a.end.getTime() - b.end.getTime()
       || a.event.title.localeCompare(b.event.title);
   });
+}
+
+/**
+ * A row's start or end as the sheet prints it: the clock time, with its
+ * weekday when it falls on another day than the row's ("Fri 4:00 PM"), so a
+ * camping trip listed on Sunday does not read as 4 PM to 11 AM that day.
+ * The wall's sheet and the phone's Calendar tab both say it this way.
+ */
+export function daySheetTime(d: Date, otherDay: boolean, timeFormat: TimeFormat, locale: string): string {
+  const clock = formatEventTime(d, timeFormat, locale);
+  return otherDay ? `${formatDateSync(d, 'EEE', { locale })} ${clock}` : clock;
 }
 
 export interface DaySheetHeading {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { makeTestSettings } from '@/test-utils';
 import { StrictMode } from 'react';
 import { render, screen as dom, cleanup, act, fireEvent } from '@testing-library/react';
 import type { DisplayRule, GlobalSettings, Profile, Screen } from '@/types/config';
@@ -36,8 +37,12 @@ vi.mock('../useLiveConfig', () => ({
 vi.mock('../useSharedDisplayData', () => ({ useSharedDisplayData: () => ({}) }));
 vi.mock('../usePrefetchNextScreen', () => ({ usePrefetchNextScreen: () => {} }));
 vi.mock('../useBootWarmup', () => ({ useBootWarmup: () => {} }));
-// PaginationDots translates its paused pill; no locale blob is loaded here.
-vi.mock('@/i18n', () => ({ useTranslate: () => (key: string) => key }));
+// PaginationDots names its dots through the dictionary: read them in English.
+vi.mock('@/i18n', async () => {
+  const { lookupKey } = await import('@/i18n/fallback');
+  const core = (await import('@/translations/en-US/core.json')).default;
+  return { useTranslate: () => (key: string, vars?: Record<string, string | number>) => lookupKey(core, key, vars) ?? key };
+});
 vi.mock('../useBackgroundRotation', () => ({ useBackgroundRotation: () => ({}) }));
 const useDisplayCommands = vi.fn();
 const useStatusReporter = vi.fn();
@@ -68,16 +73,7 @@ const SCREENS: Screen[] = [screenOf('home'), screenOf('weather'), screenOf('aler
 const PROFILES: Profile[] = [{ id: 'day', name: 'Day', screenIds: ['home', 'weather'] }];
 
 function makeSettings(): GlobalSettings {
-  return {
-    timezone: 'UTC',
-    rotationIntervalMs: 1000,
-    displayWidth: 1080,
-    displayHeight: 1920,
-    latitude: 0,
-    longitude: 0,
-    weather: { provider: 'weatherapi', units: 'imperial' },
-    activeProfile: 'day',
-  } as unknown as GlobalSettings;
+  return makeTestSettings({ timezone: 'UTC', rotationIntervalMs: 1000, activeProfile: 'day' });
 }
 
 const rendered = () => dom.getByTestId('screen').textContent;
@@ -152,7 +148,7 @@ describe('ScreenRotator start screen and preview mode', () => {
     // preview exists to show. The active dot carries the pause glyph.
     expect(dom.queryByTestId('pause-pill')).toBeNull();
     expect(dom.getByTestId('pagination-held')).toBeTruthy();
-    expect(dom.queryByRole('button', { name: 'Resume rotation' })).toBeNull();
+    expect(dom.queryByRole('button', { name: 'Start changing screens again' })).toBeNull();
 
     // Third arg of useDisplayCommands is `drain`; last arg of useStatusReporter is `enabled`.
     expect(useDisplayCommands).toHaveBeenCalled();

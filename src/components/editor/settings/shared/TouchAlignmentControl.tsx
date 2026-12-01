@@ -9,6 +9,8 @@ import {
   touchAlignmentMode,
   type TouchAlignmentMode,
 } from '@/lib/touch-matrix';
+import { SETTINGS_INPUT_CLASS } from '@/components/ui/input-classes';
+import FieldHint from '@/components/ui/FieldHint';
 
 interface TouchAlignmentControlProps {
   /** The saved `touchMatrix`; unset means touch follows the screen rotation. */
@@ -17,7 +19,7 @@ interface TouchAlignmentControlProps {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-md bg-hs-card border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent';
+  `w-full ${SETTINGS_INPUT_CLASS}`;
 
 /**
  * How taps line up with the picture on a touchscreen plugged into the hub.
@@ -76,9 +78,9 @@ export default function TouchAlignmentControl({ value, onChange }: TouchAlignmen
           className={`${INPUT_CLASS} mt-2 tabular-nums`}
         />
       )}
-      <p className="text-[11px] text-hs-text-faint mt-1.5">
+      <FieldHint className="mt-1.5">
         {mode === 'custom' ? t('settings.touchAlignment.customHelp') : t('settings.touchAlignment.help')}
-      </p>
+      </FieldHint>
     </>
   );
 }

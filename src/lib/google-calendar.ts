@@ -5,6 +5,7 @@ import { SetupError } from '@/lib/api-utils';
 import { settleSourceFetches, type SourceFetchResult } from '@/lib/calendar-source-status';
 import { CALENDAR_FETCH_MAX_EVENTS } from '@/lib/constants';
 import { DEFAULT_EVENT_COLOR } from '@/lib/calendar-color';
+import { googleAccountName } from '@/lib/calendar-sources';
 import type { CalendarEvent } from '@/types/config';
 import { logger } from '@/lib/logger';
 
@@ -18,7 +19,15 @@ const GOOGLE_EVENTS_PAGE_SIZE = 2500;
 
 /** Only the event fields read below, so Google sends nothing else. */
 const EVENT_FIELDS =
-  'items(id,summary,start,end,location,description,colorId,eventLabelId,attendees(self,responseStatus)),nextPageToken';
+  'items(id,etag,recurringEventId,summary,start,end,location,description,colorId,eventLabelId,attendees(self,responseStatus)),nextPageToken';
+
+/** The calendar access roles that may add, change and remove events. */
+const WRITABLE_ROLES = new Set(['owner', 'writer']);
+
+/** Whether a Google access role lets the account write events on that calendar. */
+export function isWritableRole(role: string | null | undefined): boolean {
+  return WRITABLE_ROLES.has(role ?? '');
+}
 
 // Calendar names and colors, the event color palette and each calendar's
 // label colors change rarely, and asking for them costs two calls plus one
@@ -30,6 +39,8 @@ const METADATA_TTL_MS = 60 * 60 * 1000;
 interface CalendarMetadata {
   colors: Map<string, string>;
   names: Map<string, string>;
+  /** Calendars this account may write events on (access role owner or writer). */
+  writable: Set<string>;
   /** Legacy event `colorId` values to their hex colors. */
   eventColors: Map<string, string>;
 }
@@ -45,13 +56,37 @@ interface MetadataEntry {
 let metadataCache: MetadataEntry | null = null;
 const labelColorCache = new Map<string, { account: string; at: number; colors: Map<string, string> }>();
 
+export interface GoogleCalendarLabel {
+  name: string;
+  color: string;
+  writable: boolean;
+}
+
+// What each calendar was last known to be called, for the event form. The
+// hourly cache above is keyed by access token and dropped on a failed read,
+// so it is empty for the whole of a Google or internet outage; this is kept
+// per calendar id and only ever replaced by a newer good answer (a sign-in to
+// another account replaces each one at its first good read).
+const lastGoodLabels = new Map<string, GoogleCalendarLabel>();
+
 /** @internal exported for test isolation */
 export function clearGoogleCalendarCache(): void {
   metadataCache = null;
   labelColorCache.clear();
+  lastGoodLabels.clear();
 }
 
 type GoogleAuthClient = NonNullable<Awaited<ReturnType<typeof getAuthenticatedClient>>>;
+
+/**
+ * The Calendar API client. `HS_GOOGLE_CALENDAR_API_URL` points it at a
+ * stand-in Google for E2E and sandbox hubs (e2e/helpers/fake-google-calendar.ts),
+ * the way `HS_GOOGLE_*_TOKEN_URL` points sign-ins at a local helper.
+ */
+export function calendarApi(auth: GoogleAuthClient): calendar_v3.Calendar {
+  const rootUrl = process.env.HS_GOOGLE_CALENDAR_API_URL?.trim();
+  return googleCalendar({ version: 'v3', auth, ...(rootUrl ? { rootUrl } : {}) });
+}
 
 function accountKey(auth: GoogleAuthClient): string {
   return createHash('sha256').update(auth.credentials.access_token ?? '').digest('hex');
@@ -84,10 +119,12 @@ function refreshMetadata(calendar: calendar_v3.Calendar, account: string, calend
     ]);
     const colors = new Map<string, string>();
     const names = new Map<string, string>();
+    const writable = new Set<string>();
     for (const cal of calListRes.data.items ?? []) {
       if (cal.id) {
         colors.set(cal.id, cal.backgroundColor ?? DEFAULT_EVENT_COLOR);
         names.set(cal.id, cal.summary ?? cal.id);
+        if (isWritableRole(cal.accessRole)) writable.add(cal.id);
       }
     }
     // Only the original 11 colors still carry a colorId; see
@@ -96,7 +133,7 @@ function refreshMetadata(calendar: calendar_v3.Calendar, account: string, calend
     for (const [id, color] of Object.entries(colorsRes.data.event ?? {})) {
       eventColors.set(id, color.background ?? DEFAULT_EVENT_COLOR);
     }
-    return { colors, names, eventColors };
+    return { colors, names, writable, eventColors };
   })();
   const entry: MetadataEntry = { account, at: Date.now(), asked: new Set(calendarIds), value };
   metadataCache = entry;
@@ -121,9 +158,9 @@ export async function fetchCalendarEvents(
     throw new SetupError('Not authenticated with Google. Sign in from the editor settings.', 'connection', 'Google Calendar');
   }
 
-  const calendar = googleCalendar({ version: 'v3', auth });
+  const calendar = calendarApi(auth);
   const account = accountKey(auth);
-  const { colors: calendarColorMap, names: calendarNameMap, eventColors: eventColorMap } =
+  const { colors: calendarColorMap, names: calendarNameMap, writable: writableCalendars, eventColors: eventColorMap } =
     await calendarMetadata(calendar, account, calendarIds);
 
   // Fetch events from all selected calendars in parallel; one broken
@@ -159,36 +196,49 @@ export async function fetchCalendarEvents(
 
       const labelColors = await labelColorsPromise;
       const calColor = calendarColorMap.get(calendarId) ?? DEFAULT_EVENT_COLOR;
-      const calName = calendarNameMap.get(calendarId) ?? calendarId;
+      // A calendar Google's list did not name is called by its owner's
+      // address, or plainly "Google Calendar": never by its id.
+      const calName = calendarNameMap.get(calendarId) ?? googleAccountName(calendarId) ?? 'Google Calendar';
+      // Birthdays come from Contacts and can never be changed here.
+      const writable = writableCalendars.has(calendarId) && calendarId !== GOOGLE_BIRTHDAYS_CALENDAR_ID;
       const items = hideDeclined
         ? raw.filter((event) => event.attendees?.find((a) => a.self)?.responseStatus !== 'declined')
         : raw;
       // Calendar-id prefix keeps ids unique when the same event appears on
       // two selected calendars; the fallback covers the (rare) missing id so
       // no event ever renders with an empty, untappable identity.
-      const calEvents: CalendarEvent[] = items.map((event) => ({
-        id: `${calendarId}:${event.id ?? `${event.start?.dateTime ?? event.start?.date ?? ''}-${event.summary ?? ''}`}`,
-        title: event.summary ?? '(No title)',
-        start: event.start?.dateTime ?? event.start?.date ?? '',
-        end: event.end?.dateTime ?? event.end?.date ?? '',
-        location: event.location ?? undefined,
-        description: event.description ?? undefined,
-        allDay: !event.start?.dateTime,
+      const calEvents: CalendarEvent[] = items.map((event) => {
         // Label first: it is the color Google's own apps show, and the legacy
         // palette still answers with older shades for the same 11 colors.
-        calendarColor:
-          (event.eventLabelId ? labelColors.get(event.eventLabelId) : undefined)
-          ?? (event.colorId ? eventColorMap.get(event.colorId) : undefined)
-          ?? calColor,
-        sourceId: calendarId,
-        sourceName: calName,
-        ...(calendarId === GOOGLE_BIRTHDAYS_CALENDAR_ID ? { kind: 'birthday' as const } : {}),
-      }));
+        const ownColor = (event.eventLabelId ? labelColors.get(event.eventLabelId) : undefined)
+          ?? (event.colorId ? eventColorMap.get(event.colorId) : undefined);
+        return {
+          id: `${calendarId}:${event.id ?? `${event.start?.dateTime ?? event.start?.date ?? ''}-${event.summary ?? ''}`}`,
+          title: event.summary ?? '(No title)',
+          start: event.start?.dateTime ?? event.start?.date ?? '',
+          end: event.end?.dateTime ?? event.end?.date ?? '',
+          location: event.location ?? undefined,
+          description: event.description ?? undefined,
+          allDay: !event.start?.dateTime,
+          calendarColor: ownColor ?? calColor,
+          // A colour somebody gave this one event: the calendar's own colour
+          // rides along for legends, and a household's colour for the whole
+          // calendar replaces that one, as Google's own app does.
+          ...(ownColor ? { sourceColor: calColor } : {}),
+          sourceId: calendarId,
+          sourceName: calName,
+          ...(calendarId === GOOGLE_BIRTHDAYS_CALENDAR_ID ? { kind: 'birthday' as const } : {}),
+          // Only a real event id can be written back; the made-up fallback id above cannot.
+          ...(writable && event.id ? { writable: true } : {}),
+          ...(event.recurringEventId ? { repeats: true, seriesId: event.recurringEventId } : {}),
+          ...(event.etag ? { etag: event.etag } : {}),
+        };
+      });
       return { events: calEvents, results: [{ id: calendarId, name: calName, ok: true }] };
     },
     (calendarId, reason) => {
       log.warn(`Google calendar fetch failed for ${calendarId}`, reason);
-      const calName = calendarNameMap.get(calendarId) ?? calendarId;
+      const calName = calendarNameMap.get(calendarId) ?? googleAccountName(calendarId);
       return [{ id: calendarId, name: calName, ok: false, error: "Couldn't load this calendar from Google", messageKey: 'googleCalendarFailed' }];
     },
   );
@@ -226,4 +276,33 @@ async function fetchEventLabelColors(
   }
   labelColorCache.set(calendarId, { account, at: Date.now(), colors });
   return colors;
+}
+
+/**
+ * Names, colors and whether this account may write, for the given calendars,
+ * from the same hourly cache the event fetch uses. Empty when Google is not
+ * signed in. When Google cannot be asked, each calendar answers as it was
+ * last known, and one never seen is left out.
+ */
+export async function googleCalendarLabels(calendarIds: string[]): Promise<Map<string, GoogleCalendarLabel>> {
+  const auth = await getAuthenticatedClient();
+  if (!auth || calendarIds.length === 0) return new Map();
+  const calendar = calendarApi(auth);
+  let meta: CalendarMetadata;
+  try {
+    meta = await calendarMetadata(calendar, accountKey(auth), calendarIds);
+  } catch (err) {
+    log.warn('Google calendar names unavailable; answering with the last known ones', err);
+    return new Map(calendarIds.flatMap((id) => {
+      const known = lastGoodLabels.get(id);
+      return known ? [[id, known] as const] : [];
+    }));
+  }
+  const labels = new Map(calendarIds.map((id) => [id, {
+    name: meta.names.get(id) ?? id,
+    color: meta.colors.get(id) ?? DEFAULT_EVENT_COLOR,
+    writable: meta.writable.has(id),
+  }]));
+  for (const [id, label] of labels) lastGoodLabels.set(id, label);
+  return labels;
 }

@@ -65,20 +65,24 @@ Each profile can have an optional schedule that activates it automatically based
 ### Enabling a schedule
 
 1. Expand a profile card in **Settings > Automation > Profiles**
-2. Toggle **Auto-activate on schedule**
-3. Select which **days** the profile should be active (click day buttons to toggle)
-4. Set the **From** and **Until** times to define the active window
+2. Toggle **Auto-activate on schedule**. It starts on every day, all day, and you narrow it from there
+3. Pick the **days** on the week strip (click a day to add or remove it)
+4. Set the **From** and **Until** times, or drag the ends of a bar on the strip
 
 When the schedule is enabled, the profile badge shows a green "Scheduled" label.
 
 ### Day-of-week selection
 
-Days are numbered 0 (Sunday) through 6 (Saturday). Click each day button to include or exclude it. At least one day must remain selected.
+The week strip is the same one a module's schedule uses. It draws each picked day's hours as a bar, so you can see what the profile will do before you leave the page. At least one day must remain selected.
 
 Common patterns:
 - **Weekdays**: Mon, Tue, Wed, Thu, Fri
 - **Weekends**: Sat, Sun
 - **Every day**: all seven days selected
+
+### One stretch across several days
+
+**How it repeats** chooses between the same hours on each picked day and one stretch that starts on one day and ends on a later one, such as Friday 18:00 to Monday 07:00. For a stretch, pick the start day on the strip and the day it ends on under **Until**.
 
 ### Time windows
 
@@ -243,9 +247,9 @@ Any individual screen can override the global rotation interval, useful for dinn
 
 ### Screens that show only when opened
 
-A screen can stay out of the rotation and show only when something opens it: a module's **Open button** (see [Open button](/docs/editor#open-button)), a display rule that shows it, a Display Control dock button you add for it, or a phone or voice command naming it. Under **Rotation** in **Screen settings**, choose **Shows only when opened** instead of **Takes its turn with the other screens**. The screen tab gets a **When opened** badge (or **Nothing opens it**, in warning colours, while no button, dock tile or rule can open it), and the screen never gets a turn, a dot, or a place in the rotation count.
+A screen can stay out of the rotation and show only when something opens it: a module's **Open a screen** button (see [Open a screen](/docs/editor#open-a-screen)), a display rule that shows it, a Display Control dock button you add for it, or a phone or voice command naming it. Under **Rotation** in **Screen settings**, choose **Shows only when opened** instead of **Takes its turn with the other screens**. The screen tab gets a **When opened** badge (or **Nothing opens it**, in warning colours, while no button, dock tile or rule can open it), and the screen never gets a turn, a dot, or a place in the rotation count.
 
-While an opened screen is up, a filled chip in the bottom left names the screen the display came from, in a strip painted the screen's own colour that its content stays clear of; tapping it goes straight back, and so do a sideways flick and Escape on a keyboard. In the last fifteen seconds before the screen goes back on its own, a thin line along the top of the chip empties; any touch fills it again. The screen you come back to gets its own full turn. Asking for the screen again while it is up (a dock tile, a phone command) starts its time again. **Go back after** sets how many minutes the screen stays with nobody touching it before the display goes back on its own (two unless you change it; whole or half minutes, up to a day). Any touch on the screen starts the count again: scrolling a list, opening a recipe card, searching the recipe book. An open recipe card holds the screen until the card closes, at most ten minutes. Set it to **0** to stay until someone taps Back. A pause you set on the dots is still there when the display comes back, and its countdown waits while the opened screen is up. Schedules and conditions still apply to an opened screen, and its Schedule and Conditions groups say "Only let it open at certain times" and "Let this screen be opened only while...": outside them its buttons and dock tiles are hidden (the editor draws its buttons dimmed and says when they show), a dock whose only tiles are hidden draws nothing, and a phone command is refused, so a Recipe Book screen can be openable only in the evening. A switched-off screen says so at the top of its settings, with a **Switch on** button. The screen's settings also list the modules whose button opens it.
+While an opened screen is up, a filled chip in the bottom left names the screen the display came from, in a strip painted the screen's own colour that its content stays clear of; tapping it goes straight back, and so do a sideways flick and Escape on a keyboard. In the last fifteen seconds before the screen goes back on its own, a thin line along the top of the chip empties; any touch fills it again. The screen you come back to gets its own full turn. Asking for the screen again while it is up (a dock tile, a phone command) starts its time again. **Go back after** sets how many minutes the screen stays with nobody touching it before the display goes back on its own (two unless you change it; whole or half minutes, up to a day). Any touch on the screen starts the count again: scrolling a list, opening a recipe card, searching the recipe book. An open recipe card holds the screen until the card closes, at most ten minutes. Set it to **0** to stay until someone taps Back. A pause you set on the dots is still there when the display comes back, and its countdown waits while the opened screen is up. Schedules and conditions still apply to an opened screen, and its Schedule and Conditions groups say "Only let it open at certain times" and "Let this screen be opened only while...": outside them its buttons and dock tiles are hidden (the editor draws its buttons dimmed and says when they show), a dock whose only tiles are hidden draws nothing, and a phone command is refused, so a Recipe book screen can be openable only in the evening. A switched-off screen says so at the top of its settings, with a **Switch on** button. The screen's settings also list the modules whose button opens it.
 
 ### Transition effects
 
@@ -255,9 +259,9 @@ Configure the animation between screens in **Settings > Screen > Rotation & appe
 |---|---|
 | **Fade** | Cross-dissolve between screens (default) |
 | **Slide** | Old screen slides out, new slides in, the direction follows the navigation (forward slides left, backward slides right) |
-| **Slide Up** | Old screen slides up, new slides in from bottom (reversed when navigating backward) |
+| **Slide up** | Old screen slides up, new slides in from bottom (reversed when navigating backward) |
 | **Zoom** | Old screen zooms out, new zooms in |
-| **3D Flip** | Perspective flip between screens |
+| **3D flip** | Perspective flip between screens |
 | **Blur** | Dissolve through a blur (may be GPU-intensive on low-power devices) |
 | **Crossfade (overlap)** | Overlapping fade with both screens visible briefly |
 | **None (instant)** | Instant switch, no animation |
@@ -288,11 +292,12 @@ Any mouse, touch, or keyboard input immediately brings a dimmed or sleeping disp
 
 ### Screensaver
 
-During the dimmed state, a screensaver can be shown:
+When the display dims by itself, after a few quiet minutes or during **Dim in the evening**, it can show a screensaver:
 
 - **Drifting clock**: a minimal clock that moves around the screen to prevent burn-in
 - **Blank (dim only)**: just the dim overlay, no clock
-- **Off (skip to sleep)**: no screensaver; the display still dims, it just shows nothing extra
+
+Turning the brightness down from the phone, a script, or a Display Control slider never shows the screensaver: the screen just gets darker, and everything on it stays readable and works when tapped.
 
 ### Scheduled dimming
 
@@ -300,7 +305,7 @@ Toggle **Dim in the evening** to force the display to dim during a fixed window 
 
 ### Scheduled sleep
 
-Toggle **Turn off overnight** to force the display fully off during a fixed window (e.g. 00:00 to 06:00). Touching the display (or waking it from the remote) during the window brings it back for the **After a wake-up, stay on for** setting (5 minutes by default), then the schedule takes over again. It wakes automatically when the window ends. Supports overnight spans.
+Toggle **Turn off overnight** to force the display fully off during a fixed window (e.g. 00:00 to 06:00). Touching the display (or waking it from the remote) during the window brings it back for the **After a wake-up, stay on for (minutes)** setting (5 minutes by default), then the schedule takes over again. It wakes automatically when the window ends. Supports overnight spans.
 
 ### Powering the screen off
 

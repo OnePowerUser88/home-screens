@@ -4,10 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { I18nProvider } from '@/i18n/provider';
+import enUSCore from '@/translations/en-US/core.json';
+import deDECore from '@/translations/de-DE/core.json';
 import enUSModules from '@/translations/en-US/modules.json';
 import deDEModules from '@/translations/de-DE/modules.json';
 import type { FamilyMember } from '@/types/family';
 import type { RewardDefinition } from '@/lib/reward-data';
+import { CHORE_SHEET_IDLE_MS } from '@/lib/chore-constants';
 
 /**
  * What the wall says when the hub refuses. The full-screen store and the
@@ -17,14 +20,19 @@ import type { RewardDefinition } from '@/lib/reward-data';
  */
 
 let answers: Response[] = [];
-const displayFetch = vi.fn(async () => {
+const displayFetch = vi.fn(async (url?: string) => {
+  // The store reads whether a grown-up code is set to label its button; no code here.
+  if (url === '/api/grown-up-code') return json(200, { set: false, actions: [], unlockMinutes: 5 });
   const next = answers.shift();
   if (!next) throw new TypeError('Load failed');
   return next;
 });
-vi.mock('@/lib/display-fetch', () => ({ displayFetch: (...args: unknown[]) => displayFetch(...(args as [])) }));
+vi.mock('@/lib/display-fetch', () => ({ displayFetch: (...args: unknown[]) => displayFetch(...(args as [string])) }));
 
-const { useRedeemReward } = await import('../useRedeemReward');
+const { useRedeemReward, REDEEM_IDLE_MS } = await import('../useRedeemReward');
+
+/** The calls the redeem itself made, without the store's read of the grown-up code. */
+const redeemCalls = () => displayFetch.mock.calls.filter(([url]) => url !== '/api/grown-up-code') as unknown as [string, RequestInit][];
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const stamp = '2026-01-01T00:00:00.000Z';
@@ -32,7 +40,7 @@ const ada: FamilyMember = { id: 'kid-1', name: 'Ada', emoji: '', color: '#8b5cf6
 const movie = { id: 'r-1', name: 'Movie night', cost: 10, enabled: true, memberIds: [] } as unknown as RewardDefinition;
 
 function wrapper(locale: 'en-US' | 'de-DE') {
-  const blob = { modules: locale === 'de-DE' ? deDEModules : enUSModules };
+  const blob = locale === 'de-DE' ? { core: deDECore, modules: deDEModules } : { core: enUSCore, modules: enUSModules };
   return function Wrapper({ children }: { children: ReactNode }) {
     return <I18nProvider locale={locale} blob={blob}>{children}</I18nProvider>;
   };
@@ -58,7 +66,7 @@ describe('useRedeemReward refusals', () => {
       [404, "That reward isn't on offer any more."],
       [403, "That reward isn't on offer any more."],
       [409, "That person isn't in the family any more."],
-      [500, 'Something went wrong'],
+      [500, 'Something went wrong. Try again.'],
     ] as const) {
       answers = [json(status, { error: 'Insufficient point balance / Reward not found or disabled' })];
       const hook = setup();
@@ -75,7 +83,7 @@ describe('useRedeemReward refusals', () => {
     const hook = setup();
     await askAndConfirm(hook, 12);
     expect(hook.result.current.error).toBe('Not enough tickets for that any more.');
-    expect(displayFetch).toHaveBeenCalledTimes(2);
+    expect(redeemCalls()).toHaveLength(2);
   });
 
   it('says "you already got it" when this reward was just redeemed for this kid from another screen', async () => {
@@ -96,7 +104,7 @@ describe('useRedeemReward refusals', () => {
     expect(hook.result.current.pending?.balance).toBe(4);
 
     await act(async () => { await hook.result.current.confirm(); });
-    const secondBody = JSON.parse((displayFetch.mock.calls[1] as unknown as [string, RequestInit])[1].body as string);
+    const secondBody = JSON.parse(redeemCalls()[1][1].body as string);
     expect(secondBody.expectedBalance).toBe(4);
     expect(hook.result.current.redeemed).toEqual({ memberName: 'Ada', rewardName: 'Movie night', cost: 10 });
     expect(hook.result.current.pending).toBeNull();
@@ -109,10 +117,29 @@ describe('useRedeemReward refusals', () => {
     expect(hook.result.current.error).toBe('Diese Belohnung gibt es nicht mehr.');
   });
 
-  it('says "could not connect" when the hub cannot be reached', async () => {
+  it('says Home Screens is not answering when the hub cannot be reached', async () => {
     answers = [];
     const hook = setup();
     await askAndConfirm(hook, 12);
-    expect(hook.result.current.error).toBe('Could not connect');
+    expect(hook.result.current.error).toBe("Couldn't spend the tickets. Home Screens isn't answering, so tap Yes again in a moment.");
+  });
+});
+
+describe('useRedeemReward sheet', () => {
+  it('closes the sheet on its own like every chore sheet, but not while the spend is on its way', async () => {
+    const hook = setup();
+    act(() => hook.result.current.ask(movie, ada, 12));
+    expect(hook.result.current.sheet).toMatchObject({ autoCloseMs: REDEEM_IDLE_MS, paused: false });
+    expect(REDEEM_IDLE_MS).toBe(CHORE_SHEET_IDLE_MS);
+    let release: (r: Response) => void = () => {};
+    answers = [new Promise<Response>((resolve) => { release = resolve; }) as unknown as Response];
+    let done: Promise<void> = Promise.resolve();
+    act(() => { done = hook.result.current.confirm(); });
+    expect(hook.result.current.sheet.paused).toBe(true);
+    await act(async () => { release(json(200, { balances: { 'kid-1': 2 }, redemptions: [] })); await done; });
+    expect(hook.result.current.sheet.paused).toBe(false);
+    act(() => hook.result.current.ask(movie, ada, 12));
+    act(() => hook.result.current.sheet.onClose());
+    expect(hook.result.current.pending).toBeNull();
   });
 });

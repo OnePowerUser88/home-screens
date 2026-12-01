@@ -1,10 +1,10 @@
 'use client';
 
-import { useRef } from 'react';
 import { Star } from 'lucide-react';
 import type { MaterialViewProps } from './types';
-import { useFitCount } from '../useFitCount';
-import { ageOf, authorOf, fitKeyOf } from '../shared';
+import { MaterialDrawDoor } from '../NoteDrawDoor';
+import { useFittedNotes } from '../useFittedNotes';
+import { ageOf, authorOf, MaterialMore, NoteDrawingBody } from '../shared';
 
 /** The slate: two soft smudges of old chalk, a fine dust grain, and the green-black board. */
 const SLATE = [
@@ -32,15 +32,8 @@ const MORE_EM = 0.8 * 1.4 + 0.3;
  * colour; the pinned note is starred, the important one is in yellow chalk
  * behind a double bang. Rows, fitted whole like Board.
  */
-export function ChalkboardView({ ctx, all, shown, hidden, title, showTitle, padding }: MaterialViewProps) {
-  const listRef = useRef<HTMLUListElement>(null);
-  const visible = useFitCount(
-    listRef,
-    fitKeyOf(shown, ctx.fontPx, ctx.showAuthor, ctx.showAge, showTitle),
-    hidden > 0 ? 0 : ctx.fontPx * MORE_EM,
-  );
-  const drawn = visible === null ? shown : shown.slice(0, visible);
-  const more = hidden + shown.length - drawn.length;
+export function ChalkboardView({ ctx, all, shown, hidden, title, showTitle, padding, door }: MaterialViewProps) {
+  const { ref: listRef, drawn, more } = useFittedNotes<HTMLUListElement>(ctx, shown, hidden, { extraKey: [showTitle], moreEm: MORE_EM });
   return (
     <div
       className="relative flex flex-col flex-1 min-h-0 overflow-hidden"
@@ -133,6 +126,13 @@ export function ChalkboardView({ ctx, all, shown, hidden, title, showTitle, padd
                     )}
                   </div>
                 )}
+                {note.drawing ? (
+                  <div className="flex items-end" style={{ gap: '0.4em', marginTop: '0.2em' }}>
+                    {note.important && <span aria-hidden="true" style={{ fontSize: '1.3em', lineHeight: 1 }}>!!</span>}
+                    <NoteDrawingBody note={note} ctx={ctx} surface="chalk" height="2.5em" style={{ opacity: 0.93 }} />
+                    {note.pinned && !showWho && <Star size="0.8em" fill="currentColor" strokeWidth={1.5} aria-hidden="true" className="shrink-0" />}
+                  </div>
+                ) : (
                 <div className="line-clamp-3" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
                   {note.pinned && !showWho && (
                     <Star
@@ -147,18 +147,26 @@ export function ChalkboardView({ ctx, all, shown, hidden, title, showTitle, padd
                   {note.important && <span aria-hidden="true">!! </span>}
                   {note.text}
                 </div>
+                )}
               </li>
             );
           })}
         </ul>
-        {more > 0 && (
-          <div
-            data-testid="notes-more"
-            className="shrink-0"
-            style={{ fontSize: '0.8em', lineHeight: 1.4, paddingTop: '0.3em', fontWeight: 600, opacity: 0.65 }}
-          >
-            {ctx.t('notes.andMore', { n: more })}
-          </div>
+        <MaterialMore
+          n={more}
+          ctx={ctx}
+          className="shrink-0"
+          style={{ fontSize: '0.8em', lineHeight: 1.4, paddingTop: '0.3em', fontWeight: 600, opacity: 0.65 }}
+        />
+        {door && (
+          // By the chalk, in chalk: the board is full to its tray, so the button sits just above it.
+          <MaterialDrawDoor
+            label={door.label}
+            onPress={door.onPress}
+            color="#f1ede2"
+            border="2px solid rgba(241, 237, 226, 0.75)"
+            style={{ alignSelf: 'flex-end', marginTop: '0.3em' }}
+          />
         )}
       </div>
       <div

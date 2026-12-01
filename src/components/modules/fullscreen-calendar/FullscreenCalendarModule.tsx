@@ -1,5 +1,6 @@
 'use client';
 
+import { PAGINATION_BOTTOM_PX, PAGINATION_HIT_PX } from '@/lib/constants';
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { startOfWeek, addDays, startOfDay } from 'date-fns';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -11,9 +12,11 @@ import { rulesNeedNow, selectCalendarEvents } from '@/lib/calendar-rules';
 import { clampRollingWeeks, listViewCutoff, weekStartsOnFor } from '@/lib/calendar-utils';
 import { householdTimeFormat } from '@/lib/clock-time';
 import { buildLegendRows } from '@/lib/calendar-legend';
+import { useCalendarRecolor } from '../shared/useCalendarRecolor';
+import { useWallCalendarKey } from '../shared/useWallCalendarKey';
 import { ownerBySource, peopleForSelection, peopleSelection, type PeopleSelection } from '@/lib/calendar-people';
 import type { FamilyGroup } from '@/types/family';
-import { effectiveWeatherPlacement, viewTraits } from './view-traits';
+import { effectiveWeatherPlacement, viewTraits, VIEW_TRAITS } from './view-traits';
 import { scheduleColumnCount, type CalendarScale, type CalendarViewProps, type CalendarWeather } from './view-support';
 import { buildHourlyIndex } from './event-weather';
 import { getWeatherIcon } from '@/lib/weather-icons';
@@ -24,7 +27,7 @@ import { hasExtras } from '@/lib/calendar-extras';
 import { toISODate } from '@/lib/meal-constants';
 import { useCalendarExtras } from './useCalendarExtras';
 import { useDayNotes } from '@/hooks/useDayNotes';
-import { dayNotesFor, hasDayNoteIn } from '@/lib/day-notes';
+import { dayNotesFor, hasDayNoteInWindow } from '@/lib/day-notes';
 import { DayNoteLine, dayNoteColors } from '../shared/DayNoteLine';
 import type { ForecastDay, HourlyWeather } from '@/lib/weather/types';
 import { getThemeTokens, getTypoMultiplier, getDensityMultiplier, surfaceBackdrop, barBackdrop } from '@/lib/fullscreen-themes';
@@ -41,17 +44,27 @@ import { FamilyGridView } from './FamilyGridView';
 import { UpNextView } from './UpNextView';
 import { FreeTimeView } from './FreeTimeView';
 import { RollingWeeksView } from './RollingWeeksView';
-import { EventDetailOverlay } from '../shared/EventDetailOverlay';
+import { CalendarTapOverlays } from '../shared/CalendarTapOverlays';
+import { useWallCalendarAdding } from '../shared/useWallCalendarAdding';
 import { CalendarLegend } from '../shared/CalendarLegend';
 import { calendarStatusView, useFailingSources, type CalendarSetupNeed } from '../shared/useFailingSources';
 import { CalendarSetupCard } from '../shared/CalendarSetupCard';
 import { useEventTapDetail } from '../shared/useEventTapDetail';
 import { DaySheetContext, useDaySheet } from '../shared/useDaySheet';
-import { DaySheetOverlay } from '../shared/DaySheetOverlay';
 import { wallScrollOn } from '@/lib/wall-scroll-views';
 import { fullscreenCalendarLookAhead, lookAheadReach } from '@/lib/look-ahead';
+import { borrowedViewReach } from '@/lib/calendar-window';
 import { useLookAhead, type LookAhead } from '../shared/useLookAhead';
+import { useWallCalendarSwitch } from '../shared/useWallCalendarSwitch';
+import { CalendarSwitchBar } from '../shared/CalendarSwitchBar';
+import { WallPersonSheet } from '../shared/WallPersonSheet';
+import {
+  FULLSCREEN_CALENDAR_VIEW_ORDER, livePick, offersPersonPicker, personEventCounts, wallPeopleChoices, wallSwitchedConfig, wallViewChoices,
+} from '@/lib/calendar-wall-switch';
 import { LookAheadButtons, useLookAheadLimitWords, useLookAheadWords } from '../shared/LookAhead';
+import { ModuleLoadingState, ModuleNotUpdatingState } from '../ModuleStates';
+import { fullscreenStateStyle } from '../shared/FullscreenStateShell';
+import { FullscreenStateContext } from '../shared/fullscreen-state-context';
 
 // Opening/closing the detail overlay re-renders this module; memo keeps the
 // (potentially hundreds of) event blocks from reconciling on those frames —
@@ -72,11 +85,16 @@ export type { CalendarEvent } from '@/types/config';
 
 // ─── Helpers ───
 
-/** Shared chrome for the header/footer legend strips; the caller adds the one differing border. */
-function legendStripStyle(scale: CalendarScale): React.CSSProperties {
+/**
+ * Shared chrome for the header/footer legend strips; the caller adds the one
+ * differing border. As the button that opens the Calendars sheet (`opens`)
+ * the strip is finger-sized, with larger type.
+ */
+function legendStripStyle(scale: CalendarScale, opens = false): React.CSSProperties {
   return {
     flexShrink: 0,
-    fontSize: `${scale.bu * 1.1 * scale.typoMul}px`,
+    fontSize: `${scale.bu * (opens ? 1.7 : 1.1) * scale.typoMul}px`,
+    ...(opens ? { minHeight: Math.max(44, scale.bu * 5.6) } : {}),
     color: 'var(--cal-text-secondary)',
     background: 'var(--cal-header-bg)',
     padding: `${scale.bu * 0.6}px 1.5%`,
@@ -121,35 +139,11 @@ export function selectVisibleEvents(
   });
 }
 
-// ─── Skeleton loading ───
-
-function SkeletonLoading({ scale }: { scale: CalendarScale }) {
-  const rows = [0.7, 0.5, 0.85, 0.6, 0.4, 0.75];
-  return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      gap: scale.bu * 1.2,
-      padding: `${scale.bu * 3}px ${scale.bu * 2}px`,
-    }}>
-      {rows.map((w, i) => (
-        <div key={i} className="fsc-skeleton" style={{
-          height: scale.bu * 3,
-          width: `${w * 100}%`,
-          borderRadius: scale.bu * 0.4,
-          background: 'var(--cal-border)',
-        }} />
-      ))}
-    </div>
-  );
-}
-
 // ─── Empty state ───
 
-function EmptyState({ scale, emptyKey, t, fetchFailed }: { scale: CalendarScale; emptyKey: string; t: TranslateFn; fetchFailed?: boolean }) {
-  // A failed fetch with nothing kept is an outage, not a free day — it must
-  // never render the same wording as a genuinely empty calendar.
-  const label = fetchFailed ? t('fullscreen-calendar.cantLoadEvents') : t(emptyKey);
+/** A window with nothing in it: an ordinary quiet week, never an outage (that is the not-updating state). */
+function EmptyState({ scale, emptyKey, t }: { scale: CalendarScale; emptyKey: string; t: TranslateFn }) {
+  const label = t(emptyKey);
   return (
     <div style={{
       display: 'flex',
@@ -192,6 +186,10 @@ interface FullscreenCalendarModuleProps {
   sourceStatus?: CalendarSourceStatus[];
   /** Attached only while Settings > Calendar names nothing to fetch (see buildModuleProps). */
   calendarSetup?: CalendarSetupNeed;
+  /** Calendar priority order, most wanted first; absent means plain time order. */
+  calendarOrder?: string[];
+  /** The household's own colours for recolouring from the wall; absent means the built-in ones. */
+  swatches?: string[];
   /** People with assigned calendars from Settings > Family (see buildModuleProps). */
   people?: CalendarPerson[];
   /** Avoid rendering source fallback rows before the configured people arrive. */
@@ -204,8 +202,8 @@ interface FullscreenCalendarModuleProps {
 }
 
 export default function FullscreenCalendarModule({
-  config,
-  style: _style,
+  config: savedConfig,
+  style,
   events: rawEventsRaw,
   timezone,
   timeFormat: savedTimeFormat,
@@ -218,6 +216,8 @@ export default function FullscreenCalendarModule({
   calendarLoading,
   sourceStatus,
   calendarSetup,
+  calendarOrder,
+  swatches,
   people,
   peopleState,
   groups,
@@ -225,6 +225,7 @@ export default function FullscreenCalendarModule({
   moduleId,
 }: FullscreenCalendarModuleProps) {
   const t = useTranslate('modules');
+  const tCore = useTranslate('core');
   const locale = useFormattingLocale();
   const timeFormat = householdTimeFormat(savedTimeFormat, locale);
   const rawEvents = useMemo(() => rawEventsRaw ?? [], [rawEventsRaw]);
@@ -240,12 +241,40 @@ export default function FullscreenCalendarModule({
   // Legend ring, named header pill, and per-row "saved" suffix all key off
   // this shared derivation (see useFailingSources).
   const { failingSources, failingSourceIds, hasLiveSource } = useFailingSources({
-    sourceStatus, sourceFilter: config.sourceFilter,
+    sourceStatus, sourceFilter: savedConfig.sourceFilter,
   });
+
+  // On a touch wall the family can borrow another of the views the editor
+  // offered, and show one person, for a minute (useWallCalendarSwitch). From
+  // here on `config` is the calendar as it is drawn right now; at rest it is
+  // the saved config itself.
+  const switchOnWall = wallScrollOn(savedConfig.eventTapDetails === true, screenId, moduleId);
+  const editorSelection = useMemo(
+    () => peopleSelection(savedConfig.peopleFilter, people, groups, peopleState),
+    [savedConfig.peopleFilter, people, groups, peopleState],
+  );
+  const peopleChoices = useMemo(() => wallPeopleChoices(people, groups, editorSelection), [people, groups, editorSelection]);
+  const viewChoices = useMemo(
+    () => wallViewChoices(savedConfig.view, savedConfig.wallViews, FULLSCREEN_CALENDAR_VIEW_ORDER),
+    [savedConfig.view, savedConfig.wallViews],
+  );
+  const personOffered = switchOnWall && savedConfig.showOnePerson === true && (offersPersonPicker(peopleChoices) || peopleState === 'loading');
+  const switchShown = switchOnWall && (viewChoices.length > 1 || personOffered);
+  const wall = useWallCalendarSwitch({
+    enabled: switchShown,
+    homeView: savedConfig.view,
+    views: viewChoices,
+    pick: (pick) => (personOffered ? livePick(pick, peopleChoices) : null),
+  });
+  const config = useMemo(() => wallSwitchedConfig(savedConfig, 'view', wall.borrowed, wall.pick), [savedConfig, wall.borrowed, wall.pick]);
+  const [peopleOpen, setPeopleOpen] = useState(false);
 
   // "Show only these people", resolved once per roster change: groups expand
   // to members here, so a screen pointed at "Kids" follows the family list.
-  const selection = useMemo(() => peopleSelection(config.peopleFilter, people, groups, peopleState), [config.peopleFilter, people, groups, peopleState]);
+  const selection = useMemo(
+    () => (config.peopleFilter === savedConfig.peopleFilter ? editorSelection : peopleSelection(config.peopleFilter, people, groups, peopleState)),
+    [config.peopleFilter, savedConfig.peopleFilter, editorSelection, people, groups, peopleState],
+  );
   // The per-person views draw only the chosen people, like the events.
   const visiblePeople = useMemo(() => peopleForSelection(people, selection), [people, selection]);
   // Name tags: the owner drawn in place of each event's calendar dot.
@@ -300,9 +329,15 @@ export default function FullscreenCalendarModule({
     () => fullscreenCalendarLookAhead({ view: config.view }, scheduleColumns),
     [config.view, scheduleColumns],
   );
+  // A view borrowed from the wall's buttons is fetched like a saved one for as long as it shows.
+  const borrowedReach = useMemo(
+    () => (wall.borrowed === null ? null : borrowedViewReach('fullscreen-calendar', config, today)),
+    [wall.borrowed, config, today],
+  );
   const look = useLookAhead({
     step: lookStep, enabled: scroll, today, moduleId,
     reach: (step) => lookAheadReach(today, step, (at) => traits.legendWindow({ today, anchor: at, weekStartsOn, config, scaleWidth: scale.width })),
+    reachNow: borrowedReach,
   });
   // The first day the view draws: `today` at rest, so taps off and the
   // editor preview draw exactly what they always have.
@@ -328,12 +363,24 @@ export default function FullscreenCalendarModule({
   // Legend rows come from the events the current view actually draws — the
   // shared fetch window is wider than any single view, so scope to the
   // view's day range first (the registry knows each view's range).
+  // The wall can recolour a calendar from the key's sheet: the key and the
+  // view both draw from these, which carry a colour being tried.
+  const recolor = useCalendarRecolor(events);
   const legendPlacement = config.showLegend ?? 'off';
+  const legendWindow = useMemo(
+    () => (legendPlacement === 'off' ? null : traits.legendWindow({ today, anchor, weekStartsOn, config, scaleWidth: scale.width })),
+    [legendPlacement, traits, today, anchor, weekStartsOn, config, scale.width],
+  );
   const legend = useMemo(() => {
     if (legendPlacement === 'off') return [];
-    const window = traits.legendWindow({ today, anchor, weekStartsOn, config, scaleWidth: scale.width });
-    return buildLegendRows(events, window, timezone, { holidays: t('calendar.publicHolidays'), everyone: t('fullscreen-calendar.everyone') }, config.legendMode, people, groups);
-  }, [legendPlacement, events, timezone, today, anchor, weekStartsOn, t, traits, config, scale.width, people, groups]);
+    return buildLegendRows(recolor.events, legendWindow, timezone, { holidays: t('calendar.publicHolidays'), everyone: t('fullscreen-calendar.everyone') }, config.legendMode, people, groups, calendarOrder);
+  }, [legendPlacement, recolor.events, legendWindow, timezone, t, config.legendMode, people, groups, calendarOrder]);
+  // On the wall the key opens the Calendars sheet (hide a calendar here,
+  // change its colour). The view draws what is left once the calendars
+  // hidden on this wall are dropped; the key keeps a hidden one's row.
+  const wallKey = useWallCalendarKey({ legend, recolor, window: legendWindow, timezone, swatches, calendarOrder, theme, accentColor: drawnAccent });
+  const { visible: dropHidden } = wallKey;
+  const visibleEvents = useMemo(() => dropHidden(recolor.events), [dropHidden, recolor.events]);
 
   const currentTemp = hourly?.[0]?.temp;
   const weatherIconId = hourly?.[0]?.icon;
@@ -370,9 +417,7 @@ export default function FullscreenCalendarModule({
   const notesInView = useMemo(() => {
     const window = traits.legendWindow({ today, anchor, weekStartsOn, config, scaleWidth: scale.width });
     const end = config.view === 'up-next' ? addDays(today, 2) : window.end;
-    const days: Date[] = [];
-    for (let day = window.start; day < end; day = addDays(day, 1)) days.push(day);
-    return hasDayNoteIn(dayNotes, days);
+    return hasDayNoteInWindow(dayNotes, window.start, end);
   }, [dayNotes, traits, today, anchor, weekStartsOn, config, scale.width]);
 
   // The one-day views carry their day's notes beside the title, since the
@@ -381,15 +426,20 @@ export default function FullscreenCalendarModule({
   const titleNote = config.view === 'day-timeline' || config.view === 'free-time' ? dayNotesFor(dayNotes, anchor).join(' · ') : '';
 
   const viewProps = useMemo<CalendarViewProps>(
-    () => ({ events, config, scale, today, anchor, stepped: look.away, now, timeFormat, weather, timezone, failingSourceIds, people: visiblePeople, owners, extras, dayNotes, scroll }),
-    [events, config, scale, today, anchor, look.away, now, timeFormat, weather, timezone, failingSourceIds, visiblePeople, owners, extras, dayNotes, scroll],
+    () => ({ events: visibleEvents, calendarOrder, config, scale, today, anchor, stepped: look.away, now, timeFormat, weather, timezone, failingSourceIds, people: visiblePeople, owners, extras, dayNotes, scroll }),
+    [visibleEvents, calendarOrder, config, scale, today, anchor, look.away, now, timeFormat, weather, timezone, failingSourceIds, visiblePeople, owners, extras, dayNotes, scroll],
   );
-  const hasEvents = events.length > 0;
+  const hasEvents = visibleEvents.length > 0;
   // Views with something to say on an empty feed: a day note in view, the
-  // family grid and free time still draw every configured person, and a week
-  // list can be all meals and chores.
+  // family grid and free time still draw every configured person, a week
+  // list can be all meals and chores, and day rules mark days that need no
+  // event (a badge every other Tuesday, weekend art). Up next and Free time
+  // draw only a rule's badge beside a heading, which is not a board on its
+  // own, so rules alone do not fill them.
+  const drawsDayRules = config.view !== 'up-next' && config.view !== 'free-time';
   const hasContent = hasEvents
     || notesInView
+    || (drawsDayRules && (config.dayRules?.length ?? 0) > 0)
     || ((config.view === 'family-grid' || config.view === 'free-time') && (visiblePeople?.length ?? 0) > 0)
     || (wantsExtras && hasExtras(extras, weekDates));
   const personView = config.view === 'family-grid' || config.view === 'free-time';
@@ -408,7 +458,7 @@ export default function FullscreenCalendarModule({
   // not an outage.
   const status = calendarStatusView({
     calendarSetup, calendarLoading, calendarStatus, failingSources, hasLiveSource,
-    timezone, timeFormat, locale, now, today, t,
+    timezone, timeFormat, locale, now, today, t, tCore,
   });
   const neverLoaded = status.kind === 'cantLoad';
 
@@ -439,9 +489,23 @@ export default function FullscreenCalendarModule({
 
   // Tap-to-open detail: shared delegated-handler hook (see useEventTapDetail).
   const tapDetails = config.eventTapDetails === true;
-  const { detailEvent, onRootClick, open: openDetail, close: closeDetail } = useEventTapDetail(events, tapDetails);
+  const { detailEvent, onRootClick, open: openDetail, close: closeDetail } = useEventTapDetail(visibleEvents, tapDetails);
   // "+N more" and the grid day numbers open the whole day (see useDaySheet).
-  const daySheet = useDaySheet(events, tapDetails);
+  // Add, Change and Remove from the wall, once the household turned adding on (S9: the module can say no).
+  const adding = useWallCalendarAdding(tapDetails && config.addEvents !== false);
+  const daySheet = useDaySheet(visibleEvents, tapDetails, dayNotes, adding !== null);
+
+  // The picker's counts: each person's events in what the view shows, before
+  // any one person is picked. Worked out only while the picker is open.
+  const pickerCounts = useMemo(() => {
+    if (!peopleOpen) return new Map<string, number>();
+    const everyone = selectVisibleEvents(rawEvents, config.view, config.sourceFilter, selectionNow ?? today, {
+      timezone, titleFilter: config.titleFilter, showFinishedToday: config.agendaShowFinishedToday === true,
+      eventRules: config.eventRules, peopleSelection: editorSelection, from: listFrom,
+    });
+    const window = traits.legendWindow({ today, anchor, weekStartsOn, config, scaleWidth: scale.width });
+    return personEventCounts(everyone, peopleChoices.people, window, timezone);
+  }, [peopleOpen, rawEvents, config, selectionNow, today, timezone, editorSelection, listFrom, traits, anchor, weekStartsOn, scale.width, peopleChoices]);
 
   return (
     <div
@@ -558,21 +622,48 @@ export default function FullscreenCalendarModule({
             {Math.round(currentTemp)}{tempUnit}
           </span>
         )}
-        <span
-          className="fsc-view-badge"
-          style={{ fontSize: `${scale.bu * 1.0 * scale.typoMul}px` }}
-          aria-label={t('fullscreen-calendar.ariaLabels.view', { label: viewLabel })}
-        >
-          <ViewIcon size={scale.bu * 1.2 * scale.typoMul} aria-hidden="true" />
-          {viewLabel}
-        </span>
+        {/* With the wall's view buttons below, the lit button names the view. */}
+        {!switchShown && (
+          <span
+            className="fsc-view-badge"
+            style={{ fontSize: `${scale.bu * 1.0 * scale.typoMul}px` }}
+            aria-label={t('fullscreen-calendar.ariaLabels.view', { label: viewLabel })}
+          >
+            <ViewIcon size={scale.bu * 1.2 * scale.typoMul} aria-hidden="true" />
+            {viewLabel}
+          </span>
+        )}
       </header>
+
+      {switchShown && (
+        <CalendarSwitchBar
+          look="fullscreen"
+          bu={scale.bu}
+          views={viewChoices.map((view) => ({ value: view, label: t(VIEW_TRAITS[view].labelKey), icon: VIEW_TRAITS[view].icon }))}
+          current={wall.view}
+          onView={wall.showView}
+          people={personOffered ? peopleChoices : null}
+          pick={wall.pick}
+          pending={peopleState === 'loading'}
+          onOpenPeople={() => setPeopleOpen(true)}
+          onClearPerson={() => wall.showPick(null)}
+          style={{
+            background: 'var(--cal-header-bg)',
+            backdropFilter: 'var(--cal-bar-backdrop)',
+            WebkitBackdropFilter: 'var(--cal-bar-backdrop)',
+            borderBottom: '1px solid var(--cal-border-subtle)',
+            position: 'relative',
+            zIndex: 20,
+          }}
+        />
+      )}
 
       {legendPlacement === 'header' && (
         <CalendarLegend
+          {...wallKey.keyProps}
           rows={legend}
           label={t('fullscreen-calendar.ariaLabels.legend')}
-          style={{ ...legendStripStyle(scale), borderBottom: '1px solid var(--cal-border-subtle)' }}
+          style={{ ...legendStripStyle(scale, wallKey.active), borderBottom: '1px solid var(--cal-border-subtle)' }}
           failingIds={failingSourceIds}
         />
       )}
@@ -595,17 +686,29 @@ export default function FullscreenCalendarModule({
             style={{ fontFamily: 'var(--font-inter), Inter, system-ui, sans-serif' }}
           />
         ) : isLoading ? (
-          <SkeletonLoading scale={scale} />
-        ) : neverLoaded || peopleUnavailable || !hasContent ? (
+          <FullscreenStateContext.Provider value>
+            <ModuleLoadingState style={fullscreenStateStyle(style, theme, dims)} message={t('calendar.loadingEvents')} />
+          </FullscreenStateContext.Provider>
+        ) : neverLoaded || peopleUnavailable ? (
           // A fetch that has never succeeded is an outage even when the view
           // has settings-derived content (people rows, meals/chores): drawing
-          // every person with zero events would read as a free week.
-          <EmptyState scale={scale} emptyKey={traits.emptyKey} t={t} fetchFailed={neverLoaded || peopleUnavailable} />
+          // every person with zero events would read as a free week. It
+          // never takes the same words as a genuinely empty calendar.
+          <FullscreenStateContext.Provider value>
+            <ModuleNotUpdatingState style={fullscreenStateStyle(style, theme, dims)} />
+          </FullscreenStateContext.Provider>
+        ) : !hasContent ? (
+          <EmptyState scale={scale} emptyKey={traits.emptyKey} t={t} />
         ) : (
           <DaySheetContext.Provider value={daySheet.opener}>
             <AnimatePresence mode="wait">
+              {/* Keyed on the saved view: a view picked in the editor fades in,
+                  while one borrowed from the wall's buttons (and the way back)
+                  changes at once, like the look-ahead arrows. On a Pi 4 the
+                  full-screen fade dropped frames on every tap and held the new
+                  view back by its exit. */}
               <motion.div
-                key={config.view}
+                key={savedConfig.view}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -630,42 +733,52 @@ export default function FullscreenCalendarModule({
 
       {legendPlacement === 'footer' && (
         <CalendarLegend
+          {...wallKey.keyProps}
           rows={legend}
           label={t('fullscreen-calendar.ariaLabels.legend')}
-          style={{ ...legendStripStyle(scale), borderTop: '1px solid var(--cal-border-subtle)' }}
+          style={{
+            ...legendStripStyle(scale, wallKey.active),
+            borderTop: '1px solid var(--cal-border-subtle)',
+            // As a button at the foot of the screen its words and its pill sit
+            // above the screen dots, which would otherwise take a tap meant for it.
+            ...(wallKey.active ? { paddingBottom: PAGINATION_BOTTOM_PX + PAGINATION_HIT_PX + 8, alignItems: 'flex-start' } : {}),
+          }}
           failingIds={failingSourceIds}
         />
       )}
 
-      {/* Before the event detail, so a detail opened from one of its rows
-          portals in after it and draws on top. */}
-      {daySheet.day && (
-        <DaySheetOverlay
-          date={daySheet.day.date}
-          events={daySheet.day.events}
-          variant={config.eventTapStyle ?? 'sheet'}
+      <CalendarTapOverlays
+        daySheet={daySheet}
+        tapDetails={tapDetails}
+        detailEvent={detailEvent}
+        openDetail={openDetail}
+        closeDetail={closeDetail}
+        owners={owners}
+        variant={config.eventTapStyle ?? 'sheet'}
+        theme={theme}
+        accentColor={drawnAccent}
+        colorFor={(ev) => eventBorder(ev.calendarColor ?? DEFAULT_EVENT_COLOR, theme.isDark)}
+        detailAccentFor={(ev) => eventBorder(ev.calendarColor ?? DEFAULT_EVENT_COLOR, theme.isDark)}
+        timeFormat={timeFormat}
+        timezone={timezone}
+        now={now}
+        adding={adding}
+      />
+      {peopleOpen && personOffered && (
+        <WallPersonSheet
+          choices={peopleChoices}
+          current={wall.pick}
+          counts={pickerCounts}
           theme={theme}
           accentColor={drawnAccent}
-          colorFor={(ev) => eventBorder(ev.calendarColor ?? DEFAULT_EVENT_COLOR, theme.isDark)}
-          timeFormat={timeFormat}
-          timezone={timezone}
-          paused={detailEvent != null}
-          onOpenEvent={openDetail}
-          onClose={daySheet.close}
+          onPick={(pick) => {
+            wall.showPick(pick);
+            setPeopleOpen(false);
+          }}
+          onClose={() => setPeopleOpen(false)}
         />
       )}
-      {tapDetails && detailEvent && (
-        <EventDetailOverlay
-          event={detailEvent}
-          variant={config.eventTapStyle ?? 'sheet'}
-          theme={theme}
-          accentColor={eventBorder(detailEvent.calendarColor ?? DEFAULT_EVENT_COLOR, theme.isDark)}
-          timeFormat={timeFormat}
-          timezone={timezone}
-          now={now}
-          onClose={closeDetail}
-        />
-      )}
+      {wallKey.sheet}
     </div>
   );
 }
@@ -730,6 +843,9 @@ function HeaderLookAheadArrows({ look, scale }: { look: LookAhead; scale: Calend
 
 // ─── CSS Custom Properties (injected into component scope) ───
 
+/** Lucide's chevron-right as a CSS mask, so the chevron a row draws by CSS matches the ones drawn as icons. */
+const CHEVRON_MASK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")`;
+
 const cssTokens = `
 .fsc-root {
   --cal-transition-fast: 150ms ease-out;
@@ -742,7 +858,7 @@ const cssTokens = `
 
 /* Smooth theme transitions */
 .fsc-root,
-.fsc-root *:not(.fsc-skeleton):not(.fsc-view-motion) {
+.fsc-root *:not(.fsc-view-motion) {
   transition:
     background-color 800ms ease-in-out,
     color 400ms ease-in-out,
@@ -768,16 +884,6 @@ ${heldPulseKeyframes('fsc-today-pulse', { rest: 0, peak: 1, periodMs: 4000 })}
   pointer-events: none;
   will-change: opacity;
   animation: fsc-today-pulse 4s linear infinite;
-}
-
-/* Skeleton shimmer */
-@keyframes fsc-shimmer {
-  0%   { opacity: 0.5; }
-  50%  { opacity: 1; }
-  100% { opacity: 0.5; }
-}
-.fsc-skeleton {
-  animation: fsc-shimmer 1.5s ease-in-out infinite;
 }
 
 /* Reduced motion */
@@ -880,18 +986,21 @@ ${heldPulseKeyframes('fsc-today-pulse', { rest: 0, peak: 1, periodMs: 4000 })}
   padding-right: 1.6em !important;
 }
 .fsc-root[data-tap-events] .fsc-tap-row::after {
-  content: '›';
+  content: '';
   position: absolute;
-  right: 0.55em;
+  right: 0.3em;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 1.2em;
-  line-height: 1;
+  width: 1em;
+  height: 1em;
+  background: currentColor;
+  -webkit-mask: ${CHEVRON_MASK} center / contain no-repeat;
+  mask: ${CHEVRON_MASK} center / contain no-repeat;
   opacity: 0.4;
   pointer-events: none;
 }
 
-/* Hide scrollbars — kiosk display, no manual scroll */
+/* Hide scrollbars: kiosk display, no manual scroll */
 .fsc-root,
 .fsc-root * {
   scrollbar-width: none;

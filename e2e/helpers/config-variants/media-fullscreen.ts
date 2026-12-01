@@ -173,7 +173,48 @@ export const MEDIA_FULLSCREEN_VARIANTS: ConfigVariant[] = [
     },
   },
 
+  {
+    // Tap on the Wall: a tap brings up back, pause and next with the album
+    // line; next steps the photo; pause leaves the mark once the bar is gone.
+    type: 'photo-slideshow', name: 'tap-controls', kind: 'networked', stubKey: 'backgrounds', stubBody: [{ url: TINY_GIF, type: 'image' }, { url: TINY_GIF_2, type: 'image' }],
+    config: { intervalMs: 600_000, interactive: true },
+    expect: async (mod) => {
+      const layer = mod.getByTestId('photo-controls');
+      await expect(layer).toBeAttached();
+      await expect(mod.getByTestId('photo-controls-bar')).toHaveCount(0);
+      await layer.click();
+      await expect(mod.getByTestId('photo-controls-bar')).toBeVisible();
+      await expect(mod.getByTestId('photo-controls-album')).toContainText('1 of 2');
+      await mod.getByTestId('photo-next').click();
+      await expect(mod.getByTestId('photo-controls-album')).toContainText('2 of 2');
+      await mod.getByTestId('photo-pause').click();
+      await expect(mod.getByTestId('photo-pause')).toContainText('Play');
+    },
+  },
+  {
+    // Off: the photo takes no touch at all, as before the switch existed.
+    type: 'photo-slideshow', name: 'tap-off', kind: 'networked', stubKey: 'backgrounds', stubBody: [{ url: TINY_GIF, type: 'image' }, { url: TINY_GIF_2, type: 'image' }],
+    config: { interactive: false },
+    expect: async (mod) => {
+      await expect(mod.locator('img').first()).toBeAttached();
+      await expect(mod.getByTestId('photo-controls')).toHaveCount(0);
+    },
+  },
+
   // ================= fullscreen-photo =================
+  {
+    // The full-screen photo's controls: the same bar, and no swipe of its own.
+    type: 'fullscreen-photo', name: 'tap-controls', kind: 'networked', stubKey: 'backgrounds', stubBody: [{ url: TINY_GIF, type: 'image' }, { url: TINY_GIF_2, type: 'image' }],
+    config: { interactive: true },
+    expect: async (mod) => {
+      const layer = mod.getByTestId('photo-controls');
+      await expect(layer).not.toHaveAttribute('data-swipe-owner', '');
+      await layer.click();
+      await expect(mod.getByTestId('photo-controls-bar')).toBeVisible();
+      await mod.getByTestId('photo-next').click();
+      await expect(mod.getByTestId('photo-controls-album')).toContainText('2 of 2');
+    },
+  },
   {
     // Crossfade path with a single image. transition 'none' → no CSS transition;
     // objectFit 'contain' → computed object-fit on the slide <img>.
@@ -301,6 +342,13 @@ export const MEDIA_FULLSCREEN_VARIANTS: ConfigVariant[] = [
     },
   },
   {
+    type: 'photo-slideshow', name: 'source-art', kind: 'networked', stubKey: 'art',
+    config: { photoSource: { kind: 'art', artist: 'van Gogh', genre: 'landscape', orientation: 'portrait', fit: 'matte' } },
+    expect: async (mod) => {
+      await expect(mod.getByTestId('photo-credit')).toHaveText('Irises, Vincent van Gogh, 1889 / J. Paul Getty Museum');
+    },
+  },
+  {
     // An Immich source with filters lists through the immich stub.
     type: 'fullscreen-photo', name: 'source-immich', kind: 'networked', stubKey: 'immich',
     config: { photoSource: { kind: 'immich', albumId: 'a1b2c3', favoritesOnly: true } },
@@ -339,6 +387,13 @@ export const MEDIA_FULLSCREEN_VARIANTS: ConfigVariant[] = [
     config: { photoSource: { kind: 'nasa' } },
     expect: async (mod) => {
       await expect(mod.locator('img[src$="ADs="]').first()).toBeAttached();
+    },
+  },
+  {
+    type: 'fullscreen-photo', name: 'source-art', kind: 'networked', stubKey: 'art',
+    config: { photoSource: { kind: 'art', artist: 'van Gogh', genre: 'landscape', orientation: 'portrait', fit: 'matte' } },
+    expect: async (mod) => {
+      await expect(mod.getByTestId('photo-credit')).toHaveText('Irises, Vincent van Gogh, 1889 / J. Paul Getty Museum');
     },
   },
 
@@ -400,5 +455,53 @@ export const MEDIA_FULLSCREEN_VARIANTS: ConfigVariant[] = [
     stubBody: [{ url: '/api/backgrounds/serve?file=e2e-clip.mp4&mt=e2e-token', type: 'video' }],
     config: { mediaTypes: 'videos' },
     expect: child('video[src*="e2e-clip.mp4"]'),
+  },
+
+  // ================= Live Photos =================
+  // The clip rides on an `image` entry, so the still is what the module
+  // draws and the motion plays over it. Each module proves both ends: the
+  // setting decides whether the second element appears at all. Both modules
+  // draw their slides through the shared SlideLayer.
+  {
+    type: 'photo-slideshow', name: 'live-photos-once-plays', kind: 'networked', stubKey: 'backgrounds',
+    stubBody: [{ url: TINY_GIF, type: 'image', liveUrl: '/api/backgrounds/serve?file=e2e-still.live.mov&mt=e2e-token' }],
+    config: { livePhotos: 'once' },
+    expect: async (mod) => {
+      // The still is a data URL so it really renders; a path to a file the
+      // sandbox does not serve would 404 and prove nothing.
+      await expect(mod.locator('img').first()).toHaveAttribute('src', /^data:image\/gif/);
+      await child('[data-testid="live-photo-motion"] video[src*="e2e-still.live.mov"]')(mod);
+    },
+  },
+  {
+    // `still` is the opt-out: the same slide, with nothing playing over it.
+    type: 'photo-slideshow', name: 'live-photos-still-holds', kind: 'networked', stubKey: 'backgrounds',
+    stubBody: [{ url: TINY_GIF, type: 'image', liveUrl: '/api/backgrounds/serve?file=e2e-still.live.mov&mt=e2e-token' }],
+    config: { livePhotos: 'still' },
+    expect: async (mod) => {
+      await expect(mod.locator('img').first()).toHaveAttribute('src', /^data:image\/gif/);
+      await count('video', 0)(mod);
+    },
+  },
+  {
+    type: 'fullscreen-photo', name: 'live-photos-once-plays', kind: 'networked', stubKey: 'backgrounds',
+    stubBody: [{ url: TINY_GIF, type: 'image', liveUrl: '/api/backgrounds/serve?file=e2e-still.live.mov&mt=e2e-token' }],
+    config: { livePhotos: 'once' },
+    expect: async (mod) => {
+      // The still is a data URL so it really renders; a path to a file the
+      // sandbox does not serve would 404 and prove nothing.
+      await expect(mod.locator('img').first()).toHaveAttribute('src', /^data:image\/gif/);
+      await child('[data-testid="live-photo-motion"] video[src*="e2e-still.live.mov"]')(mod);
+    },
+  },
+  {
+    // `still` is the opt-out: the same slide, with nothing playing over it.
+    type: 'fullscreen-photo', name: 'live-photos-still-holds', kind: 'networked', stubKey: 'backgrounds',
+    stubBody: [{ url: TINY_GIF, type: 'image', liveUrl: '/api/backgrounds/serve?file=e2e-still.live.mov&mt=e2e-token' }],
+    config: { livePhotos: 'still' },
+    expect: async (mod) => {
+      await expect(mod.locator('img').first()).toHaveAttribute('src', /^data:image\/gif/);
+      await count('video', 0)(mod);
+    },
   },
 ];

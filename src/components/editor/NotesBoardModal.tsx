@@ -4,10 +4,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { ChevronDown, ChevronRight, MessageSquareText, Pin, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { editorFetch } from '@/lib/editor-fetch';
-import { HubUnreachableError, refusalText } from '@/lib/hub-request';
+import { readRemembered, remember } from '@/lib/device-memory';
+import { refusalText } from '@/lib/hub-request';
 import { displayCache } from '@/lib/display-cache';
 import { FETCH_KEY_REGISTRY, notesUrl } from '@/lib/fetch-keys';
 import {
+  NOTES_CLOCK_TICK_MS,
   NOTES_TTL_MS,
   allNotesUrl,
   createNoteRequest,
@@ -18,9 +20,11 @@ import {
   type NotesPayload,
   type NotesWriteRequest,
 } from '@/lib/notes-client';
+import { useStampedClock } from '@/hooks/useStampedClock';
 import { arrangeNotes, formatNoteAge, goneNotes, isLive, timeLeftParts } from '@/lib/notes-rules';
 import { memberInitials, memberInk } from '@/lib/family-avatar';
-import type { NotePatch } from '@/lib/notes-actions';
+import { deleteNote, repost as repostNote, takeDown as takeDownNote, updateNote, type NotePatch } from '@/lib/notes-actions';
+import { NotesError } from '@/lib/notes-errors';
 import { useDebouncedSave } from '@/hooks/useDebouncedSave';
 import { useFamilyData } from '@/hooks/useFamilyData';
 import { useWriteSession } from '@/hooks/useWriteSession';
@@ -33,13 +37,14 @@ import { MODAL_INPUT_CLASS } from '@/components/ui/input-classes';
 import { useFormattingLocale, useTranslate } from '@/i18n';
 import { useConfirmStore } from '@/stores/confirm-store';
 import { DEFAULT_NOTE_LIFE, NOTE_LIVES, NOTES_LIMITS, type Note, type NoteLife } from '@/types/notes';
+import { NoteDrawingArt } from '@/components/notes/NoteDrawingArt';
 import type { FamilyMember } from '@/types/family';
+import Notice from '@/components/ui/Notice';
+import FieldHint from '@/components/ui/FieldHint';
+import { buildDeleteConfirm } from '@/lib/delete-confirmations';
 
 /** The author this editor last posted as. An empty string is a deliberate Nobody; no key is no pick yet. */
 const AUTHOR_KEY = 'hs-editor-notes-author';
-
-/** Ages and time left move on their own; a write also restamps the clock. */
-const CLOCK_TICK_MS = 30_000;
 
 /** A row's text: quiet until focused, so the board reads as notes and not a form. */
 const ROW_TEXT_CLASS =
@@ -49,22 +54,8 @@ const ROW_TEXT_CLASS =
 const ROW_SELECT_CLASS =
   'max-w-[9rem] truncate rounded-md border border-transparent bg-transparent px-1 py-0.5 text-xs text-hs-text-body hover:border-hs-border-strong focus:outline-none focus:border-hs-border-strong focus:bg-hs-input transition-colors';
 
-function readRememberedAuthor(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return window.localStorage.getItem(AUTHOR_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function rememberAuthor(authorId: string): void {
-  try {
-    window.localStorage.setItem(AUTHOR_KEY, authorId);
-  } catch {
-    /* private mode: the pick just does not stick */
-  }
-}
+const readRememberedAuthor = () => readRemembered(AUTHOR_KEY);
+const rememberAuthor = (authorId: string) => remember(AUTHOR_KEY, authorId);
 
 /** Grow a textarea to its text, so a long note is read whole rather than scrolled. */
 function useAutoHeight(value: string) {
@@ -238,6 +229,12 @@ function NoteRow({ note, members, author, age, left, onSaveText, onPatch, onTake
         </div>
       </div>
 
+      {note.drawing ? (
+        // Drawn on the wall: the picture stands where the words would be and cannot be changed here.
+        <div data-testid="notes-modal-row-drawing" className="h-16 w-[5.5rem] text-hs-text-body" title={t('notesBoardModal.drawing')}>
+          <NoteDrawingArt drawing={note.drawing} label={t('notesBoardModal.drawing')} />
+        </div>
+      ) : (
       <textarea
         ref={textRef}
         rows={1}
@@ -258,6 +255,7 @@ function NoteRow({ note, members, author, age, left, onSaveText, onPatch, onTake
         data-testid="notes-modal-row-text"
         className={ROW_TEXT_CLASS}
       />
+      )}
     </li>
   );
 }
@@ -278,8 +276,10 @@ async function loadBoard(): Promise<Note[] | null> {
  * board is read once when the modal opens; every write answers with it,
  * and writes go out one at a time in the order they were asked for
  * (`useWriteSession`): a pin and an unpin a moment apart must land in that
- * order, or the board keeps the first one. A refused write is followed by
- * a fresh read, so whatever it changed locally does not stand. The canvas
+ * order, or the board keeps the first one. A row's flags, its author, taking
+ * it down, posting it again and deleting it show at once, as the store's own
+ * actions (`lib/notes-actions.ts`) applied to what is shown. A refused write
+ * is followed by a fresh read, so whatever it changed locally does not stand. The canvas
  * preview is handed every copy shown here, so it changes with the click.
  */
 export default function NotesBoardModal({ onClose }: { onClose: () => void }) {
@@ -291,10 +291,6 @@ export default function NotesBoardModal({ onClose }: { onClose: () => void }) {
   const membersById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
 
   const [error, setError] = useState<string | null>(null);
-  // Stamped with every change as well as on the tick: a note taken down a
-  // moment ago carries an expiry of "now", and a clock read before it would
-  // still count it as on the wall.
-  const [now, setNow] = useState(() => new Date());
   const [goneOpen, setGoneOpen] = useState(false);
 
   // ── New note ──
@@ -305,14 +301,17 @@ export default function NotesBoardModal({ onClose }: { onClose: () => void }) {
   const [important, setImportant] = useState(false);
   const draftRef = useRef<HTMLTextAreaElement>(null);
 
-  const saveFailed = t('common.saveError');
+  const saveFailed = tCore('refusals.saveFailed');
 
   const { data: notes, loaded, loadError: loadFailed, write } = useWriteSession<Note[], NotesWriteRequest>({
     initial: [],
     load: loadBoard,
     send: async (request) => ({ data: (await sendNotesWrite(editorFetch, request, saveFailed)).notes }),
     holdMs: NOTES_TTL_MS,
-    onRefused: (e) => setError(e instanceof HubUnreachableError ? t('common.hubUnreachable') : refusalText(e, tCore, 'refusals.notes.failed')),
+    // A change the board no longer allows (the note was deleted on a phone)
+    // is refused here with the hub's own code, and skipped when replayed.
+    tolerates: (e) => e instanceof NotesError,
+    onRefused: (e) => setError(refusalText(e, tCore, 'refusals.saveFailed', 'refusals.hubUnreachable')),
     // A write that went through clears an earlier refusal; the read after
     // a refusal does not, or the message would vanish unread.
     onSaved: () => setError(null),
@@ -324,17 +323,16 @@ export default function NotesBoardModal({ onClose }: { onClose: () => void }) {
   const notesRef = useRef<Note[]>([]);
   notesRef.current = notes;
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
-    return () => clearInterval(id);
-  }, []);
+  // Read afresh with every change as well as on the tick: a note taken down
+  // a moment ago carries an expiry of "now", and a clock read before it would
+  // still count it as on the wall.
+  const now = useStampedClock(NOTES_CLOCK_TICK_MS, notes);
 
   // Every copy shown here is the truth for the canvas preview too, once the
   // hub has answered: the empty board before that is not a board.
   useEffect(() => {
     if (!loaded) return;
     const at = new Date();
-    setNow(at);
     displayCache.replace(notesUrl(), { notes: notes.filter((n) => isLive(n, at)) }, FETCH_KEY_REGISTRY.notes.ttlMs);
   }, [notes, loaded]);
 
@@ -378,7 +376,7 @@ export default function NotesBoardModal({ onClose }: { onClose: () => void }) {
   const saveText = (id: string, text: string) => {
     const current = notesRef.current.find((n) => n.id === id);
     const trimmed = text.trim();
-    if (!current || !trimmed) return;
+    if (!current || !trimmed || current.drawing) return;
     const base = sentTextRef.current.get(id) ?? current.text;
     if (trimmed === base) return;
     sentTextRef.current.set(id, trimmed);
@@ -388,41 +386,35 @@ export default function NotesBoardModal({ onClose }: { onClose: () => void }) {
   };
 
   const patch = (id: string, change: NotePatch) => {
-    // Flags and the author show at once; a new life waits for the server,
-    // which works out the expiry from its own clock.
+    // Flags and the author show at once, through the store's own rule; a new
+    // life waits for the server, which works out the expiry from its own clock.
+    const shown: NotePatch = { ...change };
+    delete shown.life;
+    const at = new Date();
     void write(
-      (ns) => ns.map((n) => {
-        if (n.id !== id) return n;
-        const next: Note = { ...n };
-        if (change.pinned !== undefined) next.pinned = change.pinned;
-        if (change.important !== undefined) next.important = change.important;
-        if (change.authorId !== undefined) {
-          if (change.authorId) next.authorId = change.authorId;
-          else delete next.authorId;
-        }
-        return next;
-      }),
+      Object.keys(shown).length > 0 ? (ns) => updateNote({ notes: ns }, id, shown, at).notes : null,
       updateNoteRequest(id, change),
     );
   };
 
   const takeDown = (id: string) => {
-    void write(null, noteActionRequest(id, 'take-down'));
+    const at = new Date();
+    void write((ns) => takeDownNote({ notes: ns }, id, at).notes, noteActionRequest(id, 'take-down'));
   };
 
   const repost = (id: string) => {
-    void write(null, noteActionRequest(id, 'repost'));
+    const at = new Date();
+    void write((ns) => repostNote({ notes: ns }, id, at).notes, noteActionRequest(id, 'repost'));
   };
 
   const remove = async (id: string) => {
-    const ok = await useConfirmStore.getState().confirm({
-      title: t('notesBoardModal.deleteConfirm.title'),
-      message: t('notesBoardModal.deleteConfirm.message'),
-      confirmLabel: t('notesBoardModal.deleteConfirm.confirmLabel'),
-      variant: 'danger',
-    });
+    const ok = await useConfirmStore.getState().confirm(buildDeleteConfirm({
+      verb: 'delete',
+      question: t('notesBoardModal.deleteConfirm.title'),
+      consequence: t('notesBoardModal.deleteConfirm.message'),
+    }, tCore));
     if (!ok) return;
-    void write(null, deleteNoteRequest(id));
+    void write((ns) => deleteNote({ notes: ns }, id).notes, deleteNoteRequest(id));
   };
 
   const live = useMemo(() => arrangeNotes(notes, now).shown, [notes, now]);
@@ -445,14 +437,10 @@ export default function NotesBoardModal({ onClose }: { onClose: () => void }) {
     >
       <div data-testid="notes-modal" className="flex min-h-0 flex-1 flex-col">
         {loadError && (
-          <div role="alert" className="mx-4 mt-3 rounded-lg border border-hs-danger/30 bg-hs-danger/10 px-3 py-2 text-xs text-hs-danger">
-            {loadError}
-          </div>
+          <Notice tone="danger" role="alert" className="mx-4 mt-3">{loadError}</Notice>
         )}
         {error && (
-          <div role="alert" className="mx-4 mt-3 rounded-lg border border-hs-danger/30 bg-hs-danger/10 px-3 py-2 text-xs text-hs-danger">
-            {error}
-          </div>
+          <Notice tone="danger" role="alert" className="mx-4 mt-3">{error}</Notice>
         )}
 
         {!loaded ? (
@@ -549,7 +537,7 @@ export default function NotesBoardModal({ onClose }: { onClose: () => void }) {
                         note={note}
                         members={members}
                         author={membersById.get(note.authorId ?? '')}
-                        age={formatNoteAge(note.createdAt, now, locale, timezone)}
+                        age={formatNoteAge(note.createdAt, now, locale, timezone, tCore('relativeTime.justNow'))}
                         left={timeLeftText(note)}
                         onSaveText={saveText}
                         onPatch={patch}
@@ -577,7 +565,7 @@ export default function NotesBoardModal({ onClose }: { onClose: () => void }) {
                   </button>
                   {goneOpen && (
                     <div id="notes-modal-gone" className="mt-1.5 space-y-1.5">
-                      <p className="text-[11px] text-hs-text-faint">{t('notesBoardModal.goneHelp')}</p>
+                      <FieldHint>{t('notesBoardModal.goneHelp')}</FieldHint>
                       <ul className="space-y-1">
                         {gone.map((note) => {
                           const author = membersById.get(note.authorId ?? '');
@@ -590,9 +578,18 @@ export default function NotesBoardModal({ onClose }: { onClose: () => void }) {
                             >
                               <AuthorDot member={author} />
                               <span className="sr-only">{author?.name ?? t('notesBoardModal.someone')}</span>
-                              <span className="min-w-0 flex-1 truncate text-sm text-hs-text-muted" title={note.text}>
-                                {note.text}
-                              </span>
+                              {note.drawing ? (
+                                // The picture, not the word: with several gone, it is how to tell which one to bring back.
+                                <span className="min-w-0 flex-1">
+                                  <span data-testid="notes-modal-gone-drawing" className="block h-12 w-16 text-hs-text-muted" title={t('notesBoardModal.drawing')}>
+                                    <NoteDrawingArt drawing={note.drawing} label={t('notesBoardModal.drawing')} />
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="min-w-0 flex-1 truncate text-sm text-hs-text-muted" title={note.text}>
+                                  {note.text}
+                                </span>
+                              )}
                               <Button size="sm" data-testid="notes-modal-repost" onClick={() => repost(note.id)}>
                                 {t('notesBoardModal.postAgain')}
                               </Button>

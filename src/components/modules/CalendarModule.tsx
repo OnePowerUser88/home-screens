@@ -1,11 +1,10 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { addDays, startOfDay, startOfWeek } from 'date-fns';
 import { useTZClock } from '@/hooks/useTZClock';
 import { getThemeTokens } from '@/lib/fullscreen-themes';
 import { DEFAULT_CALENDAR_ACCENT } from '@/lib/calendar-color';
-import { EventDetailOverlay } from './shared/EventDetailOverlay';
 import { CalendarLegend } from './shared/CalendarLegend';
 import { rulesNeedNow, selectCalendarEvents } from '@/lib/calendar-rules';
 import { isEventUpcoming, listViewCutoff, clampRollingWeeks, clampWeeksToShow, isGridView, weekStartsOnFor } from '@/lib/calendar-utils';
@@ -15,12 +14,16 @@ import type { FamilyGroup } from '@/types/family';
 import { calendarStatusView, useFailingSources, type CalendarSetupNeed } from './shared/useFailingSources';
 import { CalendarSetupCard } from './shared/CalendarSetupCard';
 import { useEventTapDetail } from './shared/useEventTapDetail';
+import { calendarRanker } from '@/lib/calendar-order';
+import { useCalendarRecolor } from './shared/useCalendarRecolor';
+import { useWallCalendarKey } from './shared/useWallCalendarKey';
+import { CalendarTapOverlays } from './shared/CalendarTapOverlays';
+import { useWallCalendarAdding } from './shared/useWallCalendarAdding';
 import { DaySheetContext, useDaySheet } from './shared/useDaySheet';
-import { DaySheetOverlay } from './shared/DaySheetOverlay';
 import { useTranslate, useFormattingLocale } from '@/i18n';
 import type { CalendarFetchStatus, CalendarSourceStatus, CalendarConfig, CalendarEvent, CalendarPerson, CalendarViewMode, ModuleStyle, TimeFormat } from '@/types/config';
 import ModuleWrapper from './ModuleWrapper';
-import { TEXT_OPACITY } from '@/lib/constants';
+import { ModuleLoadingState, ModuleNotUpdatingState } from './ModuleStates';
 import type { EventDisplayStyle } from './calendar/support';
 import { DailyView } from './calendar/DailyView';
 import { AgendaView } from './calendar/AgendaView';
@@ -28,12 +31,22 @@ import { WeekView } from './calendar/WeekView';
 import { GridView } from './calendar/grid';
 import { householdTimeFormat } from '@/lib/clock-time';
 import { useDayNotes } from '@/hooks/useDayNotes';
-import { hasDayNoteIn, type DayNotes } from '@/lib/day-notes';
+import { hasDayNoteInWindow, type DayNotes } from '@/lib/day-notes';
 import { wallScrollOn } from '@/lib/wall-scroll-views';
 import { calendarLookAhead, lookAheadReach } from '@/lib/look-ahead';
+import { borrowedViewReach } from '@/lib/calendar-window';
 import { formatDayRange } from '@/i18n/formatters';
 import { useLookAhead } from './shared/useLookAhead';
 import { LookAheadBar, LookAheadContext } from './shared/LookAhead';
+import { useElementBox } from '@/hooks/useElementBox';
+import { CARD_VIEW_BUTTONS } from './calendar/view-buttons';
+import { useWallCalendarSwitch } from './shared/useWallCalendarSwitch';
+import { CalendarSwitchBar } from './shared/CalendarSwitchBar';
+import { WallPersonSheet } from './shared/WallPersonSheet';
+import NotUpdatingBadge from './shared/NotUpdatingBadge';
+import {
+  CALENDAR_CARD_VIEW_ORDER, CARD_SWITCH_MIN_HEIGHT, livePick, offersPersonPicker, personEventCounts, wallPeopleChoices, wallSwitchedConfig, wallViewChoices,
+} from '@/lib/calendar-wall-switch';
 
 interface CalendarModuleProps {
   config: CalendarConfig;
@@ -52,6 +65,10 @@ interface CalendarModuleProps {
   people?: CalendarPerson[];
   /** Family groups, for the color key and the people filter (see buildModuleProps). */
   groups?: FamilyGroup[];
+  /** Calendar order, most wanted first; absent means plain time order (see buildModuleProps). */
+  calendarOrder?: string[];
+  /** The household's own colours for recolouring from the wall; absent means the built-in ones. */
+  swatches?: string[];
   /** Roster fetch state while calendar owners exist; a filtered module holds its events until it settles. */
   peopleState?: 'loading' | 'failed';
   /** Only on a real display (see the registry's `needsInstanceAddress`); the editor preview has none. */
@@ -87,10 +104,40 @@ const VIEW_COMPONENTS: Record<CalendarViewMode, React.ComponentType<{
   rolling: GridView,
 };
 
-export default function CalendarModule({ config, style, events, timezone, timeFormat, calendarStatus, calendarLoading, sourceStatus, calendarSetup, people, groups, peopleState, screenId, moduleId }: CalendarModuleProps) {
+export default function CalendarModule({ config: savedConfig, style, events, timezone, timeFormat, calendarStatus, calendarLoading, sourceStatus, calendarSetup, people, groups, calendarOrder, swatches, peopleState, screenId, moduleId }: CalendarModuleProps) {
   const t = useTranslate('modules');
+  const tCore = useTranslate('core');
   const locale = useFormattingLocale();
   const rawEvents = events ?? EMPTY_EVENTS;
+
+  // On a touch wall the family can borrow another of the views the editor
+  // offered, and show one person, for a minute (useWallCalendarSwitch), on a
+  // card tall enough for the buttons. From here on `config` is the calendar
+  // as it is drawn right now; at rest it is the saved config itself.
+  // The card's own outer height, which is what the editor's note reads
+  // (`mod.size.h`): its padding, border and title all count.
+  const [cardRef, card] = useElementBox<HTMLDivElement>('border');
+  // Measured first: a short card never flashes the buttons before it knows.
+  const tallEnough = card.height > 0 && card.height >= CARD_SWITCH_MIN_HEIGHT;
+  const switchOnWall = wallScrollOn(savedConfig.eventTapDetails === true, screenId, moduleId) && tallEnough;
+  const homeView = savedConfig.viewMode ?? 'daily';
+  const editorSelection = useMemo(
+    () => peopleSelection(savedConfig.peopleFilter, people, groups, peopleState),
+    [savedConfig.peopleFilter, people, groups, peopleState],
+  );
+  const peopleChoices = useMemo(() => wallPeopleChoices(people, groups, editorSelection), [people, groups, editorSelection]);
+  const viewChoices = useMemo(() => wallViewChoices(homeView, savedConfig.wallViews, CALENDAR_CARD_VIEW_ORDER), [homeView, savedConfig.wallViews]);
+  const personOffered = switchOnWall && savedConfig.showOnePerson === true && (offersPersonPicker(peopleChoices) || peopleState === 'loading');
+  const switchShown = switchOnWall && (viewChoices.length > 1 || personOffered);
+  const wall = useWallCalendarSwitch({
+    enabled: switchShown,
+    homeView,
+    views: viewChoices,
+    pick: (pick) => (personOffered ? livePick(pick, peopleChoices) : null),
+  });
+  const config = useMemo(() => wallSwitchedConfig(savedConfig, 'viewMode', wall.borrowed, wall.pick), [savedConfig, wall.borrowed, wall.pick]);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+
   const sourceFilter = config.sourceFilter;
   // Sub-minute ticking only while a slot actually needs it: a stalled
   // countdown ("in 1 minute") or progress bar is visible within a render
@@ -109,7 +156,10 @@ export default function CalendarModule({ config, style, events, timezone, timeFo
   const eventRules = config.eventRules;
   const rulesNow = rulesNeedNow(eventRules) ? now : null;
   // "Show only these people", resolved once per roster change (groups expand to members here).
-  const selection = useMemo(() => peopleSelection(config.peopleFilter, people, groups, peopleState), [config.peopleFilter, people, groups, peopleState]);
+  const selection = useMemo(
+    () => (config.peopleFilter === savedConfig.peopleFilter ? editorSelection : peopleSelection(config.peopleFilter, people, groups, peopleState)),
+    [config.peopleFilter, savedConfig.peopleFilter, editorSelection, people, groups, peopleState],
+  );
   const sourcedEvents = useMemo(
     () => selectCalendarEvents(rawEvents, {
       sourceFilter, peopleSelection: selection, titleFilter: config.titleFilter, eventRules, timezone, now: rulesNow ?? new Date(0),
@@ -136,7 +186,16 @@ export default function CalendarModule({ config, style, events, timezone, timeFo
     return viewDayWindow({ kind: 'week', today: anchor, weekStartsOn });
   }, [viewMode, weekStartsOn, config.daysToShow, config.weeksToShow]);
   const lookStep = useMemo(() => calendarLookAhead({ viewMode, daysToShow: config.daysToShow }), [viewMode, config.daysToShow]);
-  const look = useLookAhead({ step: lookStep, enabled: scroll, today, moduleId, reach: (step) => lookAheadReach(today, step, windowAt) });
+  // A view borrowed from the wall's buttons is fetched like a saved one for as long as it shows.
+  const borrowedReach = useMemo(
+    () => (wall.borrowed === null ? null : borrowedViewReach('calendar', config, today)),
+    [wall.borrowed, config, today],
+  );
+  const look = useLookAhead({
+    step: lookStep, enabled: scroll, today, moduleId,
+    reach: (step) => lookAheadReach(today, step, windowAt),
+    reachNow: borrowedReach,
+  });
   const anchor = look.anchor;
   // A stepped list starts at its first day (the agenda: the first day of that
   // week), past or future, instead of at what is still upcoming now.
@@ -157,6 +216,9 @@ export default function CalendarModule({ config, style, events, timezone, timeFo
     const cutoff = listFrom ?? listViewCutoff(now, keepFinishedToday);
     return sourcedEvents.filter((ev) => isEventUpcoming(ev, cutoff, timezone));
   }, [sourcedEvents, viewMode, now, keepFinishedToday, timezone, listFrom]);
+  // The wall can recolour a calendar from the key's sheet: everything below
+  // draws from these, which carry a colour being tried.
+  const recolor = useCalendarRecolor(allEvents);
   const resolvedTimeFormat = householdTimeFormat(timeFormat, locale);
   // The family's day notes, shared by every calendar; the switch is on unless set off.
   const dayNotes = useDayNotes(config.showDayNotes !== false);
@@ -173,19 +235,28 @@ export default function CalendarModule({ config, style, events, timezone, timeFo
   const viewWindow = useMemo(() => (viewMode === 'agenda' ? null : windowAt(anchor)), [viewMode, windowAt, anchor]);
   const legend = useMemo<LegendRow[]>(() => {
     if (legendPlacement === 'off') return [];
-    return buildLegendRows(allEvents, viewWindow, timezone, { holidays: t('calendar.publicHolidays'), everyone: t('fullscreen-calendar.everyone') }, config.legendMode, people, groups);
-  }, [legendPlacement, viewWindow, allEvents, timezone, t, config.legendMode, people, groups]);
+    // From the painted events, so a colour being tried shows on the key too.
+    return buildLegendRows(recolor.events, viewWindow, timezone, { holidays: t('calendar.publicHolidays'), everyone: t('fullscreen-calendar.everyone') }, config.legendMode, people, groups, calendarOrder);
+  }, [legendPlacement, viewWindow, recolor.events, timezone, t, config.legendMode, people, groups, calendarOrder]);
   // Whether a day the view draws has a note. The agenda lists note days from
   // today for at least a week (AgendaView), so that week is its range here.
   const notesInView = useMemo(() => {
     const from = listFrom ?? today;
     const { start, end } = viewWindow ?? { start: from, end: addDays(from, 7) };
-    const days: Date[] = [];
-    for (let day = start; day < end; day = addDays(day, 1)) days.push(day);
-    return hasDayNoteIn(dayNotes, days);
+    return hasDayNoteInWindow(dayNotes, start, end);
   }, [viewWindow, today, listFrom, dayNotes]);
   const ViewComponent = VIEW_COMPONENTS[viewMode];
   const accentColor = config.accentColor ?? DEFAULT_CALENDAR_ACCENT;
+  const detailTheme = getThemeTokens('charcoal');
+  // On the wall the key opens the Calendars sheet (hide a calendar here,
+  // change its colour). From here on the card draws `shownEvents`: what is
+  // left once the calendars hidden on this wall are dropped.
+  const wallKey = useWallCalendarKey({ legend, recolor, window: viewWindow, timezone, swatches, calendarOrder, theme: detailTheme, accentColor });
+  // As a button the key keeps the card's own ink and no fill of its own.
+  // Its type is a step up from the plain key's small print, since it has to be read to be found.
+  const keyButtonStyle: React.CSSProperties = { background: 'transparent', color: 'inherit', padding: 0, fontSize: '0.75em' };
+  const { visible: dropHidden } = wallKey;
+  const shownEvents = useMemo(() => dropHidden(recolor.events), [dropHidden, recolor.events]);
   const gridEventStyle = config.gridEventStyle;
   const gridEventPillBackground = config.gridEventPillBackground;
   const showEventBackground = config.showEventBackground !== false;
@@ -194,6 +265,8 @@ export default function CalendarModule({ config, style, events, timezone, timeFo
   // Tap-to-open detail: shared delegated-handler hook (see useEventTapDetail).
   // The module renders light-on-dark over a photo background with no theme
   // system, so the overlay uses the Charcoal tokens.
+  // Built only when an order is set, so a household without one sorts as it always did.
+  const rank = useMemo(() => (calendarOrder?.length ? calendarRanker(calendarOrder) : undefined), [calendarOrder]);
   const eventStyle = useMemo<EventDisplayStyle>(() => {
     const gridStyle = gridEventStyle === 'colored' ? 'colored' : 'classic';
     return {
@@ -205,12 +278,23 @@ export default function CalendarModule({ config, style, events, timezone, timeFo
       failingSourceIds,
       tapDetails,
       owners,
+      rank,
     };
-  }, [resolvedTimeFormat, gridEventStyle, gridEventPillBackground, showEventBackground, timezone, failingSourceIds, tapDetails, owners]);
-  const { detailEvent, onRootClick, open: openDetail, close: closeDetail } = useEventTapDetail(allEvents, tapDetails);
+  }, [resolvedTimeFormat, gridEventStyle, gridEventPillBackground, showEventBackground, timezone, failingSourceIds, tapDetails, owners, rank]);
+  const { detailEvent, onRootClick, open: openDetail, close: closeDetail } = useEventTapDetail(shownEvents, tapDetails);
   // "+N more" and the grid day numbers open the whole day (the grid views only).
-  const daySheet = useDaySheet(allEvents, tapDetails);
-  const detailTheme = getThemeTokens('charcoal');
+  // Add, Change and Remove from the wall, once the household turned adding on (S9: the module can say no).
+  const adding = useWallCalendarAdding(tapDetails && config.addEvents !== false);
+  const daySheet = useDaySheet(shownEvents, tapDetails, dayNotes, adding !== null);
+  // The picker's counts: each person's events in what the view shows, before
+  // any one person is picked. Worked out only while the picker is open.
+  const pickerCounts = useMemo(() => {
+    if (!peopleOpen) return new Map<string, number>();
+    const everyone = selectCalendarEvents(rawEvents, {
+      sourceFilter, peopleSelection: editorSelection, titleFilter: config.titleFilter, eventRules, timezone, now: rulesNow ?? new Date(0),
+    });
+    return personEventCounts(everyone, peopleChoices.people, viewWindow ?? windowAt(listFrom ?? anchor), timezone);
+  }, [peopleOpen, rawEvents, sourceFilter, editorSelection, config.titleFilter, eventRules, timezone, rulesNow, peopleChoices, viewWindow, windowAt, listFrom, anchor]);
   // A grid that draws its own title (every Month, and every grid in the
   // modern looks) puts the arrows in it; the other views get a heading row.
   const titledGrid = viewMode === 'month' || ((viewMode === 'multi-week' || viewMode === 'rolling') && (config.gridTheme ?? 'banner') !== 'banner');
@@ -229,7 +313,7 @@ export default function CalendarModule({ config, style, events, timezone, timeFo
   // message (see calendarStatusView).
   const status = calendarStatusView({
     calendarSetup, calendarLoading, calendarStatus, failingSources, hasLiveSource,
-    timezone, timeFormat: resolvedTimeFormat, locale, now, today, t,
+    timezone, timeFormat: resolvedTimeFormat, locale, now, today, t, tCore,
   });
 
   // No calendar picked yet replaces the view with the setup card, unless a
@@ -250,22 +334,14 @@ export default function CalendarModule({ config, style, events, timezone, timeFo
     );
   }
 
-  if (status.kind === 'cantLoad' || status.kind === 'loading') {
-    // Neither is a free day: the first fetch is still out, or it has only
-    // ever failed. Same quiet line, different words.
-    return (
-      <ModuleWrapper style={style}>
-        <div className="flex items-center justify-center h-full" data-testid={status.kind === 'loading' ? 'calendar-loading' : undefined}>
-          <p style={{ fontSize: '0.85em', opacity: TEXT_OPACITY.tertiary }}>
-            {t(status.kind === 'loading' ? 'calendar.loadingEvents' : 'calendar.cantLoadEvents')}
-          </p>
-        </div>
-      </ModuleWrapper>
-    );
-  }
+  // Neither is a free day: the first fetch is still out, or it has only ever
+  // failed. The shared loading state, and the words every card uses for data
+  // that never arrived.
+  if (status.kind === 'loading') return <ModuleLoadingState style={style} message={t('calendar.loadingEvents')} />;
+  if (status.kind === 'cantLoad') return <ModuleNotUpdatingState style={style} />;
 
   return (
-    <ModuleWrapper style={style}>
+    <ModuleWrapper style={style} cardRef={cardRef}>
       <div
         className="h-full flex flex-col relative"
         data-tap-events={tapDetails ? '' : undefined}
@@ -283,34 +359,40 @@ export default function CalendarModule({ config, style, events, timezone, timeFo
             style={{ inset: -style.padding, borderRadius: style.borderRadius, boxShadow: 'inset 0 0 0 2px rgba(245,185,66,0.55)' }}
           />
         )}
-        {status.kind === 'badge' && (
-          <div
-            className="flex items-center gap-1.5 shrink-0 self-start"
-            role="status"
-            data-loud={status.loud ? '' : undefined}
-            style={status.loud
-              ? { fontSize: '0.7em', marginBottom: 6, padding: '0.3em 0.7em', borderRadius: '0.5em', backgroundColor: 'rgba(245,185,66,0.14)' }
-              : { fontSize: '0.6em', marginBottom: 4 }}
-          >
-            <span className="rounded-full shrink-0" style={{ width: '0.7em', height: '0.7em', backgroundColor: status.loud ? '#f5b942' : '#d9a441' }} aria-hidden="true" />
-            <span style={{ color: status.loud ? '#f5b942' : '#d9a441', fontWeight: 600 }}>{status.text}</span>
-          </div>
-        )}
+        {status.kind === 'badge' && <NotUpdatingBadge text={status.text} loud={status.loud} />}
         {legendPlacement === 'header' && (
           <CalendarLegend
             rows={legend}
             label={t('calendar.legendLabel')}
             failingIds={failingSourceIds}
+            {...wallKey.keyProps}
             // maxHeight ≈ two wrapped rows: in a small module an unbounded
             // legend (8+ sources) could starve the flex-1 view area to zero.
-            style={{ flexShrink: 0, fontSize: '0.6em', opacity: 0.85, marginBottom: 6, maxHeight: '3.4em', overflow: 'hidden' }}
+            clipLines={2}
+            style={wallKey.active
+              ? { flexShrink: 0, opacity: 0.85, marginBottom: 6, ...keyButtonStyle }
+              : { flexShrink: 0, fontSize: '0.6em', opacity: 0.85, marginBottom: 6, maxHeight: '3.4em', overflow: 'hidden' }}
           />
         )}
         {!titledGrid && <LookAheadBar look={look} dates={lookDates} shortDates={lookShortDates} accent={accentColor} datesOnly={spansWeeks} />}
+        {switchShown && (
+          <CalendarSwitchBar
+            look="card"
+            views={viewChoices.map((view) => ({ value: view, label: t(CARD_VIEW_BUTTONS[view].labelKey), icon: CARD_VIEW_BUTTONS[view].icon }))}
+            current={wall.view}
+            onView={wall.showView}
+            people={personOffered ? peopleChoices : null}
+            pick={wall.pick}
+            pending={peopleState === 'loading'}
+            onOpenPeople={() => setPeopleOpen(true)}
+            onClearPerson={() => wall.showPick(null)}
+            style={{ marginBottom: '0.5em' }}
+          />
+        )}
         <div className="flex-1 min-h-0">
           <DaySheetContext.Provider value={daySheet.opener}>
             <LookAheadContext.Provider value={lookContext}>
-              <ViewComponent events={allEvents} config={config} style={style} today={today} now={now} anchor={listFrom ?? anchor} stepped={look.away} accentColor={accentColor} eventStyle={eventStyle} dayNotes={dayNotes} scroll={scroll} />
+              <ViewComponent events={shownEvents} config={config} style={style} today={today} now={now} anchor={listFrom ?? anchor} stepped={look.away} accentColor={accentColor} eventStyle={eventStyle} dayNotes={dayNotes} scroll={scroll} />
             </LookAheadContext.Provider>
           </DaySheetContext.Provider>
         </div>
@@ -319,41 +401,48 @@ export default function CalendarModule({ config, style, events, timezone, timeFo
             rows={legend}
             label={t('calendar.legendLabel')}
             failingIds={failingSourceIds}
+            {...wallKey.keyProps}
             // maxHeight ≈ two wrapped rows: in a small module an unbounded
             // legend (8+ sources) could starve the flex-1 view area to zero.
-            style={{ flexShrink: 0, fontSize: '0.6em', opacity: 0.85, marginTop: 4, paddingTop: 6, borderTop: '1px solid rgba(128,128,128,0.35)', maxHeight: '3.4em', overflow: 'hidden' }}
+            clipLines={2}
+            style={wallKey.active
+              ? { flexShrink: 0, opacity: 0.85, marginTop: 4, paddingTop: 6, borderTop: '1px solid rgba(128,128,128,0.35)', ...keyButtonStyle }
+              : { flexShrink: 0, fontSize: '0.6em', opacity: 0.85, marginTop: 4, paddingTop: 6, borderTop: '1px solid rgba(128,128,128,0.35)', maxHeight: '3.4em', overflow: 'hidden' }}
           />
         )}
       </div>
-      {/* Before the event detail, so a detail opened from one of its rows
-          portals in after it and draws on top. */}
-      {daySheet.day && (
-        <DaySheetOverlay
-          date={daySheet.day.date}
-          events={daySheet.day.events}
-          variant={config.eventTapStyle ?? 'sheet'}
+      <CalendarTapOverlays
+        daySheet={daySheet}
+        tapDetails={tapDetails}
+        detailEvent={detailEvent}
+        openDetail={openDetail}
+        closeDetail={closeDetail}
+        owners={owners}
+        variant={config.eventTapStyle ?? 'sheet'}
+        theme={detailTheme}
+        accentColor={accentColor}
+        colorFor={(ev) => ev.calendarColor ?? accentColor}
+        detailAccentFor={(ev) => ev.calendarColor ?? accentColor}
+        timeFormat={resolvedTimeFormat}
+        timezone={timezone}
+        now={now}
+        adding={adding}
+      />
+      {peopleOpen && personOffered && (
+        <WallPersonSheet
+          choices={peopleChoices}
+          current={wall.pick}
+          counts={pickerCounts}
           theme={detailTheme}
           accentColor={accentColor}
-          colorFor={(ev) => ev.calendarColor ?? accentColor}
-          timeFormat={resolvedTimeFormat}
-          timezone={timezone}
-          paused={detailEvent != null}
-          onOpenEvent={openDetail}
-          onClose={daySheet.close}
+          onPick={(pick) => {
+            wall.showPick(pick);
+            setPeopleOpen(false);
+          }}
+          onClose={() => setPeopleOpen(false)}
         />
       )}
-      {tapDetails && detailEvent && (
-        <EventDetailOverlay
-          event={detailEvent}
-          variant={config.eventTapStyle ?? 'sheet'}
-          theme={detailTheme}
-          accentColor={detailEvent.calendarColor ?? accentColor}
-          timeFormat={resolvedTimeFormat}
-          timezone={timezone}
-          now={now}
-          onClose={closeDetail}
-        />
-      )}
+      {wallKey.sheet}
     </ModuleWrapper>
   );
 }

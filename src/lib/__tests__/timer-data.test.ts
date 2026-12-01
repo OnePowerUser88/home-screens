@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   HOLD_AUTO_ADVANCE_MS,
-  SESSION_LINGER_MS,
+  CANCELLED_LINGER_MS,
+  TIMES_UP_HOLD_MS,
   addMinute,
   advanceStep,
   cancelSession,
@@ -99,10 +100,10 @@ describe('materializeSession', () => {
     const done = materializeSession(s, capEnd + 1)!;
     expect(done.status).toBe('done');
     expect(done.completedAt).toBe(capEnd);
-    expect(materializeSession(s, capEnd + SESSION_LINGER_MS + 1)).toBeNull();
+    expect(materializeSession(s, capEnd + TIMES_UP_HOLD_MS + 1)).toBeNull();
   });
 
-  it('completes when past the last step and expires after the linger window', () => {
+  it('completes when past the last step and stays until the Time\'s up hold runs out', () => {
     const s = start({
       steps: [{ id: 'only', label: 'x', icon: '⏱️', durationSec: 60 }],
     });
@@ -110,7 +111,9 @@ describe('materializeSession', () => {
     expect(done.status).toBe('done');
     expect(done.completedAt).toBe(T0 + 60_000);
 
-    expect(materializeSession(s, T0 + 60_000 + SESSION_LINGER_MS + 1)).toBeNull();
+    // "Time's up!" stays well past the old 15 s, until its own hold runs out.
+    expect(materializeSession(s, T0 + 60_000 + 5 * 60_000)!.status).toBe('done');
+    expect(materializeSession(s, T0 + 60_000 + TIMES_UP_HOLD_MS + 1)).toBeNull();
   });
 
   it('freezes the countdown while paused but still advances pre-pause elapsed steps', () => {
@@ -171,34 +174,53 @@ describe('advanceStep', () => {
 });
 
 describe('addMinute', () => {
-  it('extends a mid-countdown step by exactly 60s', () => {
-    // 40s into the 300s first step: plain shift, no revive clamp.
+  it('grows the step itself, so a dial drawn against it grows too', () => {
+    // 40s into the 300s first step. The start stays put and the step becomes
+    // 360s, which is what lets a five minute ring redraw as a six minute one
+    // instead of sitting full while the extra minute runs off.
     const extended = addMinute(start(), T0 + 40_000);
-    expect(extended.stepStartedAt).toBe(T0 + 60_000);
+    expect(extended.stepStartedAt).toBe(T0);
+    expect(extended.steps[0].durationSec).toBe(360);
+    const m = materializeSession(extended, T0 + 40_000)!;
+    expect(m.steps[0].durationSec * 1000 - (T0 + 40_000 - m.stepStartedAt)).toBe(320_000);
   });
 
   it('revives an awaiting-tap hold with a full 60s regardless of overshoot', () => {
     const s = start({
       steps: [{ id: 'a', label: 'x', icon: '⏱️', durationSec: 60, waitForTap: true }],
     });
-    // Held 5 minutes — a plain += 60s would leave it still held (dead button).
+    // Held 5 minutes — a plain +60s would leave it still held (dead button).
     const now = T0 + 360_000;
     expect(materializeSession(s, now)!.awaitingTap).toBe(true);
 
     const extended = addMinute(s, now);
     const m = materializeSession(extended, now)!;
     expect(m.awaitingTap).toBe(false);
-    // Anchored so exactly 60s remain from now.
-    expect(m.stepStartedAt).toBe(now - 60_000 + 60_000);
+    // Exactly 60s left from now, carried by the step's length rather than a
+    // slid start, so the dial reads a whole minute rather than a sliver.
+    expect(m.steps[0].durationSec * 1000 - (now - m.stepStartedAt)).toBe(60_000);
   });
 });
 
 describe('cancelSession', () => {
-  it('marks cancelled with completedAt and expires like done', () => {
+  it('marks cancelled with completedAt and expires after a short linger', () => {
     const s = cancelSession(start(), T0 + 5000);
     expect(s.status).toBe('cancelled');
     expect(materializeSession(s, T0 + 6000)!.status).toBe('cancelled');
-    expect(materializeSession(s, T0 + 5000 + SESSION_LINGER_MS + 1)).toBeNull();
+    expect(materializeSession(s, T0 + 5000 + CANCELLED_LINGER_MS + 1)).toBeNull();
+  });
+});
+
+describe('cancelSession on a finished timer', () => {
+  it('ends "Time\'s up!" everywhere: a done session becomes cancelled', () => {
+    const s = start({ steps: [{ id: 'only', label: 'x', icon: '⏱️', durationSec: 60 }] });
+    const done = materializeSession(s, T0 + 70_000)!;
+    const { awaitingTap, ...raw } = done;
+    void awaitingTap;
+    const ended = cancelSession(raw, T0 + 80_000);
+    expect(ended.status).toBe('cancelled');
+    expect(ended.completedAt).toBe(T0 + 80_000);
+    expect(cancelSession(ended, T0 + 90_000)).toBe(ended);
   });
 });
 

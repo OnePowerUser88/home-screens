@@ -3,8 +3,9 @@
 import type { MealSlotType } from '@/types/config';
 import { SLOT_ORDER, SLOT_META, getMealSlotLabelKey } from '@/lib/meal-constants';
 import { useTranslate } from '@/i18n';
-import { SECTION_HEADING_STYLE } from './meals-shared';
+import { Check } from 'lucide-react';
 import { withAlpha } from '@/lib/hex-color';
+import { SECTION_HEADING } from './remote-styles';
 
 interface MealsSettingsSlotsSectionProps {
   enabledSlots: MealSlotType[];
@@ -20,7 +21,7 @@ export default function MealsSettingsSlotsSection({ enabledSlots, onToggleSlot }
 
   return (
     <section style={{ marginBottom: 24 }}>
-      <h4 style={SECTION_HEADING_STYLE}>
+      <h4 style={SECTION_HEADING}>
         {t('mealsSettings.slots.heading')}
       </h4>
       <p style={{ fontSize: 12, color: 'var(--hs-text-faint)', margin: '0 0 12px' }}>
@@ -36,6 +37,7 @@ export default function MealsSettingsSlotsSection({ enabledSlots, onToggleSlot }
               key={slot}
               type="button"
               onClick={() => onToggleSlot(slot)}
+              className="press-scale"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -72,11 +74,7 @@ export default function MealsSettingsSlotsSection({ enabledSlots, onToggleSlot }
                   flexShrink: 0,
                 }}
               >
-                {isEnabled && (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                )}
+                {isEnabled && <Check size={12} strokeWidth={3} aria-hidden="true" />}
               </div>
               <span style={{ flex: 1, fontSize: 15, fontWeight: 600, color: 'var(--hs-text-primary)' }}>
                 {slotLabel}

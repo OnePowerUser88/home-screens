@@ -10,9 +10,13 @@ import { useAuthImageState } from '@/components/display/useAuthImage';
 import MealPhotoBackdrop from './MealPhotoBackdrop';
 import type { FullscreenMealPlannerConfig, SavedMeal } from '@/types/config';
 import type { ModuleStyle } from '@/types/config';
-import { DEFAULT_ACCENT_COLOR, resolveMealWithEntry, getNextPlannedMeal, currentMealSlot, mealDayLead, fromISODate, toISODate } from '@/lib/meal-constants';
+import { DEFAULT_ACCENT_COLOR, resolveMealWithEntry, getNextPlannedMeal, currentMealSlot, mealDayLead, fromISODate, planHasDrawnMeal, toISODate } from '@/lib/meal-constants';
+import FamilyEmptyState from '../FamilyEmptyState';
+import { ModuleLoadingState } from '../ModuleStates';
+import { fullscreenStateStyle } from '../shared/FullscreenStateShell';
+import { FullscreenStateContext } from '../shared/fullscreen-state-context';
 import { mealLookAhead } from '@/lib/look-ahead';
-import type { MealPlannerViewProps } from './meal-planner-utils';
+import { EMPTY_STATE_PX, px, type MealPlannerViewProps } from './meal-planner-utils';
 import WeekView from './WeekView';
 import TodayView from './TodayView';
 import MenuBoardView from './MenuBoardView';
@@ -20,15 +24,16 @@ import NextMealView from './NextMealView';
 import RecipeView from './RecipeView';
 import GroceryView from './GroceryView';
 import RecipeBookView from './RecipeBookView';
-import { MealRecipeContext } from '../shared/MealRecipeContext';
+import { MealRecipeScope } from '../shared/MealRecipeScope';
 import { useMealWeek, useWallMeals } from '../shared/useWallMeals';
+import { MealVotesScope } from '@/components/meals/meal-votes';
 import { useLookAhead } from '../shared/useLookAhead';
 import { useWallRecipeBook } from '../shared/recipe-book/useWallRecipeBook';
 import { recipeBookSource } from '@/lib/meal-recipe-book';
 import { UI_SANS_STACK } from '@/lib/font-registry';
 import { useTranslate } from '@/i18n';
 import { heldPulseKeyframes } from '@/lib/held-pulse';
-import { mealieWords } from '../shared/mealie-problem';
+import { mealieTitleKey, mealieWords } from '../shared/mealie-problem';
 
 // The now dot's blink, redrawn 12 times a second rather than on every refresh.
 const NOW_DOT_PULSE_KEYFRAMES = heldPulseKeyframes('fmpPulse', { rest: 1, peak: 0.3, periodMs: 2000 });
@@ -44,18 +49,19 @@ interface FullscreenMealPlannerModuleProps {
 
 export default function FullscreenMealPlannerModule({
   config,
-  style: _style,
+  style,
   timezone,
   fullscreenTheme,
   screenId,
   moduleId,
 }: FullscreenMealPlannerModuleProps) {
   const t = useTranslate('modules');
+  const tCore = useTranslate('core');
   const view = config.view ?? 'week';
   // ── Data fetching ──
   const {
     data, error, now, todayISO, nowMinutes, settings, timeFormat, savedMeals, fullPlan, plan,
-    mealie, grocery, interactive, recipeTapMode, recipeContext,
+    mealie, grocery, interactive, recipeTapMode, recipeContext, familyRatings,
   } = useWallMeals({ moduleType: 'fullscreen-meal-planner', view, timezone, theme: config.theme ?? fullscreenTheme, config, screenId, moduleId });
   // The Week view steps a week at a time on a touch wall and draws the week
   // stepped to; today's meal and every other view stay on this week.
@@ -81,6 +87,11 @@ export default function FullscreenMealPlannerModule({
   const landscape = dims.w > dims.h;
 
   const slots = settings.enabledSlots;
+  // The card's rule for a plan with nothing in it (`planHasDrawnMeal`). Week
+  // says so per week, and the recipe, grocery and recipe book views draw
+  // their own; the rest show the card's empty state.
+  const planEmpty = (view === 'today' || view === 'next-meal' || view === 'menu-board')
+    && data !== null && !planHasDrawnMeal(fullPlan, slots, savedMeals);
   const defaultTimes = settings.defaultSlotTimes;
 
   // Today's meal being served now, by its serving time (`currentMealSlot`).
@@ -142,21 +153,29 @@ export default function FullscreenMealPlannerModule({
     return { mealCount: count, textLength: length };
   }, [view, todayISO, nowMinutes, fullPlan, plan, shownWeek, savedMeals, slots, defaultTimes, next]);
 
-  // Next Meal over the dish's photo: the backdrop and the light text only
+  // Next meal over the dish's photo: the backdrop and the light text only
   // once the photo is in, never light text on the theme's own background.
   const showEmoji = config.showEmoji ?? true;
   const backdrop = useAuthImageState(mealPhotoSrc(showEmoji ? next?.meal ?? null : null, 'full'));
   const backdropUrl = backdrop.status === 'ready' ? backdrop.url : undefined;
 
+  // A recipe's first vote adds its stars row; refit for that, not for each change of score.
+  const ratingLayout = useMemo(
+    () => (config.showFamilyRatings === false ? '' : [...new Set(familyRatings.map((vote) => vote.mealId))].sort().join('|')),
+    [config.showFamilyRatings, familyRatings],
+  );
   const stackRef = useRef<HTMLDivElement>(null);
   const { factor: fit, settled: fitSettled } = useFitScale(stackRef, [
     view, config.typographySize, config.density, dims.w, dims.h,
-    config.showEmoji, config.showPrepTime, config.showTags, config.showDifficulty, config.showTitle,
-    slots.length, mealCount, textLength,
+    config.showEmoji, config.showPrepTime, config.showTags, config.showDifficulty, config.showTitle, config.showFamilyRatings,
+    slots.length, mealCount, textLength, ratingLayout,
     // Another week has its own meals, and the heading changes with it.
     shownWeek.weekDates[0],
     // The backdrop takes the big picture out of the stack, which frees room.
     !!backdropUrl,
+    // The stack is only drawn once the plan is in. A day with nothing planned
+    // changes none of the counts above, so without this the fit never ran on it.
+    data !== null,
   ], view !== 'recipes'); // The recipe book scrolls; shrinking it to fit would only make it unreadable.
   const s = bu * typoMul * fit;
 
@@ -229,23 +248,32 @@ export default function FullscreenMealPlannerModule({
       {mealie.state === 'unreachable' && view !== 'grocery' && view !== 'recipes' ? (
         // The plan is in Mealie and Mealie never answered: say so rather than
         // "nothing planned", which would be wrong.
-        <div
-          data-testid="fmp-mealie-unreachable"
-          style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: s * 1.5, textAlign: 'center', padding: pad }}
-        >
-          <span style={{ fontSize: s * 10, lineHeight: 1, opacity: 0.3 }}>&#127869;</span>
-          <span style={{ fontFamily: headerFont, fontSize: s * 4, lineHeight: 1.1, color: 'var(--fmp-text)' }}>{t(`meal-planner.${mealieWords(mealie.problem)}`)}</span>
-          <span style={{ fontSize: s * 2, color: 'var(--fmp-text-3)', maxWidth: '80%', lineHeight: 1.3 }}>{t(`meal-planner.${mealieWords(mealie.problem)}Hint`)}</span>
+        <div data-testid="fmp-mealie-unreachable" style={{ flex: 1, display: 'flex', color: 'var(--fmp-text-2)' }}>
+          <FamilyEmptyState
+            icon={<>&#127869;</>}
+            title={tCore(mealieTitleKey(mealieWords(mealie.problem)))}
+            hint={t(`meal-planner.${mealieWords(mealie.problem)}Hint`)}
+            fontSize={px(s, EMPTY_STATE_PX)}
+          />
         </div>
       ) : data === null ? (
         // Until the first answer the plan is unknown, not empty: the views
         // would say "No meals planned" on every load of a slow Pi.
-        <div
-          data-testid={error ? 'module-not-updating' : 'fmp-loading'}
-          aria-live="polite"
-          style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--fmp-text-2)', fontSize: s * 2.2, textAlign: 'center', padding: pad }}
-        >
-          {t(error ? 'common.notUpdating' : 'meal-planner.loading')}
+        <div style={{ flex: 1, minHeight: 0 }}>
+          <FullscreenStateContext.Provider value>
+            <ModuleLoadingState style={fullscreenStateStyle(style, theme, dims)} message={t('meal-planner.loading')} error={error} />
+          </FullscreenStateContext.Provider>
+        </div>
+      ) : planEmpty ? (
+        // Nothing planned anywhere: the card's words and the phone's address,
+        // not a bare line.
+        <div data-testid="fmp-plan-empty" style={{ flex: 1, display: 'flex', color: 'var(--fmp-text-2)' }}>
+          <FamilyEmptyState
+            icon={<>&#127869;</>}
+            title={t('meal-planner.noMealsPlannedYet')}
+            hint={t('meal-planner.planFromPhoneHint')}
+            fontSize={px(s, EMPTY_STATE_PX)}
+          />
         </div>
       ) : (
         <div
@@ -264,7 +292,8 @@ export default function FullscreenMealPlannerModule({
             position: 'relative',
           }}
         >
-          <MealRecipeContext.Provider value={recipeContext}>
+          <MealVotesScope votes={familyRatings}>
+          <MealRecipeScope value={recipeContext}>
           {view === 'week' && <WeekView {...viewProps} plan={shownWeek.plan} weekDates={shownWeek.weekDates} look={look} />}
           {/* The whole plan: late in the evening Today shows tomorrow, which
               can be in next week. */}
@@ -273,9 +302,10 @@ export default function FullscreenMealPlannerModule({
           {view === 'next-meal' && <NextMealView {...viewProps} next={next} />}
           {/* Like Next meal, the whole plan: late in the evening it is tomorrow's. */}
           {view === 'recipe' && <RecipeView {...viewProps} plan={fullPlan} />}
-          {view === 'grocery' && <GroceryView {...viewProps} grocery={grocery} tappable={interactive} accent={accent} />}
+          {view === 'grocery' && <GroceryView {...viewProps} grocery={grocery} tappable={interactive} accent={accent} theme={theme} />}
           {view === 'recipes' && <RecipeBookView {...viewProps} book={book} />}
-          </MealRecipeContext.Provider>
+          </MealRecipeScope>
+          </MealVotesScope>
         </div>
       )}
     </div>

@@ -46,6 +46,21 @@ export function ticketsAfterRedeeming(balance: number, reward: RewardDefinition)
   return Math.max(0, balance - reward.cost);
 }
 
+/**
+ * What redeeming `reward` does to the person's savings goal, for the line the
+ * confirm sheets add: it is the goal (so the goal is cleared), it leaves the
+ * goal out of reach by `stillNeeded`, or nothing worth saying (no goal, or
+ * the goal is still affordable afterwards). Each surface has its own words.
+ */
+export type RedeemGoalEffect = { kind: 'clears' } | { kind: 'further'; stillNeeded: number } | null;
+
+export function redeemGoalEffect(balance: number, reward: RewardDefinition, goal: RewardDefinition | null): RedeemGoalEffect {
+  if (!goal) return null;
+  if (goal.id === reward.id) return { kind: 'clears' };
+  const stillNeeded = ticketsStillNeeded(ticketsAfterRedeeming(balance, reward), goal);
+  return stillNeeded > 0 ? { kind: 'further', stillNeeded } : null;
+}
+
 // ── Savings goal ─────────────────────────────────────────────────────
 
 /** Each person's chosen reward to save toward, by member id. */
@@ -209,4 +224,35 @@ export async function requestRedemption(
   const outcome = classifyRedeemAnswer({ status: res.status, body, recentRedemptions, rewardId, memberId, now });
   const carriesNumbers = outcome === 'redeemed' || (res.status === 409 && body?.reason === MOVED_REASON);
   return { outcome, numbers: carriesNumbers && body ? { balances: body.balances, redemptions: body.redemptions, goals: body.goals } : null };
+}
+
+/** What a rewards store needs to know about a person to decide whether to list them. */
+export interface ShopperFacts {
+  /** Chore assignments across the week; zero means no chores at all this week. */
+  weekAssigned: number;
+  rewardBalance: number;
+}
+
+/**
+ * Who a rewards store on the wall lists, and in what order: the people with
+ * chores this week first, then anyone else who holds tickets or has a reward
+ * on record. A grown-up with none of those is left off, so a store never opens
+ * on someone with nothing to spend. Order within each group is family order.
+ * When nobody qualifies (a household just starting), everyone is listed.
+ */
+export function storeMembers<M extends { id: string }>(
+  members: readonly M[],
+  facts: ReadonlyMap<string, ShopperFacts>,
+  redemptions: readonly Pick<RewardRedemption, 'memberId'>[],
+): M[] {
+  const redeemed = new Set(redemptions.map((r) => r.memberId));
+  const doers: M[] = [];
+  const holders: M[] = [];
+  for (const member of members) {
+    const f = facts.get(member.id);
+    if (f && f.weekAssigned > 0) doers.push(member);
+    else if ((f && f.rewardBalance !== 0) || redeemed.has(member.id)) holders.push(member);
+  }
+  const listed = [...doers, ...holders];
+  return listed.length > 0 ? listed : [...members];
 }

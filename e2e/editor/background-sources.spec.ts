@@ -3,6 +3,7 @@ import type { APIRequestContext, Page, Route } from '@playwright/test';
 import { getConfig, putConfig } from '../helpers/api';
 import { baseConfig } from '../helpers/config-fixtures';
 import { autosaved } from '../helpers/editor';
+import { removeFolder, seedImage } from '../helpers/library';
 import { stubModuleData } from '../helpers/stubs';
 
 /**
@@ -14,7 +15,6 @@ import { stubModuleData } from '../helpers/stubs';
 
 const TINY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-const TINY_PNG_BYTES = Buffer.from(TINY_PNG.split(',')[1], 'base64');
 const ALBUM_ID = 'a1b2c3d4';
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -29,13 +29,6 @@ async function seedSecrets(request: APIRequestContext) {
     const res = await request.put('/api/secrets', { data: { key, value } });
     expect(res.ok()).toBe(true);
   }
-}
-
-async function seedImage(request: APIRequestContext, directory: string, name: string): Promise<void> {
-  const res = await request.post('/api/backgrounds', {
-    multipart: { directory, file: { name, mimeType: 'image/png', buffer: TINY_PNG_BYTES } },
-  });
-  expect(res.ok()).toBe(true);
 }
 
 /** A reachable Immich with one album and one named person, and a browse page per collection. */
@@ -84,7 +77,7 @@ test.describe('rotation sources', () => {
     await page.route('**/api/photo-source/media*', (route) => json(route, []));
     await openSources(page, request);
 
-    await autosaved(page, async () => page.getByRole('checkbox', { name: 'Library' }).check());
+    await autosaved(page, async () => page.getByRole('checkbox', { name: 'Pictures & videos' }).check());
     await autosaved(page, async () => page.getByTestId('library-mode-pictures').click());
     expect((await rotationOf(request)).sources).toEqual([{ kind: 'library', folder: '', pictures: [] }]);
     await expect(page.getByTestId('source-note-library')).toHaveText('Pick some pictures');
@@ -119,7 +112,36 @@ test.describe('rotation sources', () => {
     expect((await rotationOf(request)).sources).toEqual([{ kind: 'library', folder: '' }]);
 
     await putConfig(request, baseConfig());
-    await request.delete('/api/backgrounds/directories', { data: { path: folder } }).catch(() => {});
+    await removeFolder(request, folder);
+  });
+
+  test('Paintings: filters are added one by one, counted, and taken away again', async ({ page, request }) => {
+    await stubModuleData(page, { blockExternal: true });
+    await openSources(page, request);
+
+    await autosaved(page, async () => page.getByRole('checkbox', { name: 'Paintings from museums' }).check());
+    expect((await rotationOf(request)).sources).toEqual([{ kind: 'art' }]);
+    await expect(page.getByLabel('Artist', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('art-count')).toHaveText('3200 paintings match');
+    await expect(page.getByTestId('photo-source-preview')).toBeVisible();
+
+    const narrow = page.getByRole('combobox', { name: 'Narrow down' });
+    await narrow.selectOption('genre');
+    // Only the subjects the collection is made of.
+    await expect(page.getByRole('combobox', { name: 'Subject' }).getByRole('option')).toHaveText(['Choose…', 'Famous paintings', 'Landscapes', 'Seascapes', 'Cityscapes', 'Still life']);
+    await autosaved(page, async () => { await page.getByRole('combobox', { name: 'Subject' }).selectOption('seascape'); });
+    expect((await rotationOf(request)).sources).toEqual([{ kind: 'art', genre: 'seascape' }]);
+
+    await narrow.selectOption('period');
+    await autosaved(page, async () => page.getByLabel('From year').fill('1600'));
+    await autosaved(page, async () => page.getByLabel('To year').fill('1800'));
+    expect((await rotationOf(request)).sources).toEqual([{ kind: 'art', genre: 'seascape', fromYear: 1600, toYear: 1800 }]);
+
+    await autosaved(page, async () => page.getByRole('button', { name: 'Remove filter: Subject' }).click());
+    await autosaved(page, async () => page.getByRole('button', { name: 'Remove filter: Period' }).click());
+    expect((await rotationOf(request)).sources).toEqual([{ kind: 'art' }]);
+
+    await putConfig(request, baseConfig());
   });
 
   test('Immich: any-of filters, a person left out, then photos picked one by one', async ({ page, request }) => {

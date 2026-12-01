@@ -9,11 +9,16 @@ import ViewSelect from '@/components/editor/ViewSelect';
 import { useModuleConfig } from '@/hooks/useModuleConfig';
 import { DEFAULT_CALENDAR_ACCENT } from '@/lib/calendar-color';
 import type { ModuleInstance, MultiMonthTodayStyle } from '@/types/config';
+import { useWeekStartOptions } from './option-hooks';
+import { CalendarSourceFilter, useCalendarSources } from './CalendarSourceFilter';
+import { AddEventsToggle, CalendarGroup } from './CalendarSettingsGroups';
 
 export function MultiMonthConfigSection({ mod, screenId }: { mod: ModuleInstance; screenId: string }) {
   const t = useTranslate('editor');
-  const tCore = useTranslate('core');
-  const { config: c, set } = useModuleConfig<{ view?: string; monthCount?: number; startDay?: string; showWeekNumbers?: boolean; highlightWeekends?: boolean; showAdjacentDays?: boolean; showCurrentMonthLabel?: boolean; todayStyle?: MultiMonthTodayStyle; accentColor?: string; fitToBox?: boolean }>(mod, screenId);
+  const { config: c, set } = useModuleConfig<{ view?: string; monthCount?: number; startDay?: string; showWeekNumbers?: boolean; highlightWeekends?: boolean; showAdjacentDays?: boolean; showCurrentMonthLabel?: boolean; todayStyle?: MultiMonthTodayStyle; accentColor?: string; fitToBox?: boolean; showEventMarks?: boolean; eventTapDetails?: boolean; addEvents?: boolean; sourceFilter?: string[]; showDayNotes?: boolean }>(mod, screenId);
+  // The Calendar card's own source list and wording: the same calendars, named the same way.
+  const { availableSources } = useCalendarSources('configSections.calendar');
+  const usesEvents = c.showEventMarks === true || c.eventTapDetails === true;
 
   const TODAY_STYLE_OPTIONS: { value: MultiMonthTodayStyle; label: string }[] = [
     { value: 'filled', label: t('configSections.multi-month.todayFilled') },
@@ -24,10 +29,7 @@ export function MultiMonthConfigSection({ mod, screenId }: { mod: ModuleInstance
     { value: 'none', label: t('configSections.multi-month.todayNone') },
   ];
 
-  const START_DAY_OPTIONS = [
-    { value: 'sunday', label: tCore('days.sunday') },
-    { value: 'monday', label: tCore('days.monday') },
-  ] as const;
+  const START_DAY_OPTIONS = useWeekStartOptions();
 
   return (
     <>
@@ -61,12 +63,46 @@ export function MultiMonthConfigSection({ mod, screenId }: { mod: ModuleInstance
       {(c.todayStyle ?? 'filled') !== 'none' && (
         <ColorPicker
           label={t('configSections.multi-month.accentColor')}
+          swatches="accent"
           value={c.accentColor ?? DEFAULT_CALENDAR_ACCENT}
           onChange={(v) => set({ accentColor: v })}
           defaultValue={DEFAULT_CALENDAR_ACCENT}
           resetLabel={t('common.resetToDefault')}
         />
       )}
+      <CalendarGroup label={t('configSections.multi-month.events')}>
+        <Toggle
+          label={t('configSections.multi-month.showEventMarks')}
+          checked={c.showEventMarks === true}
+          onChange={(v) => set({ showEventMarks: v })}
+          description={t('configSections.multi-month.showEventMarksHint')}
+        />
+        {usesEvents && (
+          <>
+            <CalendarSourceFilter
+              keyPrefix="configSections.calendar"
+              availableSources={availableSources}
+              sourceFilter={c.sourceFilter ?? []}
+              onChange={(next) => set({ sourceFilter: next })}
+            />
+            <Toggle
+              label={t('configSections.calendarDayNotes.label')}
+              checked={c.showDayNotes === true}
+              onChange={(v) => set({ showDayNotes: v })}
+              description={t('configSections.multi-month.showDayNotesHint')}
+            />
+          </>
+        )}
+      </CalendarGroup>
+      <CalendarGroup label={t('configSections.calendarGroups.touch')}>
+        <Toggle
+          label={t('configSections.multi-month.eventTapDetails')}
+          checked={c.eventTapDetails === true}
+          onChange={(v) => set({ eventTapDetails: v })}
+          description={t('configSections.multi-month.eventTapDetailsHint')}
+        />
+        {c.eventTapDetails === true && <AddEventsToggle checked={c.addEvents !== false} onChange={(v) => set({ addEvents: v })} />}
+      </CalendarGroup>
     </>
   );
 }

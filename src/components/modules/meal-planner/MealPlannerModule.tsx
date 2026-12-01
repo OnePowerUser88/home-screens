@@ -15,9 +15,13 @@ import { CompactView } from './CompactView';
 import { ListView } from './ListView';
 import { GroceryView } from './GroceryView';
 import { RecipesView } from './RecipesView';
-import { mealieWords } from '../shared/mealie-problem';
+import { mealieTitleKey, mealieWords } from '../shared/mealie-problem';
 import { MealRecipeContext } from '../shared/MealRecipeContext';
+import { wallPlanDayOpen } from '@/lib/meal-plan-wall';
+import { MealRecipeScope } from '../shared/MealRecipeScope';
 import { useMealWeek, useWallMeals } from '../shared/useWallMeals';
+import { WallRateDinnerButton } from '../shared/MealRatingWall';
+import { MealVotesScope } from '@/components/meals/meal-votes';
 import { useLookAhead } from '../shared/useLookAhead';
 import { LookAheadBar, useLookAheadWords } from '../shared/LookAhead';
 import { useWallRecipeBook } from '../shared/recipe-book/useWallRecipeBook';
@@ -35,11 +39,12 @@ interface MealPlannerModuleProps {
 
 export default function MealPlannerModule({ config, style, timezone, fullscreenTheme, screenId, moduleId }: MealPlannerModuleProps) {
   const t = useTranslate('modules');
+  const tCore = useTranslate('core');
   const locale = useFormattingLocale();
   const view = config.view ?? 'week';
   const {
     data, error, todayISO, nowMinutes, settings, timeFormat, savedMeals, fullPlan,
-    mealie, grocery, interactive, recipeTapMode, recipeContext,
+    mealie, grocery, interactive, recipeTapMode, recipeContext, familyRatings, wallPlan,
   } = useWallMeals({ moduleType: 'meal-planner', view, timezone, theme: fullscreenTheme, config, screenId, moduleId });
   // The Week and List views step a week at a time on a touch wall (the
   // arrows show where taps are on, as the finger scrolling does). They draw
@@ -82,7 +87,9 @@ export default function MealPlannerModule({ config, style, timezone, fullscreenT
     return (
       <ModuleWrapper style={style}>
         <MealRecipeContext.Provider value={recipeContext}>
-          <RecipesView config={config} book={book} fontSize={style.fontSize} interactive={interactive} />
+          <MealVotesScope votes={familyRatings}>
+            <RecipesView config={config} book={book} fontSize={style.fontSize} interactive={interactive} />
+          </MealVotesScope>
         </MealRecipeContext.Provider>
       </ModuleWrapper>
     );
@@ -95,7 +102,7 @@ export default function MealPlannerModule({ config, style, timezone, fullscreenT
       <ModuleWrapper style={style}>
         <FamilyEmptyState
           icon={<>&#127869;</>}
-          title={t(`meal-planner.${mealieWords(mealie.problem)}`)}
+          title={tCore(mealieTitleKey(mealieWords(mealie.problem)))}
           hint={t(`meal-planner.${mealieWords(mealie.problem)}Hint`)}
         />
       </ModuleWrapper>
@@ -125,32 +132,59 @@ export default function MealPlannerModule({ config, style, timezone, fullscreenT
     );
   };
 
-  if (!hasMeals) {
+  // Rate dinner means the last dinner the family sat down to, which on the
+  // first morning of a week nobody has planned yet is last week's: the button
+  // stays under the empty state too, as the full-screen Week keeps it.
+  const rateDinner = interactive && config.showFamilyRatings !== false
+    && <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'flex-end', paddingTop: '0.4em' }}><WallRateDinnerButton size="0.65em" /></div>;
+
+  // Where the wall may plan, a week with nothing on it still draws its days,
+  // each with a plus: the empty state would leave a finger nothing to tap.
+  const plansThisWeek = wallPlan && (view === 'week' || view === 'list')
+    && weekDates.some((date) => wallPlanDayOpen(date, todayISO, settings.weekStartDay));
+  if (!hasMeals && !plansThisWeek) {
+    // Another week with nothing planned is just that, not a wall waiting
+    // to be set up: no "plan from a phone" hint with the hub's address.
+    const empty = (
+      <FamilyEmptyState
+        icon={<>&#127869;</>}
+        title={t(look.away ? 'meal-planner.nothingPlannedThatWeek' : 'meal-planner.noMealsPlannedYet')}
+        hint={look.away ? undefined : t('meal-planner.planFromPhoneHint')}
+      />
+    );
     return (
       <ModuleWrapper style={cardStyle}>
-        {withArrows(
-          // Another week with nothing planned is just that, not a wall waiting
-          // to be set up: no "plan from a phone" hint with the hub's address.
-          <FamilyEmptyState
-            icon={<>&#127869;</>}
-            title={t(look.away ? 'meal-planner.nothingPlannedThatWeek' : 'meal-planner.noMealsPlannedYet')}
-            hint={look.away ? undefined : t('meal-planner.planFromPhoneHint')}
-          />,
-        )}
+        {rateDinner ? (
+          <MealRecipeContext.Provider value={recipeContext}>
+            <MealVotesScope votes={familyRatings}>
+              <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ flex: 1, minHeight: 0 }}>{withArrows(empty)}</div>
+                {rateDinner}
+              </div>
+            </MealVotesScope>
+          </MealRecipeContext.Provider>
+        ) : withArrows(empty)}
       </ModuleWrapper>
     );
   }
 
   return (
     <ModuleWrapper style={cardStyle}>
-      <MealRecipeContext.Provider value={recipeContext}>
+      <MealVotesScope votes={familyRatings}>
+      <MealRecipeScope value={recipeContext}>
+      <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ flex: 1, minHeight: 0 }}>
       {view === 'week' && withArrows(<WeekView config={config} settings={settings} timeFormat={timeFormat} plan={plan} savedMeals={savedMeals} weekDates={weekDates} todayISO={todayISO} recipeTapMode={recipeTapMode} fontSize={style.fontSize} interactive={interactive} />)}
       {/* The whole plan: late in the evening Today shows tomorrow, which can be in next week. */}
       {view === 'today' && <TodayView config={config} settings={settings} timeFormat={timeFormat} plan={fullPlan} savedMeals={savedMeals} todayISO={todayISO} nowMinutes={nowMinutes} recipeTapMode={recipeTapMode} />}
       {view === 'next-meal' && <NextMealView config={config} settings={settings} timeFormat={timeFormat} plan={fullPlan} savedMeals={savedMeals} todayISO={todayISO} nowMinutes={nowMinutes} recipeTapMode={recipeTapMode} />}
       {view === 'compact' && <CompactView config={config} settings={settings} timeFormat={timeFormat} plan={fullPlan} savedMeals={savedMeals} todayISO={todayISO} recipeTapMode={recipeTapMode} />}
       {view === 'list' && withArrows(<ListView config={config} settings={settings} timeFormat={timeFormat} plan={plan} savedMeals={savedMeals} weekDates={weekDates} todayISO={todayISO} recipeTapMode={recipeTapMode} interactive={interactive} fontSize={style.fontSize} />)}
-      </MealRecipeContext.Provider>
+      </div>
+      {rateDinner}
+      </div>
+      </MealRecipeScope>
+      </MealVotesScope>
     </ModuleWrapper>
   );
 }

@@ -25,7 +25,7 @@ export interface VideoLayerProps {
   src: string;
   /** Optional thumbnail (e.g. Immich preview); fetched through useAuthImage. */
   posterSrc?: string;
-  /** Inactive layers pause and detach their src, freeing the decoder. */
+  /** Inactive layers pause and unload their clip, freeing the decoder. */
   active: boolean;
   /** False in the editor preview: poster frame only, never playing. */
   autoPlay: boolean;
@@ -33,6 +33,18 @@ export interface VideoLayerProps {
   /** Default true — unmuted playback additionally needs the kiosk launcher flag. */
   muted?: boolean;
   loop?: boolean;
+  /**
+   * Bump to play the clip again from the top without remounting.
+   *
+   * Remounting is the obvious way to replay and the expensive one: tearing
+   * an element down and building another destroys and recreates a
+   * compositing layer, and every element sampling a backdrop has to
+   * re-sample when the layer tree changes. Seeking a mounted element leaves
+   * the tree alone.
+   */
+  restartSignal?: number;
+  /** The clip has started showing frames. Used to fade a layer in on first play. */
+  onPlaying?: () => void;
   /** Force-advance cap in ms; 0/undefined = uncapped. */
   maxDurationMs?: number;
   /**
@@ -51,6 +63,8 @@ export default function VideoLayer({
   objectFit,
   muted = true,
   loop = false,
+  restartSignal,
+  onPlaying,
   maxDurationMs,
   onEnded,
 }: VideoLayerProps) {
@@ -81,8 +95,13 @@ export default function VideoLayer({
   const finishedRef = useRef(false);
   const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // True only while the element is being emptied on purpose. Whatever it
+  // reports in that moment is about the unloading, not about the clip, and
+  // must not end the slide or arm the stall timer.
+  const releasingRef = useRef(false);
+
   const finish = useCallback(() => {
-    if (finishedRef.current) return;
+    if (finishedRef.current || releasingRef.current) return;
     finishedRef.current = true;
     if (onEndedRef.current) onEndedRef.current();
     else videoRef.current?.pause();
@@ -96,9 +115,68 @@ export default function VideoLayer({
   }, []);
 
   const armStall = useCallback(() => {
-    if (!playingRef.current || finishedRef.current || stallTimerRef.current) return;
+    if (!playingRef.current || finishedRef.current || releasingRef.current || stallTimerRef.current) return;
     stallTimerRef.current = setTimeout(finish, STALL_GRACE_MS);
   }, [finish]);
+
+  // Replay in place. Skipped on the first render so this never fights the
+  // element's own autoplay.
+  //
+  // A replay is a fresh run, so it clears the finished latch and any armed
+  // stall timer. Without that, `finish` has already fired once and returns
+  // early for every later end: the caller never hears the second clip
+  // finish, and on a Live Photo that leaves the clip's last frame sitting
+  // over the still Apple chose. The stall and duration guards hang off the
+  // same latch, so they would be dead for the replay too.
+  // Compared against the last value rather than a once-only flag: under
+  // StrictMode the doubled effect would use the flag up and the second run
+  // would seek on mount, fighting the element's own autoplay.
+  const lastRestart = useRef(restartSignal);
+  useEffect(() => {
+    if (restartSignal === lastRestart.current) return;
+    lastRestart.current = restartSignal;
+    const video = videoRef.current;
+    if (!video || restartSignal === undefined) return;
+    clearStall();
+    finishedRef.current = false;
+    try {
+      video.currentTime = 0;
+      void video.play()?.catch(() => {});
+    } catch {
+      // A seek on an element that has lost its data is not worth a crash;
+      // the slide keeps its still either way.
+    }
+  }, [restartSignal, clearStall]);
+
+  // The element's src is set and taken away here rather than in the markup,
+  // because taking it away is only half of letting a clip go. An element
+  // whose src attribute is removed keeps everything it had loaded, decoder
+  // included, until it is told to load again with nothing to load. On a Pi
+  // that is a hardware decoder held by a layer nobody can see, for as long
+  // as the other layer keeps showing pictures. So a layer that goes inactive
+  // or unmounts, and one swapping to another clip, pauses, drops the src and
+  // loads the nothing that is left.
+  //
+  // Declared before the playback effect below so the src is in place when
+  // that effect calls play(), and so this cleanup's unloading happens before
+  // that one's timers are cleared.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !active) return;
+    video.setAttribute('src', heldSrc);
+    return () => {
+      releasingRef.current = true;
+      try {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      } catch {
+        // An element already torn down has nothing left to let go of.
+      } finally {
+        releasingRef.current = false;
+      }
+    };
+  }, [active, heldSrc]);
 
   useEffect(() => {
     finishedRef.current = false;
@@ -129,7 +207,6 @@ export default function VideoLayer({
   return (
     <video
       ref={videoRef}
-      src={active ? heldSrc : undefined}
       poster={posterUrl || undefined}
       autoPlay={playing}
       muted={muted}
@@ -146,7 +223,7 @@ export default function VideoLayer({
       onError={finish}
       onStalled={armStall}
       onWaiting={armStall}
-      onPlaying={clearStall}
+      onPlaying={() => { clearStall(); onPlaying?.(); }}
       onTimeUpdate={clearStall}
     />
   );

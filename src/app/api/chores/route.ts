@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireGrownUp } from '@/lib/grown-up-gate';
 import type { NextRequest } from 'next/server';
 import type { ChoreToggleRequest } from '@/types/config';
 import { publicErrorResponse, isValidISODate, SMALL_BODY_BYTES } from '@/lib/api-utils';
@@ -8,19 +9,24 @@ import { readChoreSettings, pruneChoreMarks } from '@/lib/chore-bonus';
 import { applyChoreToggle, type ChoreToggleContext, type ChoreToggleResult } from '@/lib/chore-toggle';
 import { withFamilyWrite, validateMemberReferences } from '@/lib/family-api';
 import { commitDataTransaction, withDataTransaction, type TransactionChange } from '@/lib/data-transaction';
-import { choresEtag, choresPageEtag, holdsEtag, revalidatedHeaders } from '@/lib/chore-revisions';
+import { choresEtag, choresPageEtag } from '@/lib/chore-revisions';
+import { holdsEtag, revalidatedHeaders } from '@/lib/file-etag';
 import { planPointsMove } from '@/lib/reward-data';
 import type { RewardData } from '@/lib/reward-data';
 import { choreMarks, planCompletionsUpdate, updateCompletionsAtomic } from '@/lib/chore-completion-data';
-import { CHORE_HISTORY_DAYS, addDaysISO } from '@/components/modules/chore-chart/types';
+import { CHORE_HISTORY_DAYS } from '@/components/modules/chore-chart/types';
 import { householdToday } from '@/lib/household-day';
 import { contentRevision } from '@/lib/content-revision';
+import { addIsoDays } from '@/lib/iso-date';
+
+/** Chore ids are short generated strings; this is far above any real one. */
+const MAX_CHORE_ID_LENGTH = 128;
 
 export const dynamic = 'force-dynamic';
 
 /** The first day of history kept: anything older than CHORE_HISTORY_DAYS days goes. */
 function historyCutoff(today: string): string {
-  return addDaysISO(today, -CHORE_HISTORY_DAYS);
+  return addIsoDays(today, -CHORE_HISTORY_DAYS);
 }
 
 /** `?days=`: how much history the caller wants, or null when it is not 1 to CHORE_HISTORY_DAYS. */
@@ -72,7 +78,7 @@ export const GET = async (request: NextRequest) => {
       // what holds a put-back chore closed and the grabs that still hold, so
       // today and this week draw exactly as they do from the whole history.
       const marks = saved && days < CHORE_HISTORY_DAYS
-        ? pruneChoreMarks(result, saved.chores, addDaysISO(today, -days), readChoreSettings(saved.settings).grabHold, today)
+        ? pruneChoreMarks(result, saved.chores, addIsoDays(today, -days), readChoreSettings(saved.settings).grabHold, today)
         : result;
       // `today` is the hub's calendar day: phones use it as theirs, so a phone
       // with a wrong clock still shows and ticks the household's day.
@@ -134,6 +140,12 @@ export const POST = async (request: NextRequest) => {
     );
   }
 
+  // An id is a short piece of text. Anything else can never name a chore, and
+  // a tick for it would only pile up in the saved file.
+  if (typeof choreId !== 'string' || choreId.length > MAX_CHORE_ID_LENGTH) {
+    return NextResponse.json({ error: 'Invalid choreId' }, { status: 400 });
+  }
+
   if (direction !== undefined && direction !== 'complete' && direction !== 'uncomplete') {
     return NextResponse.json(
       { error: 'direction must be "complete" or "uncomplete" when provided' },
@@ -143,14 +155,14 @@ export const POST = async (request: NextRequest) => {
 
   if (!isValidISODate(date)) {
     return NextResponse.json(
-      { error: 'Invalid date format — expected a real YYYY-MM-DD calendar date' },
+      { error: 'Invalid date format: expected a real YYYY-MM-DD calendar date' },
       { status: 400 },
     );
   }
 
   // The household's day (Settings time zone), which every screen shows.
   const today = await householdToday();
-  const earliest = addDaysISO(today, -(CHORE_HISTORY_DAYS - 1));
+  const earliest = addIsoDays(today, -(CHORE_HISTORY_DAYS - 1));
   if (date > today || date < earliest) {
     return NextResponse.json(
       { error: `Date must be within the last ${CHORE_HISTORY_DAYS} days` },
@@ -181,6 +193,14 @@ export const POST = async (request: NextRequest) => {
       { error: 'Someone else has this bonus chore, or it is not open to this person.', reason: refusal, ...(holder ? { memberId: holder } : {}), ...choreMarks(toggle.data) },
       { status: 409 },
     );
+  }
+
+  // Unticking takes tickets back, so it may need the grown-up code. Asked
+  // once the toggle is planned (only then is it known to untick) and before
+  // anything is written: a refused plan is simply never committed.
+  if (toggle.outcome === 'changed' && toggle.direction === 'uncomplete') {
+    const grownUp = await requireGrownUp(request, 'untick');
+    if (grownUp) return grownUp;
   }
 
   // Credit on add, exact-debit on remove. Both files are PLANNED here and

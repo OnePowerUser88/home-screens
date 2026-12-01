@@ -2,12 +2,14 @@
 
 import { useMemo } from 'react';
 import type { MealPlannerConfig, MealSettings, SavedMeal, PlannedMeal, TimeFormat } from '@/types/config';
-import { TEXT_OPACITY } from '@/lib/constants';
-import { SLOT_META, getLocalizedDayNames, resolveMealWithEntry, toISODate, dateToDayIndex, formatMealTime, resolvePlannedMealTime } from '@/lib/meal-constants';
+import { TEXT_OPACITY, NO_VALUE } from '@/lib/constants';
+import { SLOT_META, getLocalizedDayNames, resolveMealWithEntry, toISODate, formatMealTime, resolvePlannedMealTime } from '@/lib/meal-constants';
 import { useFormattingLocale, useTranslate } from '@/i18n';
 import { MealTapTarget, type RecipeTapMode } from '../shared/MealTapTarget';
 import MealPicture, { mealHasPicture } from '@/components/meals/MealPicture';
 import { MealCourseCount } from '../shared/MealCourseLines';
+import { FamilyMealStars } from '@/components/modules/shared/MealRatingWall';
+import { isoWeekday } from '@/lib/iso-date';
 
 interface CompactViewProps {
   config: MealPlannerConfig;
@@ -51,7 +53,7 @@ export function CompactView({ config, settings, timeFormat, plan, savedMeals, to
               {label}
             </span>
             <span className="opacity-20" style={{ fontSize: '0.5em' }}>
-              {dayNames[dateToDayIndex(date)]}
+              {dayNames[isoWeekday(date)]}
             </span>
           </div>
 
@@ -87,6 +89,7 @@ export function CompactView({ config, settings, timeFormat, plan, savedMeals, to
                           {name}
                         </span>
                       </MealTapTarget>
+                      <FamilyMealStars meal={meal} size="0.6em" compact />
                       <MealCourseCount count={courses.length} color={meta.color} fontSize="0.55em" />
                       {time && (
                         <span
@@ -97,12 +100,12 @@ export function CompactView({ config, settings, timeFormat, plan, savedMeals, to
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          {formatMealTime(time, timeFormat)}
+                          {formatMealTime(time, timeFormat, formattingLocale)}
                         </span>
                       )}
                     </div>
                   ) : (
-                    <span style={{ fontSize: '0.55em', opacity: 0.15 }}>&mdash;</span>
+                    <span style={{ fontSize: '0.55em', opacity: 0.15 }}>{NO_VALUE}</span>
                   )}
                 </div>
               );

@@ -3,6 +3,7 @@ import type { FamilyMember } from '@/types/family';
 // @vitest-environment jsdom
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { makeLocalStorage } from '@/test-utils';
 import { render, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { DEFAULT_MODULE_STYLE, type TodoConfig, type ModuleStyle} from '@/types/config';
@@ -194,10 +195,10 @@ describe('TodoModule all-done state', () => {
 describe('TodoModule empty states', () => {
   it('asks for a list when none is picked or the picked one is gone', () => {
     const none = renderStatic({ listId: undefined });
-    expect(none.container.textContent).toContain('Pick a list in the editor');
+    expect(none.container.textContent).toContain('Pick a list in the editor and it shows here');
     none.unmount();
     const gone = renderStatic({ listId: 'deleted' });
-    expect(gone.container.textContent).toContain('Pick a list in the editor');
+    expect(gone.container.textContent).toContain('Pick a list in the editor and it shows here');
   });
 
   it('says the list is empty when it has no items', () => {
@@ -244,18 +245,19 @@ describe('TodoModule other views', () => {
     expect(itemTexts(container)).toEqual(['Take out trash', 'Buy oat milk', 'Feed the cat']);
   });
 
-  it('board: every list as a column with its count and first five items, ignoring listId', () => {
+  it('board: every list as a column with its count and every item there is room for, ignoring listId', () => {
     mockLists = { lists: [
       groceries(),
       list('cabin', 'Cabin trip', ['Sleeping bags', 'Headlamps', 'Marshmallows', 'Board games', 'Bug spray', 'Cooler', 'Swimsuits'].map((t, i) => item(`c${i}`, t)), { color: '#a78bfa' }),
     ] };
-    const { getAllByTestId, getByText } = renderStatic({ view: 'board', listId: 'nope' });
+    const { getAllByTestId, queryByText } = renderStatic({ view: 'board', listId: 'nope' });
     const cols = getAllByTestId('todo-board-column');
     expect(cols).toHaveLength(2);
     expect(cols[0].textContent).toContain('Groceries');
     expect(cols[0].textContent).toContain('2 left');
-    expect(cols[1].querySelectorAll('[data-testid="todo-item"]')).toHaveLength(5);
-    getByText('and 2 more');
+    // No fixed five: a column lists what fits, and jsdom's box has no edge to cut at.
+    expect(cols[1].querySelectorAll('[data-testid="todo-item"]')).toHaveLength(7);
+    expect(queryByText(/and \d+ more/)).toBeNull();
     expect((cols[1].querySelector('span') as HTMLElement).style.backgroundColor).toBe('rgb(167, 139, 250)');
   });
 });
@@ -398,19 +400,6 @@ describe('TodoModule tap to check off', () => {
 
 // ─── Touch treatment: 38px tap checkbox, pressed state, one-time hint ───
 
-/** jsdom's localStorage is non-functional under this setup; stub an in-memory one. */
-function makeLocalStorage(): Storage {
-  const store = new Map<string, string>();
-  return {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => { store.set(k, String(v)); },
-    removeItem: (k: string) => { store.delete(k); },
-    clear: () => store.clear(),
-    key: (i: number) => [...store.keys()][i] ?? null,
-    get length() { return store.size; },
-  } as Storage;
-}
-
 describe('TodoModule assignees', () => {
   const roster = () => ({ members: [member('m1', 'ava', '#f472b6'), member('m2', 'Ben', '#60a5fa'), member('m3', 'Cy', '#4ade80')] });
   const bubbles = (container: HTMLElement) =>
@@ -526,5 +515,100 @@ describe('TodoModule touch treatment', () => {
     expect(queryByTestId('todo-tap-hint')).not.toBeNull();
     fireEvent.click(getByRole('button', { name: /Take out trash/ }));
     expect(queryByTestId('todo-tap-hint')).toBeNull();
+  });
+});
+
+describe('TodoModule add from the wall', () => {
+  const answer = (items: TodoListItem[], created: string, outcome: 'added' | 'already' | 'putBack') => ({
+    ok: true,
+    json: async () => ({ lists: [list('groceries', 'Groceries', items)], created: { id: created }, outcome }),
+  });
+  const sheet = () => document.body.querySelector<HTMLElement>('[data-testid="wall-add-sheet"]');
+  const key = (k: string) => {
+    const el = document.body.querySelector<HTMLElement>(`[data-testid="wall-keyboard"] [data-key="${k}"]`);
+    if (!el) throw new Error(`no key ${k}`);
+    fireEvent.click(el);
+  };
+  const type = (word: string) => { for (const ch of word) key(ch === ' ' ? 'space' : ch); };
+
+  it('draws an Add row only on a touch wall with adding on', () => {
+    const on = renderInteractive({ wallAdd: true });
+    expect(on.container.querySelector('[data-testid="todo-add-groceries"]')?.textContent).toContain('Add to Groceries');
+    cleanup();
+    expect(renderInteractive().container.querySelector('[data-testid="todo-add-groceries"]')).toBeNull();
+    cleanup();
+    // The editor preview: no instance address, so no taps and no row.
+    expect(renderStatic({ interactive: true, wallAdd: true }).container.querySelector('[data-testid="todo-add-groceries"]')).toBeNull();
+    cleanup();
+    expect(renderInteractive({ wallAdd: true, view: 'focus' }).container.querySelector('[data-testid="todo-add-groceries"]')).toBeNull();
+  });
+
+  it('adds the words keeping to one copy, shows a chip, and Undo takes it off again', async () => {
+    displayFetch.mockResolvedValueOnce(answer([...groceries().items, item('i4', 'Bread')], 'i4', 'added'));
+    const { container } = renderInteractive({ wallAdd: true });
+    fireEvent.click(container.querySelector('[data-testid="todo-add-groceries"]')!);
+    expect(sheet()).not.toBeNull();
+    type('Bread');
+    key('action');
+    await waitFor(() => expect(document.body.querySelector('[data-testid="wall-add-chip"]')?.textContent).toContain('Bread'));
+    expect(displayFetch).toHaveBeenCalledWith('/api/todo/lists/groceries/items', expect.objectContaining({ method: 'POST' }));
+    expect(JSON.parse(displayFetch.mock.calls[0][1].body)).toEqual({ text: 'Bread' });
+    // The box is empty for the next one.
+    expect(document.body.querySelector('[data-testid="wall-text-field-words"]')?.textContent).not.toContain('Bread');
+
+    displayFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ lists: [groceries()] }) });
+    fireEvent.click(document.body.querySelector('[data-testid="wall-add-undo"]')!);
+    await waitFor(() => expect(document.body.querySelector('[data-testid="wall-add-chip"]')).toBeNull());
+    expect(displayFetch).toHaveBeenLastCalledWith('/api/todo/lists/groceries/items/i4', expect.objectContaining({ method: 'DELETE' }));
+  });
+
+  it('says something is already there, with nothing to undo', async () => {
+    displayFetch.mockResolvedValueOnce(answer(groceries().items, 'i3', 'already'));
+    const { container } = renderInteractive({ wallAdd: true });
+    fireEvent.click(container.querySelector('[data-testid="todo-add-groceries"]')!);
+    type('Buy oat milk');
+    key('action');
+    await waitFor(() => expect(document.body.querySelector('[data-testid="wall-add-chip"]')).not.toBeNull());
+    const chip = document.body.querySelector<HTMLElement>('[data-testid="wall-add-chip"]')!;
+    expect(chip.dataset.outcome).toBe('already');
+    expect(chip.querySelector('[data-testid="wall-add-undo"]')).toBeNull();
+  });
+
+  it('keeps the words and says what happened when the add fails', async () => {
+    displayFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { container } = renderInteractive({ wallAdd: true });
+    fireEvent.click(container.querySelector('[data-testid="todo-add-groceries"]')!);
+    type('Bread');
+    key('action');
+    await waitFor(() => expect(document.body.querySelector('[data-testid="wall-add-problem"]')?.textContent).toContain('answering'));
+    expect(document.body.querySelector('[data-testid="wall-text-field-words"]')?.textContent).toContain('Bread');
+    // Changing the words takes the line away; it was about the last try.
+    key('s');
+    expect(document.body.querySelector('[data-testid="wall-add-problem"]')).toBeNull();
+  });
+
+  it('board: each column adds to its own list', () => {
+    mockLists = { lists: [groceries(), list('chores', 'Chores', [item('c1', 'Sweep')])] };
+    const { container } = renderInteractive({ wallAdd: true, view: 'board' });
+    expect(container.querySelector('[data-testid="todo-add-groceries"]')?.textContent).toBe('Add');
+    fireEvent.click(container.querySelector('[data-testid="todo-add-chores"]')!);
+    expect(sheet()?.textContent).toContain('Chores');
+  });
+
+  it('names the list the way the card does: its heading override, or just Add with the heading hidden', () => {
+    const titled = renderInteractive({ wallAdd: true, title: 'Things we need' });
+    expect(titled.container.querySelector('[data-testid="todo-add-groceries"]')?.textContent).toBe('Add to Things we need');
+    expect(titled.container.textContent).not.toContain('Groceries');
+    cleanup();
+    const hidden = renderInteractive({ wallAdd: true, showTitle: false });
+    expect(hidden.container.querySelector('[data-testid="todo-add-groceries"]')?.textContent).toBe('Add');
+    expect(hidden.container.textContent).not.toContain('Groceries');
+  });
+
+  it('an empty list says so and offers Add, rather than sending everyone to the phone', () => {
+    mockLists = { lists: [list('groceries', 'Groceries', [])] };
+    const { container } = renderInteractive({ wallAdd: true });
+    expect(container.querySelector('[data-testid="todo-empty-add"]')?.textContent).toContain('Nothing on Groceries yet');
+    expect(container.querySelector('[data-testid="todo-add-groceries"]')).not.toBeNull();
   });
 });

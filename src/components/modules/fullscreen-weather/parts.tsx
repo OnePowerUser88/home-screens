@@ -3,6 +3,8 @@
 import { useId } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { FIT_MEASURE_ATTR } from '@/hooks/useFitScale';
+import { NO_VALUE } from '@/lib/constants';
+import { formatTimeOfDay } from '@/lib/timezone';
 import type { WeatherViewProps } from './weather-view-utils';
 
 /**
@@ -69,6 +71,17 @@ function headingGap(a: number, b: number): number {
   return Math.abs((((a - b) % 360) + 540) % 360 - 180);
 }
 
+export interface CompassLetters { n: string; e: string; s: string; w: string }
+const COMPASS_LETTERS: CompassLetters = { n: 'N', e: 'E', s: 'S', w: 'W' };
+
+/** The dial's four letters from the dictionary: N, O, S, W in German. `t` takes a full `modules` key. */
+export function compassLetters(t: (key: string) => string): CompassLetters {
+  return {
+    n: t('fullscreen-weather.compass.n'), e: t('fullscreen-weather.compass.e'),
+    s: t('fullscreen-weather.compass.s'), w: t('fullscreen-weather.compass.w'),
+  };
+}
+
 /**
  * Wind compass: ticks every 6°, cardinal letters, and an arrow pointing the
  * way the wind blows (from the west means the arrow points east), with the
@@ -77,7 +90,11 @@ function headingGap(a: number, b: number): number {
  * the ring with the arrow stopping short of them, so a west wind's arrow
  * never runs through the W and the E.
  */
-export function Compass({ speed, fromDeg, unit, size, s }: { speed: number; fromDeg: number | undefined; unit: string; size: number; s: number }) {
+export function Compass({ speed, fromDeg, unit, size, s, letters = COMPASS_LETTERS }: {
+  speed: number; fromDeg: number | undefined; unit: string; size: number; s: number;
+  /** The four cardinal letters in the household's language (see `compassLetters`). */
+  letters?: CompassLetters;
+}) {
   const S = 250;
   const c = S / 2;
   const r = 108;
@@ -104,7 +121,8 @@ export function Compass({ speed, fromDeg, unit, size, s }: { speed: number; from
         stroke="currentColor" opacity={base + (1 - base) * glow * .9} strokeWidth={2} />,
     );
   }
-  const cardinals = ([['N', 0], ['E', 90], ['S', 180], ['W', 270]] as const).map(([l, a]) => {
+  const cardinals = ([['n', 0], ['e', 90], ['s', 180], ['w', 270]] as const).map(([point, a]) => {
+    const l = letters[point];
     const rad = (a * Math.PI) / 180;
     return (
       <text key={l} x={c + Math.sin(rad) * letterR} y={c - Math.cos(rad) * letterR} fill="currentColor" fontSize={22} fontWeight={600}
@@ -271,8 +289,8 @@ export const AQ_GRADIENT = 'linear-gradient(90deg, #60a5fa, #4ade80, #facc15, #f
 
 /** Clock time in the household's format and the display's zone. */
 export function clockTime(p: WeatherViewProps, d: Date | null | undefined): string {
-  if (!d) return '--';
+  if (!d) return NO_VALUE;
   // A no-break space before the AM or PM: "Moonrise: 2:00 PM" must never
   // wrap between the time and its half of the day in a narrow card.
-  return new Intl.DateTimeFormat(p.locale, { hour: 'numeric', minute: '2-digit', hour12: p.timeFormat !== '24h', timeZone: p.timezone }).format(d).replace(/\s/g, '\u00a0');
+  return formatTimeOfDay(d, { timeFormat: p.timeFormat, locale: p.locale, timezone: p.timezone }).replace(/\s/g, '\u00a0');
 }

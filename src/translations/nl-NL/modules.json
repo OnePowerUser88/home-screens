@@ -110,7 +110,7 @@
   "garbage-day": {
     "header": "Ophaalschema",
     "nextDay": "Volgende {day}",
-    "emptyState": "Stel ophaaldagen in via de module-instellingen",
+    "emptyState": "Stel in de editor ophaaldagen in, dan zie je hier wanneer het afval wordt opgehaald",
     "labels": {
       "trash": "Restafval",
       "recycling": "Recycling",
@@ -129,7 +129,6 @@
     "moreCount": "+{count} meer",
     "fromTime": "Vanaf {time}",
     "untilTime": "Tot {time}",
-    "cantLoadEvents": "Afspraken kunnen nu niet worden geladen",
     "loadingEvents": "Afspraken laden…",
     "weekOf": "Week van {date}",
     "legendLabel": "Kalenderbronnen",
@@ -139,9 +138,9 @@
     "sourcesNotUpdating": "Sommige agenda's worden niet bijgewerkt",
     "notUpdatingSince": "Niet bijgewerkt sinds {time}",
     "signInAgain": "De agenda moet opnieuw inloggen",
-    "signInAgainHint": "Open Instellingen › Agenda op een computer en verbind Google Agenda.",
+    "signInAgainHint": "Open {place} op een computer en verbind Google Agenda.",
     "noSourcesYet": "Nog geen agenda's gekozen",
-    "noSourcesYetHint": "Kies in Instellingen › Agenda welke agenda's je wilt zien.",
+    "noSourcesYetHint": "Kies bij {place} welke agenda's je wilt zien",
     "savedShort": "opgeslagen",
     "holiday": "Feestdag",
     "birthday": "Verjaardag",
@@ -152,19 +151,87 @@
         "other": "{count} afspraken"
       },
       "toTime": "tot {time}",
-      "openDay": "Alles van {date} bekijken"
+      "openDay": "Alles van {date} bekijken",
+      "empty": "Nog niets op deze dag",
+      "addEvent": "Afspraak toevoegen"
+    },
+    "eventForm": {
+      "newKicker": "Nieuwe afspraak · {weekday}",
+      "changeKicker": "Afspraak wijzigen · {weekday}",
+      "what": "Wat is het?",
+      "namePlaceholder": "Typ een naam",
+      "typeOnPhone": "Typ op je telefoon",
+      "handoffBody": "Richt de camera van je telefoon hierop. Dan gaat een nieuwe afspraak voor {day} open.",
+      "backToKeyboard": "Terug naar het toetsenbord op de muur",
+      "repeats": "Herhalen",
+      "howOften": "Hoe vaak?",
+      "repeatNote": "De afspraak blijft terugkomen tot hij wordt gewijzigd of weggehaald. Moet hij op een bepaalde datum stoppen? Stel dat in op je telefoon.",
+      "starts": "Begint",
+      "ends": "Eindigt",
+      "howLong": "Hoe lang",
+      "endsAt": "Eindigt om {time}",
+      "endsLength": "{time} · {length}",
+      "hours": {
+        "one": "{count} uur",
+        "other": "{count} uur"
+      },
+      "minutes": "{count} min",
+      "hoursMinutes": "{hours} u {minutes} min",
+      "length30": "30 min",
+      "length60": "1 uur",
+      "length90": "1½ uur",
+      "length120": "2 uur",
+      "length180": "3 uur",
+      "lengthOther": "Anders",
+      "calendar": "Agenda",
+      "staysOn": "Blijft in dezelfde agenda",
+      "add": "In de agenda zetten",
+      "save": "Opslaan",
+      "cancel": "Annuleren",
+      "tryAgain": "Opnieuw proberen",
+      "done": "Klaar",
+      "changedElsewhere": "Iemand heeft deze afspraak net gewijzigd. Hier zie je de nieuwste versie. Doe je wijziging nog een keer.",
+      "changeTitle": "{title} wijzigen",
+      "backToForm": "Terug naar het formulier"
+    },
+    "viewLabels": {
+      "daily": "Dagen",
+      "agenda": "Agenda",
+      "week": "Week",
+      "multiWeek": "Weken",
+      "rolling": "Rollend",
+      "month": "Maand"
+    },
+    "wallSwitch": {
+      "viewsLabel": "Weergaven",
+      "sheetEyebrow": "Eén persoon tonen",
+      "sheetTitle": "Wiens agenda?",
+      "everyCalendar": "Alle agenda's",
+      "peopleCount": {
+        "one": "{count} persoon",
+        "other": "{count} personen"
+      },
+      "showEveryone": "Iedereen tonen"
+    },
+    "calendarsSheet": {
+      "eyebrow": "Op deze muur",
+      "title": "Agenda’s",
+      "show": "Tonen",
+      "hidden": "Verborgen op deze muur",
+      "pickColor": "Kies een kleur",
+      "color": "Kleur",
+      "allCalendars": "Alle agenda’s",
+      "colorOf": "Kleur voor {name}",
+      "showName": "{name} tonen"
     }
   },
   "fullscreen-calendar": {
-    "allDay": "Hele dag",
     "noEvents": "Geen afspraken",
     "noEventsThisMonth": "Geen afspraken deze maand",
     "noEventsThisWeek": "Geen afspraken deze week",
     "noEventsToday": "Geen afspraken vandaag",
     "noUpcomingEvents": "Geen aankomende afspraken",
     "moreCount": "+{count} meer",
-    "am": "AM",
-    "pm": "PM",
     "headerUpcoming": "Binnenkort",
     "viewLabels": {
       "schedule": "Planning",
@@ -173,7 +240,6 @@
       "dayTimeline": "Dag",
       "agenda": "Agenda",
       "familyGrid": "Gezin",
-      "upNext": "Hierna",
       "freeTime": "Vrije tijd",
       "rolling": "Rollend"
     },
@@ -199,14 +265,13 @@
     },
     "fromTime": "Vanaf {time}",
     "untilTime": "Tot {time}",
-    "cantLoadEvents": "Afspraken kunnen nu niet worden geladen",
     "weekOf": "Week van {date}",
+    "weekNumber": "Week {number}",
     "holiday": "Feestdag",
     "birthday": "Verjaardag",
     "birthdayWithAge": "Verjaardag · wordt {age}",
     "birthdayShort": "jarig",
     "birthdayAgeShort": "wordt {age}",
-    "headerUpNext": "Hierna",
     "headerFreeTime": "Vrije tijd",
     "everyone": "Iedereen",
     "thisWeekCount": {
@@ -264,14 +329,13 @@
       "chores": "Klusjes",
       "choresDone": "{done} van {total} klusjes gedaan"
     },
-    "peopleHint": "Voeg personen toe onder Instellingen > Agenda zodat iedereen een eigen rij krijgt."
+    "peopleHint": "Voeg personen toe bij {place}, zodat iedereen een eigen rij krijgt."
   },
   "weather": {
     "tomorrowShort": "Morg",
     "feelsLike": "Voelt als {temp}",
     "feelsShort": "Voelt {temp}",
     "highLow": "H:{high} L:{low}",
-    "hourlyForecast": "Uurverwachting",
     "forecast": "Verwachting",
     "weatherAlerts": "Weerwaarschuwingen",
     "alertCount": "({count})",
@@ -279,7 +343,6 @@
     "alertSeverityExpires": "{severity} · Verloopt {expires}",
     "noWeatherData": "Geen weergegevens",
     "noForecastData": "Geen verwachtingsgegevens",
-    "setLocationInSettings": "Stel je locatie in via Instellingen",
     "next60Minutes": "Komende 60 minuten",
     "noPrecipitationExpected": "Geen neerslag verwacht",
     "stoppingInMin": "Stopt over {minutes} min",
@@ -307,7 +370,6 @@
       "Unknown": "Onbekend"
     },
     "loading": "Voorspelling ophalen…",
-    "notUpdating": "Het weer wordt niet bijgewerkt",
     "notAvailableForSource": "Niet beschikbaar bij jouw weerbron",
     "rightNow": "Op dit moment",
     "sunrise": "Zonsopkomst"
@@ -385,9 +447,6 @@
       },
       "searchAria": "In de recepten zoeken",
       "clearSearch": "Zoekopdracht wissen",
-      "spaceKey": "spatie",
-      "doneKey": "Klaar",
-      "deleteKey": "Letter wissen",
       "moreChips": {
         "one": "+ nog {count}",
         "other": "+ nog {count}"
@@ -502,7 +561,7 @@
     "showQrInstead": "QR-code tonen",
     "closeRecipe": "Sluiten",
     "favoriteAdd": "{meal} aan favorieten toevoegen",
-    "favoriteRemove": "{meal} uit favorieten verwijderen",
+    "favoriteRemove": "{meal} uit favorieten halen",
     "planFromPhoneHint": "Plan maaltijden via een telefoon: open {url} en tik op Maaltijden",
     "courses": {
       "main": "Hoofdgerecht",
@@ -511,13 +570,9 @@
       "drink": "Drankje"
     },
     "withCourses": "met {dishes}",
-    "mealieUnreachable": "Mealie is nu niet bereikbaar",
     "mealieUnreachableHint": "Het maaltijdplan komt terug zodra Mealie weer antwoordt.",
-    "mealieNotConnected": "Mealie is niet gekoppeld",
     "mealieNotConnectedHint": "Koppel het in Instellingen op de computer om de maaltijdplanning te zien.",
-    "mealieTokenRefused": "Mealie laat Home Screens niet meer binnen",
     "mealieTokenRefusedHint": "Sla een nieuwe Mealie-token op in Instellingen op de computer om de maaltijdplanning te zien.",
-    "mealieSetup": "Home Screens kan deze Mealie niet gebruiken",
     "mealieSetupHint": "Controleer Mealie in Instellingen op de computer om de maaltijdplanning te zien.",
     "recipe": {
       "prep": "Voorbereiding",
@@ -555,12 +610,83 @@
       "noMealieList": "Nog geen boodschappenlijst in Mealie",
       "noMealieListHint": "Maak er een in Mealie, dan verschijnt die hier.",
       "mealieDone": "Alles op {list} is afgevinkt",
-      "mealieEmpty": "Nog niets op {list}",
       "mealieEmptyHint": "Voeg iets toe op de telefoon of in Mealie.",
       "localDone": "Niets meer te halen",
       "localDoneHint": "Alles op de lijst van deze week is afgevinkt.",
       "localEmpty": "Nog niets te halen",
-      "localEmptyHint": "Plan maaltijden met ingrediënten om hier de boodschappen te zien."
+      "localEmptyHint": "Plan maaltijden met ingrediënten om hier de boodschappen te zien.",
+      "problemHint": {
+        "mealieUnreachable": "De lijst komt vanzelf terug zodra Mealie weer antwoordt.",
+        "mealieNotConnected": "Koppel het in Instellingen op de computer om de lijst te zien.",
+        "mealieTokenRefused": "Sla een nieuwe Mealie-token op in Instellingen op de computer om de lijst te zien.",
+        "mealieSetup": "Controleer Mealie in Instellingen op de computer om de lijst te zien."
+      },
+      "alsoOn": "Ook op {list}"
+    },
+    "menu": {
+      "put": "Op het menu zetten",
+      "change": "Het menu wijzigen",
+      "codeWhy": "Om het menu te wijzigen",
+      "whichMeal": "Welke maaltijd",
+      "thisWeek": "Deze week",
+      "nextWeek": "Volgende week",
+      "free": "Vrij",
+      "undo": "Ongedaan maken",
+      "undone": "Het is weer zoals het was.",
+      "hint": "Tik op een dag. Staat er al iets, dan vragen we eerst wat je wilt.",
+      "hintMine": "Een vinkje laat zien waar je {meal} al hebt staan. Tik op die dag om het eraf te halen, of op een andere dag om het nog een keer te eten.",
+      "when": {
+        "breakfast": "het ontbijt van {day}",
+        "lunch": "de lunch van {day}",
+        "dinner": "het avondeten van {day}",
+        "snack": "het tussendoortje van {day}"
+      },
+      "did": {
+        "planned": "{meal} gepland voor {when}.",
+        "joined": "{meal} toegevoegd aan {when}.",
+        "swapped": "{meal} nu gepland voor {when}.",
+        "both": "{meal} ook gepland voor {when}.",
+        "off": "{meal} weggehaald bij {when}."
+      },
+      "groceryThis": "De ingrediënten staan bij de boodschappen van deze week.",
+      "groceryNext": "De ingrediënten komen bij de boodschappen van volgende week.",
+      "savedMealie": "Opgeslagen in het maaltijdplan in Mealie.",
+      "addIngredients": "Ingrediënten op de boodschappenlijst zetten",
+      "listAdded": "De ingrediënten staan op {list}.",
+      "listAddedPlain": "De ingrediënten staan op de boodschappenlijst.",
+      "ask": {
+        "title": "{when} is al {dish}",
+        "body": "Wat wil je daarmee doen?",
+        "swap": "Vervangen",
+        "swapDetail": "{meal} in plaats van {dish}",
+        "both": "Allebei",
+        "bothDetail": "{meal} en {dish}",
+        "leave": "Laat {day} zoals het is",
+        "offTitle": "{meal} al gepland voor {when}",
+        "offBody": "Wil je het voor die dag van het menu halen?",
+        "offYes": "Van {day} afhalen",
+        "offNo": "Laten staan"
+      },
+      "problem": {
+        "changed": "Iemand heeft {day} net veranderd.",
+        "changedDetail": "Zo ziet het menu er nu uit. Tik op een dag om het opnieuw te proberen.",
+        "full": "Bij die maaltijd kan er niets meer bij.",
+        "off": "Plannen op de muur is net uitgezet.",
+        "undoLate": "Terugzetten lukte niet. De dag is alweer veranderd.",
+        "undoFailed": "Terugzetten lukte niet.",
+        "day": "Die dag kun je niet plannen op de muur.",
+        "failed": "Dat is niet op het menu gekomen.",
+        "failedDetail": "Home Screens reageert niet. Probeer het zo meteen opnieuw.",
+        "listFailed": "De ingrediënten zijn niet op de lijst gekomen."
+      },
+      "pick": {
+        "hint": "Tik op een recept om het op het menu te zetten.",
+        "on": "Gepland: {day}",
+        "plan": "Maaltijd plannen",
+        "planAria": "Iets plannen voor {when}",
+        "noneTitle": "Nog geen recepten om te plannen",
+        "noneHint": "Voeg op de telefoon een maaltijd met ingrediënten of notities toe, dan staat die hier."
+      }
     }
   },
   "wallScroll": {
@@ -568,9 +694,43 @@
     "backToNow": "Terug naar nu",
     "backToTop": "Terug naar boven"
   },
+  "wallKeyboard": {
+    "spaceKey": "spatie",
+    "doneKey": "Klaar",
+    "deleteKey": "Letter wissen",
+    "shiftKey": "Hoofdletter",
+    "numbersKey": "123",
+    "numbersAria": "Cijfers en tekens",
+    "lettersKey": "abc",
+    "lettersAria": "Letters",
+    "left": {
+      "one": "nog {count}",
+      "other": "nog {count}"
+    },
+    "close": "Sluiten"
+  },
+  "wallAdd": {
+    "rowLabel": "Toevoegen aan {list}",
+    "rowShort": "Toevoegen",
+    "kicker": "Toevoegen aan",
+    "placeholder": "Typ het hier",
+    "hint": "Typ één ding en tik op Toevoegen. Zo veel als je wilt.",
+    "action": "Toevoegen",
+    "justAdded": "Net toegevoegd",
+    "already": "staat er al op",
+    "putBack": "weer op de lijst",
+    "merged": "bij de bestaande gezet",
+    "undo": "Ongedaan maken",
+    "unreachable": "Toevoegen lukte niet. Home Screens reageert niet, tik zo meteen nog eens op Toevoegen.",
+    "failed": "Toevoegen lukte niet. Probeer het zo meteen opnieuw.",
+    "undoFailed": "Ongedaan maken lukte niet. Pas het aan bij Lijsten op je telefoon.",
+    "emptyTitle": "Nog niets op {list}",
+    "emptyHint": "Tik op Toevoegen, of voeg dingen toe op je telefoon.",
+    "mealieFailed": "Toevoegen lukte niet. Mealie reageert niet, probeer het zo meteen opnieuw."
+  },
   "openButton": {
     "open": "{name} openen",
-    "unavailable": "Nu verborgen op het scherm: dat scherm valt buiten zijn uren of voorwaarden."
+    "unavailable": "Nu verborgen op de muur: dat scherm valt buiten zijn uren of voorwaarden."
   },
   "lookAhead": {
     "thisWeek": "Deze week",
@@ -653,8 +813,7 @@
     "noUpcomingMeals": "Geen aankomende maaltijden gepland",
     "mealsPlannedCount": "{filled} van {total} maaltijden gepland",
     "heroLabels": {
-      "now": "Nu",
-      "upNext": "Hierna"
+      "now": "Nu"
     },
     "nextMealLabels": {
       "now": "Nu",
@@ -673,7 +832,6 @@
     "familyProgress": "Voortgang van het gezin",
     "starChart": "Sterrenkaart",
     "chores": "Klusjes",
-    "thisWeek": "Deze week",
     "dayOff": "Vandaag vrij!",
     "dayOffList": "Vandaag vrij: {names}",
     "noChoresToday": "Vandaag geen klusjes",
@@ -693,7 +851,6 @@
     },
     "todaysCompletion": "Vandaag gedaan",
     "rewardBalances": "Tickets over",
-    "holdToUncheckHint": "Houd ingedrukt om het vinkje weg te halen",
     "overspent": {
       "one": "{name} heeft die tickets al gebruikt, dus het saldo is nu {balance}. Nog 1 ticket verdienen.",
       "other": "{name} heeft die tickets al gebruikt, dus het saldo is nu {balance}. Nog {count} tickets verdienen."
@@ -710,7 +867,7 @@
       "anytime": "Wanneer dan ook"
     },
     "iconPicker": {
-      "filter": "Pictogrammen filteren...",
+      "filter": "Pictogrammen filteren…",
       "noMatch": "Geen overeenkomende pictogrammen",
       "none": "Geen",
       "clear": "Wissen"
@@ -765,7 +922,7 @@
       "home": "Thuis",
       "key": "Sleutel",
       "lightbulb": "Licht",
-      "wifi": "WiFi",
+      "wifi": "Wifi",
       "toilet": "Toilet",
       "soap": "Zeep",
       "paw-print": "Dierenzorg",
@@ -857,6 +1014,7 @@
       "groupMemberNote": "In {group}",
       "emptyGroupNote": "Er zit nog niemand in de groep die je hebt gekozen, dus niemand krijgt dit klusje tot je er iemand aan toevoegt.",
       "removeFromSchedule": "{name} uit het schema halen",
+      "addToSchedule": "{name} aan het schema toevoegen",
       "validation": {
         "enterName": "Geef het klusje een naam",
         "addPersonToSchedule": "Voeg minstens één persoon toe aan het schema",
@@ -906,7 +1064,8 @@
         "one": "{count} ticket. {member} houdt er {left} over.",
         "other": "{count} tickets. {member} houdt er {left} over."
       },
-      "notNow": "Nu niet"
+      "notNow": "Nu niet",
+      "tapYourName": "Tik op je naam"
     },
     "ariaLabels": {
       "completeChore": "{chore} afvinken voor {member}",
@@ -1007,7 +1166,8 @@
       },
       "addButtonNone": "Kies een paar klusjes",
       "weeklyDay": "Op welke dag"
-    }
+    },
+    "writeUnreachable": "Home Screens was niet bereikbaar, dus dat is niet opgeslagen. Vraag een volwassene."
   },
   "fullscreen-chore-chart": {
     "rewardsButton": "Beloningen",
@@ -1023,7 +1183,6 @@
       "other": "{name}, {count} dagen"
     },
     "bestStreakNone": "nog geen",
-    "thisWeek": "Deze week",
     "tickets": "tickets",
     "ticketCount": "{count} ticket",
     "ticketsCount": "{count} tickets",
@@ -1066,10 +1225,18 @@
         "one": "{member} geeft 1 ticket uit aan {reward}.",
         "other": "{member} geeft {count} tickets uit aan {reward}."
       },
+      "confirmLeft": {
+        "one": "{member} houdt er {count} over.",
+        "other": "{member} houdt er {count} over."
+      },
+      "confirmGoalClears": "Hier spaart {name} voor. Na het inwisselen is het spaardoel weg.",
+      "confirmGoalFurther": {
+        "one": "Daarna is {goal} nog {count} ticket weg.",
+        "other": "Daarna is {goal} nog {count} tickets weg."
+      },
       "confirmCancel": "Annuleren",
       "confirmYes": "Ja!",
-      "errorGeneric": "Er ging iets mis",
-      "errorOffline": "Geen verbinding",
+      "errorOffline": "Kon de tickets niet uitgeven. Home Screens reageert niet, dus tik zo meteen nog eens op Ja.",
       "addFromPhoneHint": "Voeg beloningen toe via een telefoon: open {url} en tik op Klusjes",
       "moreTickets": {
         "one": "Nog 1 ticket te gaan",
@@ -1088,9 +1255,7 @@
       "history": "Geschiedenis",
       "errorChanged": "De tickets zijn net veranderd. Kijk nog eens.",
       "errorAlreadyGot": "Je hebt {reward} net al gekregen!",
-      "errorNotEnough": "Er zijn niet meer genoeg tickets voor.",
-      "errorNotOffered": "Die beloning is er niet meer.",
-      "errorRemoved": "Die persoon zit niet meer in het gezin."
+      "errorNotEnough": "Er zijn niet meer genoeg tickets voor."
     },
     "rewardHistory": {
       "subtitle": "Waar het gezin tickets aan heeft uitgegeven",
@@ -1124,7 +1289,6 @@
         "earlier": "Eerder"
       }
     },
-    "saveFailed": "Dat is niet opgeslagen. Probeer het nog eens.",
     "goal": {
       "toGo": {
         "one": "nog 1 ticket",
@@ -1151,6 +1315,10 @@
         "one": "{count} ticket vandaag",
         "other": "{count} tickets vandaag"
       }
+    },
+    "undone": {
+      "notDone": "{chore} is niet meer gedaan voor {member}",
+      "doneAgain": "{chore} is weer gedaan voor {member}"
     }
   },
   "sports": {
@@ -1158,15 +1326,17 @@
     "noGames": "Geen wedstrijden gevonden",
     "today": "Vandaag",
     "tomorrow": "Morgen",
-    "pickTeam": "Kies je team in de module-instellingen",
-    "teamLeagueOff": "Zet de competitie van je team aan in de module-instellingen",
+    "pickTeam": "Kies een team in de editor, dan zie je hier de wedstrijden",
+    "teamLeagueOff": "Zet de competitie van je team aan in de editor, dan zie je hier de wedstrijden",
     "unavailable": "De uitslagen nemen even pauze",
     "last": "Laatst:",
     "win": "W",
     "loss": "V",
     "tie": "G",
     "vs": "tegen",
-    "at": "bij"
+    "at": "bij",
+    "final": "Afgelopen",
+    "inProgress": "Bezig"
   },
   "stock-ticker": {
     "chartCaptions": {
@@ -1188,16 +1358,29 @@
   },
   "standings": {
     "loading": "Stand laden…",
-    "noStandings": "Geen stand beschikbaar"
+    "noStandings": "Geen stand beschikbaar",
+    "columns": {
+      "overtime": "NV",
+      "pct": "PCT",
+      "pointsFor": "PV",
+      "pointsAgainst": "PT",
+      "diff": "SALDO",
+      "streak": "REEKS",
+      "gamesPlayed": "GS",
+      "points": "PNT",
+      "goalDiff": "DS",
+      "gamesBack": "GB",
+      "last10": "L10",
+      "draw": "G"
+    }
   },
   "todo": {
     "name": "Takenlijst",
     "defaultTitle": "Taken",
     "noTasksYet": "Voeg dingen toe op je telefoon en ze verschijnen hier",
-    "tapHint": "Tik op een vakje om het af te vinken",
     "noListsYet": "Nog geen lijsten. Maak er een op je telefoon.",
-    "pickAList": "Kies een lijst in de editor",
-    "upNext": "Hierna",
+    "pickAList": "Kies een lijst in de editor, dan zie je hem hier",
+    "tapHint": "Tik op een vakje om het af te vinken",
     "allDone": "Alles gedaan",
     "andMore": "en nog {n}",
     "nLeft": "{n} te gaan",
@@ -1225,16 +1408,7 @@
   },
   "fullscreen-photo": {
     "noPhotosYetFolderHint": "of kies een map in de editor",
-    "noPhotoSelected": "Geen foto geselecteerd",
-    "noPhotoSelectedHint": "Kies een foto in het editorpaneel.",
-    "noPhotosYet": "Nog geen foto's",
-    "noPhotosYetHint": "Voeg foto's toe vanaf je telefoon op",
-    "noPhotosYetHintICloud": "Controleer de albumlink in de editor en zorg dat 'Openbare website' aanstaat voor het album.",
-    "noPhotosYetHintOneDrive": "Controleer de OneDrive-map in de editor.",
-    "noPhotosYetHintImmich": "Controleer in de editor het Immich-album, de persoon en de keuze voor favorieten.",
-    "noPhotosYetHintUnsplash": "Probeer in de editor andere zoekwoorden.",
-    "noPhotosYetHintNasa": "NASA stuurt op dit moment geen afbeeldingen. Ze komen vanzelf terug.",
-    "noPhotosYetHintPicked": "Kies een paar foto's in de editor."
+    "noPhotoSelectedHint": "Kies een foto in de editor, dan zie je hem hier"
   },
   "dad-joke": {
     "loading": "Mop laden…"
@@ -1328,6 +1502,9 @@
       "coin": "Munt",
       "price": "Koers",
       "percent": "24u %"
+    },
+    "chartLabels": {
+      "week": "7D"
     }
   },
   "todoist": {
@@ -1349,7 +1526,6 @@
       "overdue": "Te laat",
       "today": "Vandaag",
       "tomorrow": "Morgen",
-      "thisWeek": "Deze week",
       "upcoming": "Binnenkort",
       "noDate": "Geen datum",
       "noLabel": "Geen label"
@@ -1375,18 +1551,15 @@
     "taskCountAtLeast": {
       "one": "{count}+ taak",
       "other": "{count}+ taken"
+    },
+    "moreGroups": {
+      "one": "en nog {count} groep",
+      "other": "en nog {count} groepen"
     }
   },
   "photo-slideshow": {
     "loading": "Foto's worden geladen…",
-    "empty": "Geen foto's gevonden",
-    "emptyICloud": "Nog geen foto's. Controleer de albumlink en zorg dat 'Openbare website' aanstaat.",
-    "emptyOneDrive": "Nog geen foto's. Controleer de OneDrive-map in de editor.",
-    "emptyImmich": "Nog geen foto's. Controleer in de editor het Immich-album, de persoon en de keuze voor favorieten.",
-    "emptyUnsplash": "Nog geen foto's. Probeer in de editor andere zoekwoorden.",
-    "emptyNasa": "Op dit moment geen afbeeldingen van NASA. Ze komen vanzelf terug.",
-    "photoCredit": "{name} / {source}",
-    "emptyPicked": "Nog geen foto's gekozen. Kies er een paar in de editor."
+    "photoCredit": "{name} / {source}"
   },
   "video": {
     "name": "Video",
@@ -1409,7 +1582,8 @@
   },
   "image": {
     "name": "Afbeelding",
-    "empty": "Kies in de editor een afbeelding, dan verschijnt die hier"
+    "empty": "Kies in de editor een afbeelding, dan verschijnt die hier",
+    "unavailable": "Deze afbeelding is niet meer beschikbaar"
   },
   "qr-code": {
     "name": "QR-code",
@@ -1432,17 +1606,26 @@
     "wake": "Wakker maken",
     "wakeSub": "scherm weer aan",
     "controls": "Bedient",
-    "thisDisplay": "Dit display",
-    "thisDisplayTag": "dit display",
-    "allDisplays": "Alle displays",
+    "thisDisplay": "Deze muur",
+    "thisDisplayTag": "deze muur",
+    "allDisplays": "Elke muur",
     "brightnessValue": "Helderheid {percent}%",
     "brightnessUnknown": "Helderheid, nog niet gemeld",
     "dockEmpty": "Nog geen schermen",
     "unnamedScreen": "Scherm {number}",
-    "goTo": "Naar {name}"
+    "goTo": "Naar {name}",
+    "timers": "Timers",
+    "timersEyebrow": "Start op deze muur",
+    "routines": "Routines",
+    "quickTimer": "Snelle timer",
+    "noRoutines": "Maak routines op de telefoon, bij Timers",
+    "start": "Start",
+    "timerStartFailed": "De timer is niet gestart. Probeer het opnieuw.",
+    "timersPreview": "Dit is een voorbeeldweergave, dus tikken start hier geen timer."
   },
   "timetable": {
     "name": "Rooster",
+    "loading": "Roosters laden…",
     "today": "Vandaag",
     "free": "vrij",
     "lunch": "Lunchpauze",
@@ -1462,7 +1645,7 @@
     "abLegend": "{day} {periods}: A-week {subjectA}, B-week {subjectB}",
     "holidayLine": "{holiday}, weer naar school op {date}",
     "holidayBrief": "{holiday}, weer school op {date}",
-    "pickWho": "Kies in de instellingen van de module van wie je de week laat zien.",
+    "pickWho": "Kies een persoon in de editor, dan zie je hier de week van die persoon",
     "noTimetableYet": "Nog geen rooster. Een volwassene kan het in de editor invullen.",
     "tomorrow": "Morgen",
     "startsWord": "begint",
@@ -1483,10 +1666,12 @@
   },
   "common": {
     "locationNotSet": "Locatie niet ingesteld",
-    "pluginNotAvailable": "Plug-in niet beschikbaar: {name}",
+    "pluginNotAvailable": "Plugin niet beschikbaar: {name}",
     "moduleFailed": "Dit onderdeel kon niet worden getoond.",
     "setLocationLink": "Locatie instellen",
+    "setLocationInEditor": "Stel in de editor je locatie in",
     "notUpdating": "Wordt nu niet bijgewerkt",
+    "upNext": "Hierna",
     "setup": {
       "needsKey": "Nog geen {service}-sleutel",
       "keyNotWorking": "De {service}-sleutel werkt niet",
@@ -1499,15 +1684,39 @@
     "moreBelow": {
       "one": "{count} meer hieronder",
       "other": "{count} meer hieronder"
-    }
+    },
+    "photoEmpty": {
+      "noPhotos": "Nog geen foto's",
+      "nonePicked": "Nog geen foto's gekozen",
+      "noPaintings": "Geen schilderijen gevonden",
+      "noneFromNasa": "Op dit moment geen afbeeldingen van NASA",
+      "hint": {
+        "addPhotos": "Voeg foto's toe vanaf een telefoon: open {url} en tik op Foto's",
+        "pickPictures": "Kies een paar foto's in de editor, dan zie je ze hier",
+        "checkFilters": "Controleer in de editor het Immich-album, de persoon en de keuze voor favorieten",
+        "checkLink": "Controleer de albumlink in de editor en zorg dat 'Openbare website' aanstaat voor het album",
+        "checkFolder": "Controleer de OneDrive-map in de editor",
+        "checkSearch": "Probeer in de editor andere zoekwoorden",
+        "checkArt": "Maak in de editor een filter ruimer",
+        "tryLater": "Ze komen vanzelf terug"
+      }
+    },
+    "notUpdatingSince": "Niet bijgewerkt sinds {time}"
   },
   "event-detail": {
     "close": "Sluiten",
     "happeningNow": "Nu bezig",
-    "allDay": "Hele dag",
     "holiday": "Feestdag",
     "birthday": "Verjaardag",
-    "birthdayWithAge": "Verjaardag · wordt {age}"
+    "birthdayWithAge": "Verjaardag · wordt {age}",
+    "repeats": "Terugkerend",
+    "change": "Wijzigen",
+    "remove": "Weghalen",
+    "keepIt": "Laten staan",
+    "removeTitle": "{title} weghalen?",
+    "removeBody": "De afspraak verdwijnt voor iedereen uit de agenda {calendar}: op de muur, op telefoons en in de agenda-app.",
+    "justThisDay": "Alleen deze dag",
+    "everyTime": "Elke keer"
   },
   "fullscreen-weather": {
     "loading": "Weersverwachting laden…",
@@ -1531,7 +1740,14 @@
     },
     "alerts": {
       "severe": "Ernstig",
-      "advisory": "Waarschuwing"
+      "advisory": "Waarschuwing",
+      "more": "+{count} meer"
+    },
+    "compass": {
+      "n": "N",
+      "e": "O",
+      "s": "Z",
+      "w": "W"
     },
     "stats": {
       "wind": "Wind",
@@ -1639,6 +1855,7 @@
     "emptyImportant": "Op dit moment geen belangrijke notities.",
     "someone": "Iemand",
     "andMore": "en nog {n}",
+    "tapToRead": "Tik op een notitie om alles te lezen",
     "count": {
       "one": "{count} notitie",
       "other": "{count} notities"
@@ -1667,6 +1884,104 @@
     "receiptTotal": "Totaal",
     "receiptThanks": "Bedankt voor het lezen",
     "receiptSummary": "Vastgezet {pinned} · Belangrijk {important}",
-    "pinnedOne": "Vastgezet"
+    "pinnedOne": "Vastgezet",
+    "emptyDraw": "Niets op het prikbord. Teken hier een notitie of schrijf er een op je telefoon.",
+    "emptyWrite": "Niets op het prikbord. Schrijf een notitie, hier of op je telefoon.",
+    "emptyLeave": "Niets op het prikbord. Teken of schrijf hier een notitie, of schrijf er een op je telefoon.",
+    "drawing": "Tekening",
+    "drawingFrom": "Tekening van {name}",
+    "noteFrom": "Notitie van {name}",
+    "openDrawing": "Tekening van {name} groot bekijken",
+    "draw": {
+      "row": "Teken een notitie",
+      "rowFinish": "Maak je tekening af",
+      "title": "Teken een notitie",
+      "hint": "Teken hier met je vinger",
+      "full": "Er is geen plek meer",
+      "color": "Kleur",
+      "pen": "Pen",
+      "inks": {
+        "ink": "Gewoon",
+        "red": "Rood",
+        "orange": "Oranje",
+        "green": "Groen",
+        "blue": "Blauw",
+        "purple": "Paars"
+      },
+      "thin": "Dunne pen",
+      "thick": "Dikke pen",
+      "undo": "Ongedaan maken",
+      "startOver": "Wissen",
+      "next": "Verder",
+      "askTitle": "Deze tekening weggooien?",
+      "askKeep": "Verder tekenen",
+      "askThrow": "Weggooien",
+      "whoTitle": "Wie heeft dit getekend?",
+      "from": "Van",
+      "nobody": "Niemand",
+      "staysFor": "Hoe lang blijft hij hangen?",
+      "lives": {
+        "12h": "12 uur",
+        "1d": "1 dag",
+        "3d": "3 dagen",
+        "7d": "7 dagen"
+      },
+      "back": "Verder tekenen",
+      "post": "Op het prikbord hangen",
+      "retry": "Opnieuw proberen",
+      "failed": "Ophangen lukte niet. Je tekening is er nog.",
+      "unreachable": "Ophangen lukte niet. Home Screens reageert niet. Je tekening is er nog.",
+      "off": "Tekenen op de muur is net uitgezet. Je tekening kan niet op het prikbord.",
+      "pickAgain": "Die persoon hoort niet meer bij het gezin. Kies wie dit heeft getekend.",
+      "posting": "Ophangen…",
+      "madeRoom": "De oudste tekening ging eraf om plek te maken."
+    },
+    "write": {
+      "row": "Schrijf een notitie",
+      "rowFinish": "Maak je notitie af",
+      "title": "Schrijf een notitie",
+      "placeholder": "Typ je notitie",
+      "askTitle": "Deze notitie weggooien?",
+      "askKeep": "Verder schrijven",
+      "askThrow": "Weggooien",
+      "whoTitle": "Van wie is dit?",
+      "back": "Verder schrijven",
+      "failed": "Ophangen lukte niet. Je notitie is er nog.",
+      "unreachable": "Ophangen lukte niet. Home Screens reageert niet. Je notitie is er nog.",
+      "off": "Schrijven op de muur is net uitgezet. Je notitie kan niet op het prikbord.",
+      "pickAgain": "Die persoon hoort niet meer bij het gezin. Kies van wie dit is."
+    },
+    "leave": {
+      "row": "Laat een notitie achter",
+      "title": "Laat een notitie achter",
+      "draw": "Tekenen",
+      "write": "Schrijven",
+      "pageWaits": "Je tekening wacht nog op je.",
+      "wordsWait": "Wat je schreef wacht nog op je."
+    },
+    "wallPost": {
+      "posted": "De notitie van {name} hangt op het prikbord",
+      "postedNobody": "Je notitie hangt op het prikbord",
+      "undoFailed": "Die notitie hangt er nog. Haal hem weg op een telefoon.",
+      "undoing": "Weghalen…",
+      "undo": "Ongedaan maken"
+    }
+  },
+  "photoControls": {
+    "label": "Fotobediening",
+    "next": "Volgende",
+    "pause": "Pauze",
+    "play": "Afspelen",
+    "position": "{at} van {count}",
+    "allPictures": "Alle foto's"
+  },
+  "quick-timer": {
+    "title": "Snelle timer",
+    "unit": "min",
+    "startAriaLabel": {
+      "one": "Een timer van {minutes} minuut starten",
+      "other": "Een timer van {minutes} minuten starten"
+    },
+    "busyElsewhere": "Er loopt een timer op een andere muur"
   }
 }

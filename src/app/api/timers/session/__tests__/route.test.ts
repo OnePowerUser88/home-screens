@@ -124,10 +124,59 @@ describe('/api/timers/session', () => {
     expect(session.status).toBe('done');
   });
 
-  it('add-minute extends the current step', async () => {
+  it('add-minute grows the step rather than sliding its start', async () => {
     await postSession(req({ action: 'start', kind: 'quick', durationSec: 60, targets: 'all' }));
     const { session } = await (await postSession(req({ action: 'add-minute' }))).json();
-    expect(session.stepStartedAt).toBe(T0 + 60_000);
+    // The anchor stays put and the step becomes two minutes, which is what
+    // lets a dial drawn against the step's own length redraw at the new one.
+    expect(session.stepStartedAt).toBe(T0);
+    expect(session.steps[0].durationSec).toBe(120);
+  });
+
+  it('subtract-minute takes a minute back off the step', async () => {
+    await postSession(req({ action: 'start', kind: 'quick', durationSec: 300, targets: 'all' }));
+    const { session } = await (await postSession(req({ action: 'subtract-minute' }))).json();
+    expect(session.stepStartedAt).toBe(T0);
+    expect(session.steps[0].durationSec).toBe(240);
+  });
+
+  it('subtract-minute under two minutes left changes nothing, so a late press cannot run the timer down', async () => {
+    const { session: started } = await (await postSession(
+      req({ action: 'start', kind: 'quick', durationSec: 300, targets: 'all' }),
+    )).json();
+    // The wall offered the button at 2:00.2; the press reaches the hub at 1:59.
+    nowSpy.mockReturnValue(T0 + 300_000 - 119_000);
+    const res = await postSession(req({ action: 'subtract-minute', sessionId: started.id }));
+    expect(res.status).toBe(200);
+    const { session } = await res.json();
+    expect(session.status).toBe('running');
+    expect(session.steps[0].durationSec).toBe(300);
+
+    // At 2:00 on the clock it still takes the minute, leaving 1:00.
+    nowSpy.mockReturnValue(T0 + 300_000 - 119_500);
+    const taken = (await (await postSession(req({ action: 'subtract-minute', sessionId: started.id }))).json()).session;
+    expect(taken.steps[0].durationSec).toBe(240);
+  });
+
+  it('toggle-sound turns the chimes off and back on', async () => {
+    await postSession(req({ action: 'start', kind: 'quick', durationSec: 300, targets: 'all', sound: true }));
+    let { session } = await (await postSession(req({ action: 'toggle-sound' }))).json();
+    expect(session.sound).toBe(false);
+    ({ session } = await (await postSession(req({ action: 'toggle-sound' }))).json());
+    expect(session.sound).toBe(true);
+  });
+
+  it('carries a quick timer\'s "stay in the box" choice onto the session, and omits it otherwise', async () => {
+    let { session } = await (await postSession(
+      req({ action: 'start', kind: 'quick', durationSec: 300, targets: 'all', fullScreen: false }),
+    )).json();
+    expect(session.fullScreen).toBe(false);
+
+    ({ session } = await (await postSession(
+      req({ action: 'start', kind: 'quick', durationSec: 300, targets: 'all' }),
+    )).json());
+    // Absent, not true: a session from before the setting reads the same.
+    expect(session.fullScreen).toBeUndefined();
   });
 
   it('cancel ends the session and a later GET expires it', async () => {
@@ -137,6 +186,56 @@ describe('/api/timers/session', () => {
 
     nowSpy.mockReturnValue(T0 + 60_000);
     expect(await (await getSession(req())).json()).toEqual({ session: null });
+  });
+
+  it('Stop ends a finished timer\'s "Time\'s up!" everywhere, but nothing else acts on it', async () => {
+    await postSession(req({ action: 'start', kind: 'quick', durationSec: 60, targets: 'all' }));
+    nowSpy.mockReturnValue(T0 + 5 * 60_000);
+    expect((await (await getSession(req())).json()).session.status).toBe('done');
+    expect((await postSession(req({ action: 'pause' }))).status).toBe(404);
+
+    const { session } = await (await postSession(req({ action: 'cancel' }))).json();
+    expect(session.status).toBe('cancelled');
+    nowSpy.mockReturnValue(T0 + 6 * 60_000);
+    expect(await (await getSession(req())).json()).toEqual({ session: null });
+  });
+
+  it('refuses a press made looking at a timer that has since been replaced, and leaves the new one alone', async () => {
+    const first = (await (await postSession(req({ action: 'start', kind: 'quick', durationSec: 300, targets: ['kitchen'] }))).json()).session;
+    const second = (await (await postSession(req({ action: 'start', kind: 'quick', durationSec: 600, targets: ['kids'] }))).json()).session;
+
+    for (const action of ['cancel', 'pause', 'add-minute']) {
+      const res = await postSession(req({ action, sessionId: first.id }));
+      expect(res.status).toBe(404);
+      expect((await res.json()).code).toBe('timers.notRunning');
+    }
+    const { session: untouched } = await (await getSession(req())).json();
+    expect(untouched).toMatchObject({ id: second.id, status: 'running', stepStartedAt: second.stepStartedAt });
+    expect(untouched.pausedAt).toBeUndefined();
+
+    const res = await postSession(req({ action: 'pause', sessionId: second.id }));
+    expect(res.status).toBe(200);
+  });
+
+  it('counts two "Done!" taps on the same step once', async () => {
+    const three: Routine = { ...routine, steps: [
+      { id: 's1', label: 'Make your bed', icon: '🛏️', durationSec: 5, waitForTap: true },
+      { id: 's2', label: 'Get dressed', icon: '👕', durationSec: 300 },
+      { id: 's3', label: 'Brush teeth', icon: '🪥', durationSec: 120 },
+    ] };
+    await saveRoutines([three]);
+    const { session } = await (await postSession(req({ action: 'start', kind: 'routine', routineId: 'morning', targets: 'all' }))).json();
+    nowSpy.mockReturnValue(T0 + 10_000);
+
+    const tap = { action: 'step-done', sessionId: session.id, stepIndex: 0 };
+    expect((await postSession(req(tap))).status).toBe(200);
+    expect((await postSession(req(tap))).status).toBe(404);
+    expect((await (await getSession(req())).json()).session.stepIndex).toBe(1);
+  });
+
+  it('still takes a press that names no timer', async () => {
+    await postSession(req({ action: 'start', kind: 'quick', durationSec: 300, targets: 'all' }));
+    expect((await postSession(req({ action: 'pause' }))).status).toBe(200);
   });
 
   it('starting a new session replaces the running one', async () => {

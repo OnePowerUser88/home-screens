@@ -2,6 +2,7 @@ import {
   TIMER_VIEWS,
   type MaterializedTimerSession,
   type Routine,
+  type RoutineStep,
   type TimerSession,
   type TimerSessionStatus,
   type TimerTargets,
@@ -47,8 +48,8 @@ function validIcon(icon: unknown): boolean {
   return typeof icon === 'string' && (icon.length <= 16 || isCustomIconValue(icon));
 }
 
-/** How long a finished/cancelled session stays readable (celebration window). */
-export const SESSION_LINGER_MS = 15_000;
+/** How long a stopped session stays readable, so every reader sees it end. */
+export const CANCELLED_LINGER_MS = 15_000;
 
 /**
  * How long an elapsed waitForTap step holds for its "Done!" tap before the
@@ -59,10 +60,34 @@ export const SESSION_LINGER_MS = 15_000;
  */
 export const HOLD_AUTO_ADVANCE_MS = 10 * 60_000;
 
+/**
+ * How long "Time's up!" stays on the wall with nobody tapping it. A parent
+ * who stepped out comes back to it rather than to a clock that says nothing
+ * ended; a tap closes it on that display, Stop on the phone or the hub ends
+ * it everywhere, and a new timer replaces it. Capped for the same reason as
+ * a held step: a wall with no touchscreen has no way to close it.
+ */
+export const TIMES_UP_HOLD_MS = 10 * 60_000;
+
 export const MAX_ROUTINES = 50;
 export const MAX_STEPS = 20;
 export const MIN_STEP_SEC = 5;
 export const MAX_STEP_SEC = 4 * 60 * 60;
+
+/**
+ * The length typed into a minutes box and a seconds box, in seconds, or null
+ * when it is not a whole length between `min` and `max` seconds. An empty box
+ * counts as 0, so clearing one to type never fights the keyboard. Seconds are
+ * the stored unit, so the pair round-trips exactly.
+ */
+export function secondsFromFields(minText: string, secText: string, { min, max }: { min: number; max: number }): number | null {
+  const minutes = minText === '' ? 0 : Number(minText);
+  const seconds = secText === '' ? 0 : Number(secText);
+  if (!Number.isInteger(minutes) || !Number.isInteger(seconds)) return null;
+  if (minutes < 0 || minutes > 240 || seconds < 0 || seconds > 59) return null;
+  const total = minutes * 60 + seconds;
+  return total >= min && total <= max ? total : null;
+}
 
 /**
  * Whether a newly-created timer chimes when it finishes. Quick timers used to
@@ -70,6 +95,27 @@ export const MAX_STEP_SEC = 4 * 60 * 60;
  * chip started in opposite states on two screens of the same tab.
  */
 export const DEFAULT_TIMER_SOUND = true;
+
+/**
+ * The quick lengths a timer can be started with in one tap, in seconds: the
+ * phone's Timers tab and the wall's Timers sheet offer the same six.
+ */
+export const QUICK_TIMER_PRESETS_SEC = [30, 60, 120, 300, 600, 900] as const;
+
+/** How long a routine runs with every step taken at its own length, in seconds. */
+export function routineTotalSec(routine: Pick<Routine, 'steps'>): number {
+  return routine.steps.reduce((sum, s) => sum + s.durationSec, 0);
+}
+
+/**
+ * Where a timer started from a wall shows: on that display alone, so the
+ * kitchen starting a pasta timer never takes over the kids' room. A hub with
+ * no display list has one display, which `all` covers (and which a display
+ * without an id of its own matches).
+ */
+export function wallTimerTargets(displayId: string | undefined, hasDisplayList: boolean): TimerTargets {
+  return hasDisplayList && displayId ? [displayId] : 'all';
+}
 
 /**
  * Lazily materialize a session at `now`: advance past fully-elapsed
@@ -88,7 +134,8 @@ export function materializeSession(
 
   if (session.status !== 'running') {
     const endedAt = session.completedAt ?? session.startedAt;
-    if (now - endedAt > SESSION_LINGER_MS) return null;
+    const lingerMs = session.status === 'done' ? TIMES_UP_HOLD_MS : CANCELLED_LINGER_MS;
+    if (now - endedAt > lingerMs) return null;
     return { ...session, awaitingTap: false };
   }
 
@@ -127,7 +174,7 @@ export function materializeSession(
     // The session finished the moment the last step's time elapsed, not when
     // someone happened to read it — keeps the celebration window honest.
     completedAt = stepStartedAt;
-    if (now - completedAt > SESSION_LINGER_MS) return null;
+    if (now - completedAt > TIMES_UP_HOLD_MS) return null;
   }
 
   return { ...session, stepIndex, stepStartedAt, status, completedAt, awaitingTap };
@@ -142,6 +189,8 @@ export interface StartSessionInput {
   /** Overrides the routine's own view; required for quick timers. */
   view?: TimerView;
   sound?: boolean;
+  /** False keeps the timer out of the full-screen takeover. Defaults to on. */
+  fullScreen?: boolean;
 }
 
 export function startSession(input: StartSessionInput, now: number): TimerSession {
@@ -152,6 +201,10 @@ export function startSession(input: StartSessionInput, now: number): TimerSessio
     targets: input.targets,
     startedAt: now,
     status: 'running' as const,
+    // Written only when it is off, so a session file from before this
+    // setting, and every session that never asks, reads the same as it
+    // always did.
+    ...(input.fullScreen === false ? { fullScreen: false } : {}),
   };
   if (input.kind === 'routine') {
     const routine = input.routine!;
@@ -170,8 +223,21 @@ export function startSession(input: StartSessionInput, now: number): TimerSessio
     kind: 'quick',
     view: input.view ?? 'face',
     steps: [{ id: 'quick', label: '', icon: '⏱️', durationSec: input.durationSec! }],
+    quickSec: input.durationSec!,
     sound: input.sound ?? false,
   };
+}
+
+/**
+ * The length a quick timer is named after: what it was started with.
+ *
+ * A minute added or taken off changes the step's own length, and a "5 minute
+ * timer" that turns into a "6 minute timer" (or a "4:23 timer") reads as a
+ * different timer. A session saved before the length was kept falls back to
+ * its step.
+ */
+export function quickTimerLengthSec(s: Pick<TimerSession, 'quickSec' | 'steps'>): number {
+  return s.quickSec ?? s.steps[0]?.durationSec ?? 0;
 }
 
 export function pauseSession(s: TimerSession, now: number): TimerSession {
@@ -214,13 +280,149 @@ export function addMinute(s: TimerSession, now: number): TimerSession {
   const step = s.steps[s.stepIndex];
   if (!step) return s;
   const effectiveNow = s.pausedAt ?? now;
-  const revivedStart = effectiveNow - step.durationSec * 1000 + 60_000;
-  return { ...s, stepStartedAt: Math.max(s.stepStartedAt + 60_000, revivedStart) };
+  const elapsed = effectiveNow - s.stepStartedAt;
+  const remaining = step.durationSec * 1000 - elapsed;
+  // Grow the step rather than slide its start, so a dial drawn against the
+  // step's own length becomes a six minute dial when a minute goes on a five
+  // minute timer. Sliding the start left the dial full for the extra minute
+  // and then draining over the old length, which reads as a stuck timer.
+  //
+  // A step already overshot (one waiting for a tap) revives with a whole
+  // minute rather than a minute on top of a debt it has already run past.
+  const nextRemaining = Math.max(remaining + 60_000, 60_000);
+  const durationSec = Math.round((elapsed + nextRemaining) / 1000);
+  return { ...s, steps: s.steps.map((st, i) => (i === s.stepIndex ? { ...st, durationSec } : st)) };
 }
 
-export function cancelSession(s: TimerSession, now: number): TimerSession {
+/** Where a running session has got to, for anything that draws it. */
+export interface TimerProgress {
+  /** The step being counted, absent once the session is no longer running. */
+  step?: RoutineStep;
+  remainingMs: number;
+  /** Remaining share of the step, 0..1. */
+  fraction: number;
+  paused: boolean;
+}
+
+/**
+ * The countdown as of `now`.
+ *
+ * Shared by the takeover and the Quick Timer module, which must not disagree
+ * about the number on screen by a rounding rule.
+ */
+export function sessionProgress(
+  live: MaterializedTimerSession | null,
+  now: number,
+): TimerProgress {
+  const paused = live?.pausedAt !== undefined;
+  const step = live && live.status === 'running' ? live.steps[live.stepIndex] : undefined;
+  if (!live || !step) return { step: undefined, remainingMs: 0, fraction: 0, paused };
+  const durMs = step.durationSec * 1000;
+  const effectiveNow = live.pausedAt ?? now;
+  const remainingMs = live.awaitingTap
+    ? 0
+    : Math.max(0, durMs - (effectiveNow - live.stepStartedAt));
+  // A nudge changes the step's own length, so remaining cannot exceed it; the
+  // clamp and the zero check only guard a session saved in an impossible shape.
+  const fraction = durMs > 0 ? Math.min(1, Math.max(0, remainingMs / durMs)) : 0;
+  return { step, remainingMs, fraction, paused };
+}
+
+/** What "-1 min" takes off. */
+const MINUTE_MS = 60_000;
+/** The least "-1 min" leaves on the clock, in the whole seconds the clock shows. */
+const LEAST_LEFT_AFTER_SUBTRACT_SEC = 60;
+
+/**
+ * Whether a minute may come off a step with `remainingMs` to go: only while
+ * the clock shows 2:00 or more, so a press always leaves at least 1:00.
+ *
+ * Under that, one tap at 1:03 would leave 0:03, and a child could run a
+ * grown-up's timer down with plain taps while Stop asks for a hold. The wall
+ * offers "-1 min" by this rule and the hub takes the press by the same one,
+ * so a press made on the wall just before the button went is turned down
+ * when it arrives just after. Judged on the seconds the clock shows (rounded
+ * up, as `formatRemaining` does), so the button goes as 2:00 turns to 1:59.
+ * A step waiting for its "Done!" has nothing left and never takes one.
+ */
+export function canSubtractMinute(remainingMs: number): boolean {
+  return Math.ceil((remainingMs - MINUTE_MS) / 1000) >= LEAST_LEFT_AFTER_SUBTRACT_SEC;
+}
+
+/**
+ * Take a minute off the running step, while `canSubtractMinute` allows it.
+ *
+ * Otherwise the press does nothing. The wall already hides the button then,
+ * but it judges on its own clock before the press leaves: one made at 2:00.2
+ * can arrive at 1:59.9, and leaving the timer under a minute is not what the
+ * button offered.
+ */
+export function subtractMinute(s: TimerSession, now: number): TimerSession {
   if (s.status !== 'running') return s;
+  const step = s.steps[s.stepIndex];
+  if (!step) return s;
+  const effectiveNow = s.pausedAt ?? now;
+  const elapsed = effectiveNow - s.stepStartedAt;
+  const remaining = step.durationSec * 1000 - elapsed;
+  if (!canSubtractMinute(remaining)) return s;
+  // The mirror of `addMinute`: shrink the step, so the dial becomes a four
+  // minute dial rather than jumping forward against a five minute one.
+  const durationSec = Math.round((elapsed + remaining - MINUTE_MS) / 1000);
+  return { ...s, steps: s.steps.map((st, i) => (i === s.stepIndex ? { ...st, durationSec } : st)) };
+}
+
+/**
+ * Turn this session's chimes on or off.
+ *
+ * Stored on the session rather than held in the overlay, because a timer is
+ * one household thing shown on every wall at once: silencing it on the one
+ * you are standing at has to silence it everywhere, and has to survive the
+ * next heartbeat rather than being undone by it.
+ *
+ * It does not reach back into the routine or the module that started the
+ * timer — the next one starts with whatever those say, which is what "on the
+ * fly" means.
+ */
+export function toggleSound(s: TimerSession): TimerSession {
+  return { ...s, sound: !s.sound };
+}
+
+/**
+ * Whether a session belongs on this display.
+ *
+ * `undefined` is the legacy single-display route, which has no id to match
+ * and therefore shows every session.
+ */
+export function sessionTargetsDisplay(
+  session: Pick<TimerSession, 'targets'> | null,
+  displayId: string | undefined,
+): boolean {
+  if (!session) return true;
+  if (session.targets === 'all') return true;
+  if (displayId === undefined) return true;
+  return session.targets.includes(displayId);
+}
+
+/** Stop a running timer, or end a finished one's "Time's up!" everywhere. */
+export function cancelSession(s: TimerSession, now: number): TimerSession {
+  if (s.status === 'cancelled') return s;
   return { ...s, status: 'cancelled', completedAt: now };
+}
+
+/**
+ * Whether a control press was made looking at the session the hub holds. A
+ * press may name the session it saw and, for a "Done!" tap, the step: the
+ * hub's timer can be replaced, or its step moved on, between a screen's last
+ * read and the press, and a press that names neither lands on whatever is
+ * there. A press that names nothing is taken as it is.
+ */
+export function pressIsForSession(
+  live: Pick<TimerSession, 'id' | 'stepIndex'>,
+  press: { sessionId?: unknown; stepIndex?: unknown },
+): boolean {
+  if (press.sessionId !== undefined && press.sessionId !== live.id) return false;
+  if (press.stepIndex !== undefined && press.stepIndex !== live.stepIndex) return false;
+  return true;
 }
 
 /** Returns an error message, or null when the routine list is valid. */

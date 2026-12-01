@@ -12,6 +12,7 @@ import {
 } from '@/lib/auth';
 import { errorResponse, createRateLimiter, getClientIP, parseJsonBody } from '@/lib/api-utils';
 import { audit } from '@/lib/audit';
+import { keepShowingWallsOnFirstPassword } from '@/lib/display-walls';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,8 +32,9 @@ export async function POST(request: NextRequest) {
   try {
     const ip = getClientIP(request);
     if (limiter.isLimited(ip)) {
+      const minutes = Math.max(1, Math.ceil(limiter.retryAfterMs(ip) / 60_000));
       return NextResponse.json(
-        { error: 'Too many failed attempts. Try again later.' },
+        { error: 'Too many failed attempts. Try again later.', retryAfterMinutes: minutes },
         { status: 429 },
       );
     }
@@ -98,6 +100,11 @@ export async function POST(request: NextRequest) {
       }
       limiter.clear(ip);
     }
+
+    // A first password closes the open door. The walls showing right now
+    // stay let in; ones that stopped showing are dropped. Done before the
+    // password lands so no wall is ever refused in between.
+    if (!authEnabled) await keepShowingWallsOnFirstPassword();
 
     const token = await setPassword(newPassword);
     clearAuthCache();

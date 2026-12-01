@@ -1,7 +1,7 @@
 import type { MealSlotType, SavedMeal, PlannedMeal, MealSettings } from '@/types/config';
 import { toISODate, fromISODate, type ResolvedPlanEntry } from '@/lib/meal-constants';
 import { splitMinutes } from '@/lib/meal-dish-rules';
-import { UI_SANS_STACK } from '@/lib/font-registry';
+import type { ConfirmTone } from './ConfirmSheet';
 
 /**
  * One day of the week the Meals tab shows: its date and its `dayIndex`
@@ -11,47 +11,6 @@ export interface MealsWeekDay {
   date: string;
   dayIndex: number;
 }
-
-// Meal forms use slightly more compact inputs than chore forms
-export const LABEL_STYLE: React.CSSProperties = {
-  display: 'block',
-  fontSize: 12,
-  fontWeight: 700,
-  color: 'var(--hs-text-muted)',
-  textTransform: 'uppercase' as const,
-  letterSpacing: '0.04em',
-  marginBottom: 6,
-};
-
-export const INPUT_STYLE: React.CSSProperties = {
-  width: '100%',
-  padding: '10px 12px',
-  minHeight: 44,
-  fontSize: 14,
-  background: 'var(--hs-bg-panel)',
-  border: '1px solid var(--hs-border)',
-  borderRadius: 10,
-  color: 'var(--hs-text-primary)',
-  outline: 'none',
-  fontFamily: UI_SANS_STACK,
-};
-
-// Section heading shared by the meal-settings sheet's sections
-export const SECTION_HEADING_STYLE: React.CSSProperties = {
-  fontSize: 11,
-  fontWeight: 700,
-  textTransform: 'uppercase' as const,
-  letterSpacing: '0.06em',
-  color: 'var(--hs-text-faint)',
-  margin: '0 0 8px',
-};
-
-export const CARD_STYLE: React.CSSProperties = {
-  background: 'var(--hs-bg-card)',
-  border: '1px solid var(--hs-border)',
-  borderRadius: 12,
-  padding: 14,
-};
 
 /**
  * The sub-views the Meals tab switches between, in nav order. The array is the
@@ -73,7 +32,7 @@ export interface MealsPlace {
   week: string | null;
 }
 
-/** The place an address keeps. Anything missing or not understood is This Week. */
+/** The place an address keeps. Anything missing or not understood is This week. */
 export function readMealsPlace(search: string): MealsPlace {
   const params = new URLSearchParams(search);
   const view = MEALS_SUB_VIEWS.find((v) => v === params.get('meals')) ?? 'week';
@@ -81,7 +40,7 @@ export function readMealsPlace(search: string): MealsPlace {
   return { view, week: week && toISODate(fromISODate(week)) === week ? week : null };
 }
 
-/** Write `place` into `url`, leaving This Week out. True when the address changed. */
+/** Write `place` into `url`, leaving This week out. True when the address changed. */
 export function writeMealsPlace(url: URL, place: MealsPlace): boolean {
   const before = url.search;
   if (place.view === 'week') url.searchParams.delete('meals');
@@ -99,8 +58,8 @@ export interface MealsConfirmAction {
   title: string;
   description: string;
   confirmLabel: string;
-  /** The answer button's colour; red, for something that removes meals, unless given. */
-  confirmColor?: string;
+  /** The answer button's tone: `danger` (red, the default) for something that removes meals. */
+  tone?: ConfirmTone;
   onConfirm: () => void;
 }
 

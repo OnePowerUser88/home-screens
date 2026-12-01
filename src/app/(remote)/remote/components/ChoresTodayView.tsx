@@ -1,24 +1,28 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Sunrise, Sun, Sunset, Clock, Hand, ChevronRight } from 'lucide-react';
+import { Sunrise, Sun, Sunset, Clock, Hand, ChevronRight, Flame, Star, Check } from 'lucide-react';
 import type { FamilyGroup, FamilyMember } from '@/types/family';
 import type { ChoreDefinition, ChoreTimeOfDay } from '@/types/config';
+import { CHORE_TIME_ORDER } from '@/lib/chore-rows';
 import { completionKey } from '@/lib/chore-assignments';
 import { canPutBack, type BonusItem } from '@/lib/chore-bonus';
-import { memberInitials } from '@/lib/family-avatar';
 import type { RewardDefinition } from '@/lib/reward-data';
 import type { GoalProgress } from '@/lib/reward-rules';
-import { addDaysISO, getTimeOfDayLabelKey } from '@/components/modules/chore-chart/types';
+import { getTimeOfDayLabelKey } from '@/components/modules/chore-chart/types';
 import ChoreIcon from '@/components/modules/chore-chart/ChoreIcon';
 import { useTranslate } from '@/i18n';
+import { ticketWords } from './ticket-words';
+import MemberPills from './MemberPills';
 import ChoreHistoryNav from './ChoreHistoryNav';
 import ChoreHistoryBanner from './ChoreHistoryBanner';
 import ChoreRow, { type ChoreRowAssignment } from './ChoreRow';
 import BonusChoreRow from './BonusChoreRow';
 import DayCompleteSheet from './DayCompleteSheet';
 import type { ChoreRowNotice } from '../hooks/useChoreMarks';
-import { REMOTE_ACCENT } from './chore-form-styles';
+import { REMOTE_ACCENT_INK } from './remote-styles';
+import SegmentedTabs from './SegmentedTabs';
+import { addIsoDays } from '@/lib/iso-date';
 
 const TOD_ICONS: Record<ChoreTimeOfDay, typeof Sunrise> = {
   morning: Sunrise,
@@ -27,7 +31,8 @@ const TOD_ICONS: Record<ChoreTimeOfDay, typeof Sunrise> = {
   anytime: Clock,
 };
 
-const SECTIONS: readonly ChoreTimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];
+/** "Show time of day" off: every chore in one list, no headings. */
+const ONE_LIST: readonly null[] = [null];
 
 /** One of the person's chores on the day, as the row draws it. */
 export interface TodayAssignment extends ChoreRowAssignment {
@@ -41,13 +46,25 @@ export interface DayCelebration {
   done: number;
   total: number;
   tickets: number;
+  /** Days in a row counting this one; null when it is not a streak yet or streaks are off. */
+  streak: number | null;
   key: number;
+}
+
+/** The picked person's week: a star per day, and their run of finished days (0 when streaks are off). */
+export interface WeekLine {
+  days: { date: string; earned: boolean; isToday: boolean }[];
+  streak: number;
 }
 
 interface ChoresTodayViewProps {
   isAdmin: boolean;
   accentColor: string;
   showPoints: boolean;
+  /** Off, the day is one list with no Morning / Afternoon / Evening headings, as on the wall. */
+  showTimeOfDay: boolean;
+  /** Null for someone with no chores this week. */
+  weekLine: WeekLine | null;
   /** The ticket count beside the progress header; `balances` is null until the rewards have been read. */
   showBalances: boolean;
   balances: Record<string, number> | null;
@@ -66,7 +83,7 @@ interface ChoresTodayViewProps {
   selectedMemberId: string;
   selectedMember: FamilyMember | undefined;
   onSelectMember: (id: string) => void;
-  /** Per-member done and owed counts on the day, for the ✓ on each name. */
+  /** Per-member done and owed counts on the day, for the tick on each name. */
   memberTabStats: Record<string, { total: number; done: number }>;
   assignments: TodayAssignment[];
   /** Owed chores (not "not today") and how many are done. */
@@ -102,7 +119,7 @@ interface ChoresTodayViewProps {
  * for a kid on /chores; what each may do comes in as props.
  */
 export default function ChoresTodayView({
-  isAdmin, accentColor, showPoints, showBalances, balances,
+  isAdmin, accentColor, showPoints, showTimeOfDay, weekLine, showBalances, balances,
   members, groups, chores, completionSet,
   viewingDate, realToday, onSelectDay, isViewingPast, canEdit, currentTimeOfDay,
   selectedMemberId, selectedMember, onSelectMember, memberTabStats,
@@ -116,7 +133,7 @@ export default function ChoresTodayView({
   const balance = balances?.[selectedMemberId] ?? 0;
   // Someone with only bonus chores has nothing to count at all.
   const onlyBonus = assignments.length === 0 && bonusItems.length > 0;
-  const yesterday = addDaysISO(realToday, -1);
+  const yesterday = addIsoDays(realToday, -1);
   const noticeFor = (choreId: string) =>
     rowNotice && rowNotice.choreId === choreId && rowNotice.memberId === selectedMemberId && rowNotice.date === viewingDate ? rowNotice.text : null;
 
@@ -125,6 +142,43 @@ export default function ChoresTodayView({
   // moved the rows under the finger.
   const [openSteps, setOpenSteps] = useState<ReadonlySet<string>>(() => new Set());
   useEffect(() => { setOpenSteps(new Set()); }, [selectedMemberId, viewingDate]);
+
+  const renderRow = (assignment: TodayAssignment) => {
+    const key = completionKey(assignment.choreId, selectedMemberId, viewingDate);
+    const menu = isAdmin && canEdit ? () => onOpenMenu(assignment.choreId) : undefined;
+    return (
+      <ChoreRow
+        key={assignment.choreId}
+        assignment={assignment}
+        isToggling={busy.has(key)}
+        readOnly={!canEdit}
+        holdToUncheck={!isAdmin}
+        checkedColor={checkedColor}
+        showPoints={showPoints}
+        onToggle={() => {
+          if (assignment.isSkipped) onUndoNotToday(assignment.choreId);
+          else onToggle(assignment.choreId);
+        }}
+        onLongPress={menu}
+        onMenu={menu}
+        view={`${selectedMemberId}:${viewingDate}`}
+        notice={noticeFor(assignment.choreId)}
+        steps={assignment.steps}
+        stepsOpen={openSteps.has(assignment.choreId)}
+        onToggleSteps={() => setOpenSteps((open) => {
+          const next = new Set(open);
+          if (next.has(assignment.choreId)) next.delete(assignment.choreId);
+          else next.add(assignment.choreId);
+          return next;
+        })}
+      />
+    );
+  };
+
+  const allDoneFor = (memberId: string): boolean => {
+    const stats = memberTabStats[memberId];
+    return (stats?.total ?? 0) > 0 && stats?.done === stats?.total;
+  };
 
   return (
     <>
@@ -143,48 +197,17 @@ export default function ChoresTodayView({
         /* Kids get yesterday and today, not a 90-day strip: yesterday is
            read-only for them anyway, so there is nothing further back a
            kid can act on, and the strip was the biggest thing on the page. */
-        <div
-          role="group"
-          aria-label={t('choresTab.dayToggle.ariaLabel')}
-          style={{
-            display: 'inline-flex',
-            gap: 2,
-            padding: 3,
-            background: 'var(--hs-bg-card)',
-            borderRadius: 10,
-            marginTop: 4,
-          }}
-        >
-          {([
-            { date: yesterday, label: t('choresTab.dayToggle.yesterday') },
-            { date: realToday, label: t('choresTab.dayToggle.today') },
-          ] as const).map(({ date, label }) => {
-            const active = viewingDate === date;
-            return (
-              <button
-                key={date}
-                type="button"
-                onClick={() => onSelectDay(date)}
-                aria-pressed={active}
-                style={{
-                  padding: '6px 14px',
-                  minHeight: 44,
-                  minWidth: 44,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  borderRadius: 8,
-                  border: 'none',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s',
-                  background: active ? 'var(--hs-bg-hover)' : 'transparent',
-                  color: active ? 'var(--hs-text-body)' : 'var(--hs-text-faint)',
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedTabs
+          fit
+          ariaLabel={t('choresTab.dayToggle.ariaLabel')}
+          value={viewingDate}
+          onChange={onSelectDay}
+          style={{ marginTop: 4 }}
+          tabs={[
+            { id: yesterday, label: t('choresTab.dayToggle.yesterday') },
+            { id: realToday, label: t('choresTab.dayToggle.today') },
+          ]}
+        />
       )}
 
       {/* History banner: visible only when the user has navigated away from today */}
@@ -197,72 +220,17 @@ export default function ChoresTodayView({
       {/* Phones stack the member pills above the list; from 768px up the
           members become a left column and the chores take the rest. */}
       <div className="md:flex md:items-start md:gap-6">
-        <div
+        <MemberPills
+          members={members}
+          selectedId={selectedMemberId}
+          onSelect={onSelectMember}
           className="md:w-56 md:shrink-0 md:flex-col md:sticky md:top-4"
-          style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '12px 0' }}
-        >
-          {members.map((member) => {
-            const isActive = member.id === selectedMemberId;
-            const tabStats = memberTabStats[member.id];
-            const allDone = (tabStats?.total ?? 0) > 0 && tabStats?.done === tabStats?.total;
-            const initial = memberInitials(member.name);
-
-            return (
-              <button
-                key={member.id}
-                className="press-scale md:w-full"
-                onClick={() => onSelectMember(member.id)}
-                aria-label={
-                  allDone
-                    ? t('choresTab.memberAriaLabelAllDone', { name: member.name })
-                    : t('choresTab.memberAriaLabel', { name: member.name })
-                }
-                aria-pressed={isActive}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '8px 14px',
-                  // A fixed height: the ✓ that appears when someone finishes
-                  // is taller than the name, and grew the chip, moving the
-                  // whole list under a finger.
-                  height: 44,
-                  maxWidth: '100%',
-                  borderRadius: 999,
-                  border: `2px solid ${isActive ? member.color : 'transparent'}`,
-                  background: isActive ? `color-mix(in srgb, ${member.color} 15%, transparent)` : 'var(--hs-bg-card)',
-                  color: isActive ? member.color : 'var(--hs-text-muted)',
-                  fontSize: 13,
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                  transition: 'all 0.15s',
-                }}
-              >
-                {member.emoji ? (
-                  <span style={{ flexShrink: 0, display: 'inline-flex' }}>
-                    <ChoreIcon value={member.emoji} size={18} color={isActive ? member.color : 'var(--hs-text-muted)'} fallback={<span style={{ fontSize: 16, fontWeight: 600 }}>{initial}</span>} />
-                  </span>
-                ) : (
-                  <span style={{ fontSize: 16, fontWeight: 600, flexShrink: 0 }}>{initial}</span>
-                )}
-                {/* A very long name gets an ellipsis instead of pushing
-                    every other member off the screen. */}
-                <span
-                  style={{
-                    maxWidth: 140,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap' as const,
-                  }}
-                >
-                  {member.name}
-                </span>
-                {allDone && <span style={{ fontSize: 12, lineHeight: 1, marginLeft: -2, flexShrink: 0 }}>&#10003;</span>}
-              </button>
-            );
-          })}
-        </div>
+          pillClassName="md:w-full"
+          ariaLabel={(member) => (allDoneFor(member.id)
+            ? t('choresTab.memberAriaLabelAllDone', { name: member.name })
+            : t('choresTab.memberAriaLabel', { name: member.name }))}
+          trailing={(member) => allDoneFor(member.id) && <Check size={13} strokeWidth={3} aria-hidden="true" style={{ marginLeft: -2, flexShrink: 0 }} />}
+        />
 
         <div className="md:flex-1 md:min-w-0">
           {celebration && selectedMember && selectedMember.id === celebration.memberId && (
@@ -272,6 +240,7 @@ export default function ChoresTodayView({
               done={celebration.done}
               total={celebration.total}
               tickets={celebration.tickets}
+              streak={celebration.streak}
               onClose={onCloseCelebration}
               modal={!isAdmin}
             />
@@ -307,9 +276,7 @@ export default function ChoresTodayView({
                 >
                   <span aria-hidden="true">🎟</span>
                   <span>
-                    {balance === 1
-                      ? t('choresTab.ticketCountSingular', { n: balance })
-                      : t('choresTab.ticketCountPlural', { n: balance })}
+                    {ticketWords(t, balance, 'choresTab')}
                   </span>
                 </span>
               )}
@@ -325,6 +292,36 @@ export default function ChoresTodayView({
                 }}
               />
             </div>}
+            {/* This week's stars and the run of finished days, as the wall's
+                chip shows them. A fixed height, and only on today: the run
+                ends today, so beside an earlier day it would be about another one. */}
+            {weekLine && !isViewingPast && (
+              <div data-testid="today-week-line" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, height: 28, marginTop: 6 }}>
+                <span
+                  role="img"
+                  aria-label={`${tModules('lookAhead.thisWeek')}: ${weekLine.days.filter((day) => day.earned).length}/${weekLine.days.length}`}
+                  style={{ display: 'inline-flex', gap: 5 }}
+                >
+                  {weekLine.days.map((day) => (
+                    <Star
+                      key={day.date}
+                      size={17}
+                      aria-hidden
+                      // Today's star, still unearned, is an outline: the one up for grabs.
+                      color={day.earned ? checkedColor : day.isToday ? accentColor : 'var(--hs-border)'}
+                      fill={day.earned ? checkedColor : day.isToday ? 'transparent' : 'var(--hs-border)'}
+                      strokeWidth={day.earned || !day.isToday ? 0 : 2}
+                    />
+                  ))}
+                </span>
+                {weekLine.streak >= 2 && (
+                  <span data-testid="today-streak" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: accentColor, whiteSpace: 'nowrap' }}>
+                    <Flame size={15} aria-hidden />
+                    {tModules('chore-chart.streakDays', { count: weekLine.streak })}
+                  </span>
+                )}
+              </div>
+            )}
             {/* What they are saving for, as one fixed-height line: icon, name,
                 bar, how far to go. A tap opens Rewards. Fixed so it never
                 nudges the list, and absent rather than empty without a goal. */}
@@ -368,9 +365,11 @@ export default function ChoresTodayView({
               </div>
             )}
 
-            {SECTIONS.map((section) => {
-              const items = assignments.filter((a) => a.timeOfDay === section);
+            {(showTimeOfDay ? CHORE_TIME_ORDER : ONE_LIST).map((section) => {
+              // One list keeps the order it arrived in: morning first.
+              const items = section === null ? assignments : assignments.filter((a) => a.timeOfDay === section);
               if (!items.length) return null;
+              if (section === null) return <div key="all" data-testid="today-one-list" style={{ marginBottom: 16, paddingTop: 8 }}>{items.map(renderRow)}</div>;
 
               const TodIcon = TOD_ICONS[section];
               const isCurrent = !isViewingPast && section === currentTimeOfDay;
@@ -391,44 +390,14 @@ export default function ChoresTodayView({
                     >
                       {tModules(getTimeOfDayLabelKey(section))}
                     </span>
-                    {/* lineHeight 1: the ✓ is taller than the label, and made the
-                        heading grow, moving every row under it, when a section finished. */}
+                    {/* No taller than the label, so the heading does not grow,
+                        moving every row under it, when a section finishes. */}
                     {sectionAllDone && (
-                      <span style={{ marginLeft: 'auto', fontSize: 12, lineHeight: 1, color: 'var(--hs-success)' }}>&#10003;</span>
+                      <Check size={13} strokeWidth={3} aria-hidden="true" style={{ marginLeft: 'auto', flex: 'none', color: 'var(--hs-success)' }} />
                     )}
                   </div>
 
-                  {items.map((assignment) => {
-                    const key = completionKey(assignment.choreId, selectedMemberId, viewingDate);
-                    const menu = isAdmin && canEdit ? () => onOpenMenu(assignment.choreId) : undefined;
-                    return (
-                      <ChoreRow
-                        key={assignment.choreId}
-                        assignment={assignment}
-                        isToggling={busy.has(key)}
-                        readOnly={!canEdit}
-                        holdToUncheck={!isAdmin}
-                        checkedColor={checkedColor}
-                        showPoints={showPoints}
-                        onToggle={() => {
-                          if (assignment.isSkipped) onUndoNotToday(assignment.choreId);
-                          else onToggle(assignment.choreId);
-                        }}
-                        onLongPress={menu}
-                        onMenu={menu}
-                        view={`${selectedMemberId}:${viewingDate}`}
-                        notice={noticeFor(assignment.choreId)}
-                        steps={assignment.steps}
-                        stepsOpen={openSteps.has(assignment.choreId)}
-                        onToggleSteps={() => setOpenSteps((open) => {
-                          const next = new Set(open);
-                          if (next.has(assignment.choreId)) next.delete(assignment.choreId);
-                          else next.add(assignment.choreId);
-                          return next;
-                        })}
-                      />
-                    );
-                  })}
+                  {items.map(renderRow)}
                 </div>
               );
             })}
@@ -436,8 +405,8 @@ export default function ChoresTodayView({
             {bonusItems.length > 0 && (
               <div data-testid="bonus-section" style={{ marginBottom: 16 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 0 2px' }}>
-                  <Hand size={16} color={REMOTE_ACCENT} strokeWidth={2} />
-                  <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: '0.08em', color: REMOTE_ACCENT }}>
+                  <Hand size={16} color={REMOTE_ACCENT_INK} strokeWidth={2} />
+                  <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: '0.08em', color: REMOTE_ACCENT_INK }}>
                     {tModules('chore-chart.bonus.heading')}
                   </span>
                 </div>

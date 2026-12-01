@@ -4,21 +4,33 @@ import Link from 'next/link';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { X } from 'lucide-react';
 import { editorFetch } from '@/lib/editor-fetch';
-import type { ICalSource, ICloudSource } from '@/types/config';
+import type { CalendarEventEntry, CalendarOverride, ICalSource, ICloudSource } from '@/types/config';
 import Slider from '@/components/ui/Slider';
 import Toggle from '@/components/ui/Toggle';
 import Button from '@/components/ui/Button';
+import StatusPill from '@/components/ui/StatusPill';
 import { useGoogleDeviceFlow } from '@/hooks/useGoogleDeviceFlow';
 import { useGoogleCalendars } from '@/hooks/useGoogleCalendars';
 import HostedCalendarSignIn from './HostedCalendarSignIn';
+import { DeviceCodeButton, DeviceCodeLink } from '../DeviceCodeParts';
 import ICalFeedManager from './ICalFeedManager';
 import ICloudCalendarManager from './ICloudCalendarManager';
+import CalendarAddingArea from './CalendarAddingArea';
 import CalendarPeopleManager from './CalendarPeopleManager';
+import { useCalendarSources } from '@/components/editor/config-sections/CalendarSourceFilter';
+import { CalendarLookButton, CalendarLookStrip } from './CalendarLookEditor';
+import CalendarSwatchesManager from './CalendarSwatchesManager';
+import CalendarOrderManager from './CalendarOrderManager';
 import { SettingsArea, SourceBlock, SourceHealthBadge, SourceHealthError, useCalendarSourceHealth } from './calendar-settings-bits';
 import { useLocale, useTranslate } from '@/i18n';
 import { localizedHolidayCountries, type HolidayCountry } from '@/lib/holiday-countries';
-import { settingsPath } from '@/lib/settings-route';
-import { configuredCalendarSourceIds, prunePersonSources } from '@/lib/calendar-source-refs';
+import { settingsPath, settingsPlaceText } from '@/lib/settings-route';
+import { ownersAfterEdit } from '@/lib/calendar-source-refs';
+import { calendarLook, storedOverride, withCalendarOverride } from '@/lib/calendar-overrides';
+import { CHECKBOX_CLASS, SETTINGS_INPUT_SM_CLASS } from '@/components/ui/input-classes';
+import FieldHint from '@/components/ui/FieldHint';
+import { LoadingLine } from '@/components/ui/Spinner';
+import StatusDot from '@/components/ui/StatusDot';
 
 
 interface CalendarSettings {
@@ -29,6 +41,11 @@ interface CalendarSettings {
   daysAhead: number;
   holidayCountry?: string;
   hideDeclined: boolean;
+  eventEntry: CalendarEventEntry | null;
+  wallEntry: boolean;
+  calendarOverrides?: Record<string, CalendarOverride>;
+  calendarOrder?: string[];
+  swatches?: string[];
 }
 
 interface Props {
@@ -37,26 +54,32 @@ interface Props {
 }
 
 export default function CalendarSection({ values, onChange: stageChange }: Props) {
-  const { selectedCalendarIds, icalSources, icloudSources, personSources, daysAhead, holidayCountry, hideDeclined } = values;
+  const { selectedCalendarIds, icalSources, icloudSources, personSources, daysAhead, holidayCountry, hideDeclined, calendarOverrides, calendarOrder, swatches } = values;
+
   const t = useTranslate('editor');
+  const tCore = useTranslate('core');
 
   // Every way a calendar leaves the list arrives here: a feed removed, a
   // Google calendar unpicked or signed out, an iCloud calendar unticked or
-  // its account removed, the holidays turned off. Whoever owned it lets go in
-  // the same edit, so People never keeps a tick it has no box to untick.
+  // its account removed, the holidays turned off. One that can be ticked
+  // again keeps whoever owned it (`ownersAfterEdit`), so ticking it again
+  // does not quietly take it off "Whose calendar?"; everything that reads the
+  // owners (`livePersonSources`) leaves out calendars not ticked, so People
+  // shows no tick it has no box for.
   const valuesRef = useRef(values);
   valuesRef.current = values;
   const onChange = useCallback((updates: Partial<CalendarSettings>) => {
     const next = { ...valuesRef.current, ...updates };
-    const configured = configuredCalendarSourceIds({
-      googleCalendarIds: next.selectedCalendarIds,
-      icalSources: next.icalSources,
-      icloudSources: next.icloudSources,
-      holidayCountry: next.holidayCountry,
-    });
-    const pruned = prunePersonSources(next.personSources, (id) => configured.has(id));
-    stageChange(pruned === next.personSources ? updates : { ...updates, personSources: pruned });
+    const owners = ownersAfterEdit(next.personSources, valuesRef.current.icalSources, next.icalSources);
+    stageChange(owners === next.personSources ? updates : { ...updates, personSources: owners });
   }, [stageChange]);
+
+  // One calendar's name and colour open at a time, Google's and iCloud's
+  // together: two strips in a scrolling list is more noise than help.
+  const [editingLookId, setEditingLookId] = useState<string | null>(null);
+  const setLook = useCallback((id: string, patch: CalendarOverride) => {
+    onChange({ calendarOverrides: withCalendarOverride(valuesRef.current.calendarOverrides, id, patch) });
+  }, [onChange]);
 
   const [availableCountries, setAvailableCountries] = useState<HolidayCountry[]>([]);
   const locale = useLocale();
@@ -76,14 +99,21 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
     googleConnected,
     googleCalendars,
     googleLoading,
+    calendarsUnreadable,
     setGoogleConnected,
     fetchCalendars,
     toggleCalendar,
     disconnectGoogle: disconnectGoogleCalendars,
+    stillUsedBy,
   } = useGoogleCalendars({
     values,
     onChange,
     onAuthError,
+    onSignedInElsewhere: () => {
+      setAuthError(null);
+      // The badges still show the status from before the sign-in.
+      recheckSourceHealth();
+    },
   });
 
   const deviceFlow = useGoogleDeviceFlow({
@@ -103,44 +133,18 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
     setAuthError(null);
   }, [disconnectGoogleCalendars, deviceFlow]);
 
-  // Click-to-copy for the device flow user code
-  const [codeCopied, setCodeCopied] = useState(false);
-
-  const copyUserCode = useCallback(async () => {
-    const code = deviceFlow.userCode;
-    if (!code) return;
-    const flash = () => {
-      setCodeCopied(true);
-      setTimeout(() => setCodeCopied(false), 2000);
-    };
-    try {
-      await navigator.clipboard.writeText(code);
-      flash();
-    } catch {
-      // Fallback for insecure contexts (kiosk over plain HTTP on the LAN)
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = code;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        const ok = document.execCommand('copy');
-        document.body.removeChild(ta);
-        if (ok) flash();
-      } catch {
-        // Copy unsupported; user can still read and type the code manually
-      }
-    }
-  }, [deviceFlow.userCode]);
-
   // Combine device flow errors from both sources
   const combinedError = deviceFlow.deviceFlowError || authError;
 
   // Calendars still in config but absent from the live listing (unshared,
   // revoked, or Google unreachable) would otherwise have no row at all; the
   // cached status is the only health signal the user gets for them.
-  const missingGoogleIds = googleLoading ? [] : selectedCalendarIds.filter((id) => !googleCalendars.some((c) => c.id === id));
+  // A list Google could not give says nothing about which calendars are gone.
+  const missingGoogleIds = googleLoading || calendarsUnreadable ? [] : selectedCalendarIds.filter((id) => !googleCalendars.some((c) => c.id === id));
+  // The names the pickers and People use, so a calendar is called the same
+  // thing here as there ("Google Calendar 2" is the same one in both).
+  const { availableSources } = useCalendarSources('configSections.fullscreen-calendar', googleCalendars);
+  const sourceNames = new Map(availableSources.map((source) => [source.id, source.name]));
 
   // Fetch available countries for holiday picker
   useEffect(() => {
@@ -154,44 +158,79 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
   }, []);
 
   const googleBlock = googleLoading ? (
-    <p className="text-xs text-hs-text-faint">{t('settings.calendarPage.google.checkingConnection')}</p>
+    <FieldHint>{t('settings.calendarPage.google.checkingConnection')}</FieldHint>
   ) : googleConnected ? (
     <>
       {googleCalendars.length > 0 ? (
-        <div className="max-h-48 overflow-y-auto rounded-md bg-hs-card border border-hs-border-strong divide-y divide-hs-border-strong">
-          {googleCalendars.map((cal) => (
-            <label
-              key={cal.id}
-              className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-hs-hover"
-            >
-              <input
-                type="checkbox"
-                checked={selectedCalendarIds.includes(cal.id)}
-                onChange={() => toggleCalendar(cal.id)}
-                className="rounded border-hs-border-strong bg-hs-card text-hs-accent focus:ring-hs-accent focus:ring-offset-0"
-              />
-              <span
-                className="w-2.5 h-2.5 rounded-full shrink-0"
-                style={{ backgroundColor: cal.backgroundColor }}
-              />
-              <span className="text-sm text-hs-text-body flex-1 min-w-0">
-                <span className="block truncate">
-                  {cal.summary}
-                  {cal.primary && (
-                    <span className="text-hs-text-faint ml-1 text-xs">{t('settings.calendarPage.google.primaryBadge')}</span>
+        <div
+          className="max-h-48 overflow-y-auto rounded-md bg-hs-card border border-hs-border-strong divide-y divide-hs-border-strong"
+          // Settings search lands here for "names and colours" while no strip
+          // is open; an open strip carries the anchor itself.
+          data-field-id={editingLookId === null ? 'calendar.calendarOverrides' : undefined}
+        >
+          {googleCalendars.map((cal) => {
+            const shown = selectedCalendarIds.includes(cal.id);
+            const own = { name: cal.summary, color: cal.backgroundColor ?? '#3b82f6' };
+            const look = calendarLook(cal.id, own, calendarOverrides);
+            const editing = shown && editingLookId === cal.id;
+            return (
+              <div key={cal.id} data-testid="google-calendar-row">
+                <div className="flex items-center gap-3 px-3 py-2 hover:bg-hs-hover">
+                  {/* The pencil sits outside the label, so a click on it opens
+                      the strip instead of unticking the calendar. */}
+                  <label className="flex flex-1 min-w-0 items-center gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={shown}
+                      onChange={() => {
+                        // Unticked with its strip open: it closes, rather than opening again (and taking the typing) when ticked again.
+                        if (editingLookId === cal.id) setEditingLookId(null);
+                        toggleCalendar(cal.id);
+                      }}
+                      className={CHECKBOX_CLASS}
+                    />
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: look.color }}
+                    />
+                    <span className="text-sm text-hs-text-body flex-1 min-w-0">
+                      <span className="block truncate">
+                        {look.name}
+                        {cal.primary && (
+                          <span className="text-hs-text-faint ml-1 text-xs">{t('settings.calendarPage.google.primaryBadge')}</span>
+                        )}
+                      </span>
+                      {shown && <SourceHealthError status={health.get(cal.id)} />}
+                    </span>
+                  </label>
+                  {shown && <SourceHealthBadge status={health.get(cal.id)} />}
+                  {/* Only on calendars that are on the wall: a name for one
+                      that is not shown has nowhere to appear. */}
+                  {shown && (
+                    <CalendarLookButton
+                      name={look.name}
+                      open={editing}
+                      onToggle={() => setEditingLookId(editing ? null : cal.id)}
+                    />
                   )}
-                </span>
-                {selectedCalendarIds.includes(cal.id) && <SourceHealthError status={health.get(cal.id)} />}
-              </span>
-              {selectedCalendarIds.includes(cal.id) && <SourceHealthBadge status={health.get(cal.id)} />}
-            </label>
-          ))}
+                </div>
+                {editing && (
+                  <CalendarLookStrip
+                    own={own}
+                    override={storedOverride(calendarOverrides, cal.id)}
+                    onChange={(patch) => setLook(cal.id, patch)}
+                    onDone={() => setEditingLookId(null)}
+                  />
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
-        <p className="text-xs text-hs-text-faint">{t('settings.calendarPage.google.noCalendars')}</p>
+        <FieldHint>{t(calendarsUnreadable ? 'settings.calendarPage.google.notAnswering' : 'settings.calendarPage.google.noCalendars')}</FieldHint>
       )}
       {combinedError && (
-        <p className="text-xs text-hs-warning">{combinedError}</p>
+        <p className="text-xs text-hs-warning-ink">{combinedError}</p>
       )}
     </>
   ) : googleMode === 'hosted' ? (
@@ -203,66 +242,59 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
       polling={deviceFlow.deviceFlowPolling}
       onStart={deviceFlow.startDeviceFlow}
       onCancel={deviceFlow.cancel}
-      onCopyCode={copyUserCode}
-      codeCopied={codeCopied}
       error={combinedError}
     />
   ) : !credentialsConfigured ? (
     <div className="space-y-2">
-      <p className="text-xs text-hs-text-muted">
+      <FieldHint>
         {t('settings.calendarPage.google.credentialsRequired')}
-      </p>
+      </FieldHint>
       {/* The destination has one name now, the one the sidebar uses. This
           used to read "Settings → Integrations" while the sidebar said "API
           keys" and the page's own H1 said "Integrations". */}
-      <p className="text-xs text-hs-text-faint">
+      <FieldHint>
         {t('settings.calendarPage.google.credentialsSetupPrefix')}
         <Link
           href={settingsPath({ kind: 'defaults', page: 'integrations' })}
           className="text-hs-accent hover:text-hs-accent-hover underline"
         >
-          {t('settings.sidebar.navLabels.integrations')}
+          {tCore('settingsPages.integrations')}
         </Link>
         {t('settings.calendarPage.google.credentialsSetupSuffix')}
-      </p>
+      </FieldHint>
     </div>
   ) : (
     <div className="space-y-3">
       {deviceFlow.userCode && deviceFlow.verificationUrl ? (
         <div className="space-y-3">
-          <p className="text-xs text-hs-text-muted">
+          <FieldHint>
             {t('settings.calendarPage.google.deviceCodeIntro')}
-          </p>
+          </FieldHint>
           <div className="flex items-center gap-3">
-            <a
-              href={deviceFlow.verificationUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <DeviceCodeLink
+              url={deviceFlow.verificationUrl}
               className="text-sm text-hs-accent hover:text-hs-accent-hover underline"
-            >
-              {deviceFlow.verificationUrl}
-            </a>
+            />
           </div>
           <div className="flex items-center gap-3">
+            <DeviceCodeButton
+              code={deviceFlow.userCode}
+              className="group flex items-center gap-3 text-2xl font-bold tracking-widest text-hs-text-primary bg-hs-card border border-hs-border-strong rounded-lg px-4 py-2 hover:border-hs-accent transition-colors cursor-pointer"
+              labelClassName="text-xs font-normal tracking-normal text-hs-text-faint group-hover:text-hs-accent"
+            />
+            {deviceFlow.deviceFlowPolling && (
+              <LoadingLine label={t('settings.calendarPage.google.waitingForAuthorization')} />
+            )}
+            {/* The other three sign-ins could always be backed out of; this
+                one left the code up until it ran out. */}
             <button
               type="button"
-              onClick={copyUserCode}
-              title={t('settings.calendarPage.google.copyCode')}
-              aria-label={t('settings.calendarPage.google.copyCode')}
-              className="group flex items-center gap-3 text-2xl font-bold tracking-widest text-hs-text-primary bg-hs-card border border-hs-border-strong rounded-lg px-4 py-2 hover:border-hs-accent transition-colors cursor-pointer"
+              onClick={deviceFlow.cancel}
+              data-testid="google-calendar-own-cancel"
+              className="text-xs text-hs-text-faint underline hover:text-hs-text-muted"
             >
-              <code>{deviceFlow.userCode}</code>
-              <span className="text-xs font-normal tracking-normal text-hs-text-faint group-hover:text-hs-accent">
-                {codeCopied
-                  ? t('settings.calendarPage.google.codeCopied')
-                  : t('settings.calendarPage.google.copyCode')}
-              </span>
+              {t('settings.calendarPage.google.hosted.cancel')}
             </button>
-            {deviceFlow.deviceFlowPolling && (
-              <span className="text-xs text-hs-text-faint animate-pulse">
-                {t('settings.calendarPage.google.waitingForAuthorization')}
-              </span>
-            )}
           </div>
         </div>
       ) : (
@@ -272,25 +304,25 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
           onClick={deviceFlow.startDeviceFlow}
           disabled={deviceFlow.deviceFlowPolling}
         >
-          {t('settings.calendarPage.google.signIn')}
+          {t('common.signInWithGoogle')}
         </Button>
       )}
       {deviceFlow.deviceFlowError && (
         <div className="space-y-1.5">
           <p className="text-xs text-hs-danger">{deviceFlow.deviceFlowError}</p>
           {deviceFlow.clientIdHint && (
-            <p className="text-xs text-hs-text-faint">
+            <FieldHint>
               {t('settings.calendarPage.google.usingClientIdLabel')}{' '}
               <code className="text-hs-text-muted">{deviceFlow.clientIdHint}</code>
-            </p>
+            </FieldHint>
           )}
-          <p className="text-xs text-hs-text-faint">
+          <FieldHint>
             {t('settings.calendarPage.google.verifyCredentialsPart1')}
             <Link
               href={settingsPath({ kind: 'defaults', page: 'integrations' })}
               className="text-hs-accent hover:text-hs-accent-hover underline"
             >
-              {t('settings.calendarPage.google.settingsIntegrationsLink')}
+              {settingsPlaceText(tCore, 'integrations')}
             </Link>
             {t('settings.calendarPage.google.verifyCredentialsPart2')}
             <a
@@ -302,12 +334,12 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
               {t('settings.calendarPage.google.googleCloudConsoleLink')}
             </a>
             {t('settings.calendarPage.google.verifyCredentialsPart3')}
-          </p>
+          </FieldHint>
         </div>
       )}
-      <p className="text-xs text-hs-text-faint">
+      <FieldHint>
         {t('settings.calendarPage.google.signInHelp')}
-      </p>
+      </FieldHint>
     </div>
   );
 
@@ -336,8 +368,8 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
             label={t('settings.calendarPage.google.hideDeclinedLabel')}
             checked={hideDeclined}
             onChange={(v) => onChange({ hideDeclined: v })}
+            description={t('settings.calendarPage.google.googleOnly')}
           />
-          <p className="mt-1 text-[11px] text-hs-text-faint">{t('settings.calendarPage.google.googleOnly')}</p>
         </div>
       </SettingsArea>
 
@@ -353,7 +385,7 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
           right={googleConnected && !googleLoading ? (
             <>
               <span className="text-xs text-hs-success flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-hs-success inline-block" />
+                <StatusDot tone="success" size="sm" />
                 {t('settings.calendarPage.google.connected')}
               </span>
               <button
@@ -366,36 +398,43 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
           ) : undefined}
         >
           {googleBlock}
+          {stillUsedBy === 'photos' && (
+            <p className="mt-2 text-[11px] leading-relaxed text-hs-text-faint" data-testid="google-still-used">
+              {t('settings.calendarPage.google.stillUsedByPhotos')}
+            </p>
+          )}
           {missingGoogleIds.length > 0 && (
             <>
               {/* One explanation above the group, rather than the same three
                   failure sentences stacked inside every row. Rows carry the
                   last name we saw, the id underneath, and a way to remove
                   them, which iCal feeds have always had and these did not. */}
-              <p className="mb-2 text-[11px] text-hs-text-faint">
-                {t('settings.calendarPage.google.pausedExplanation')}
-              </p>
+              <FieldHint className="mb-2">
+                {/* Signed in, Google simply no longer lists them: deleted, or no longer shared. */}
+                {t(googleConnected ? 'settings.calendarPage.google.goneExplanation' : 'settings.calendarPage.google.pausedExplanation')}
+              </FieldHint>
               <div className="rounded-md bg-hs-card border border-hs-border-strong divide-y divide-hs-border-strong">
                 {missingGoogleIds.map((id) => {
-                  const status = health.get(id);
+                  // The household's own name, then the last one Google gave,
+                  // then the name every picker falls back to. Never the id:
+                  // that sits underneath, for telling two calendars apart.
+                  const name = storedOverride(calendarOverrides, id)?.name?.trim() || health.get(id)?.name || sourceNames.get(id) || '';
                   return (
-                    <div key={id} className="flex items-center gap-3 px-3 py-2">
+                    <div key={id} className="flex items-center gap-3 px-3 py-2" data-testid="calendar-missing-google-row">
                       <span className="text-sm text-hs-text-body flex-1 min-w-0">
-                        <span className="block truncate">{status?.name ?? id}</span>
-                        {status?.name && (
-                          <code className="mt-0.5 block truncate font-mono text-[10px] text-hs-text-faint">
-                            {id}
-                          </code>
-                        )}
+                        <span className="block truncate">{name}</span>
+                        <code className="mt-0.5 block truncate font-mono text-[10px] text-hs-text-faint">
+                          {id}
+                        </code>
                       </span>
-                      <span className="shrink-0 rounded bg-hs-warning/10 px-1.5 py-0.5 text-[11px] text-hs-warning">
-                        {t('settings.calendarPage.google.pausedBadge')}
-                      </span>
+                      <StatusPill tone="warning">
+                        {t(googleConnected ? 'settings.calendarPage.google.goneBadge' : 'settings.calendarPage.google.pausedBadge')}
+                      </StatusPill>
                       <button
                         type="button"
                         onClick={() => toggleCalendar(id)}
-                        title={t('settings.calendarPage.google.removeTitle', { name: status?.name ?? id })}
-                        aria-label={t('settings.calendarPage.google.removeTitle', { name: status?.name ?? id })}
+                        title={t('settings.calendarPage.google.removeTitle', { name })}
+                        aria-label={t('settings.calendarPage.google.removeTitle', { name })}
                         className="shrink-0 text-hs-text-faint transition-colors hover:text-hs-danger"
                       >
                         <X className="h-3.5 w-3.5" />
@@ -408,7 +447,17 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
           )}
         </SourceBlock>
 
-        <ICloudCalendarManager icloudSources={icloudSources} onChange={onChange} health={health} />
+        <ICloudCalendarManager
+          icloudSources={icloudSources}
+          onChange={onChange}
+          health={health}
+          calendarOverrides={calendarOverrides}
+          // Without Google's list, iCloud's carries the search anchor.
+          searchAnchor={!(googleConnected && !googleLoading && googleCalendars.length > 0)}
+          editingLookId={editingLookId}
+          onEditLook={setEditingLookId}
+          onLookChange={setLook}
+        />
 
         <ICalFeedManager icalSources={icalSources} onChange={onChange} health={health} onSourceChecked={recordSourceHealth} />
 
@@ -417,7 +466,7 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
             <select
               value={holidayCountry ?? ''}
               onChange={(e) => onChange({ holidayCountry: e.target.value || undefined })}
-              className="w-full rounded-md bg-hs-card border border-hs-border-strong px-2.5 py-1.5 text-sm text-hs-text-body focus:border-hs-accent focus:outline-none"
+              className={`w-full ${SETTINGS_INPUT_SM_CLASS}`}
             >
               <option value="">{t('settings.calendarPage.holidays.none')}</option>
               {countryOptions.map((c) => (
@@ -426,22 +475,75 @@ export default function CalendarSection({ values, onChange: stageChange }: Props
                 </option>
               ))}
             </select>
-            <p className="text-xs text-hs-text-faint">
+            <FieldHint>
               {t('settings.calendarPage.holidays.help')}
-            </p>
+            </FieldHint>
             {holidayCountry && <SourceHealthError status={health.get('holidays')} />}
           </div>
         </SourceBlock>
       </SettingsArea>
 
-      {/* 3. People: who the calendars belong to */}
+      {/* 3. Adding events from the phone and the wall */}
+      <CalendarAddingArea
+        eventEntry={values.eventEntry}
+        wallEntry={values.wallEntry}
+        googleCalendars={googleCalendars}
+        googleUnreadable={googleConnected && calendarsUnreadable}
+        googleSignedOut={!googleLoading && !googleConnected}
+        shownGoogleIds={selectedCalendarIds}
+        icloudSources={icloudSources}
+        calendarOverrides={calendarOverrides}
+        onChange={onChange}
+      />
+
+      {/* 4. The order a day draws its calendars in, across every source:
+             a day mixes them, so one flat list is the only place that can
+             say which calendar outranks which. */}
+      <SettingsArea
+        title={t('settings.calendarPage.ordering.heading')}
+        description={t('settings.calendarPage.ordering.description')}
+        testId="calendar-area-ordering"
+      >
+        <div data-field-id="calendar.calendarOrder">
+          <CalendarOrderManager
+            googleCalendars={googleCalendars}
+            selectedIds={selectedCalendarIds}
+            icalSources={icalSources}
+            icloudSources={icloudSources}
+            overrides={calendarOverrides}
+            order={calendarOrder}
+            onChange={(next) => onChange({ calendarOrder: next })}
+          />
+        </div>
+      </SettingsArea>
+
+      {/* 5. The colours the wall's own picker can reach. Beside the names and
+             colours it feeds, not in a display section: it is about calendars,
+             and it is the only way to change what that sheet offers. */}
+      <SettingsArea
+        title={t('settings.calendarPage.swatches.heading')}
+        description={t('settings.calendarPage.swatches.help')}
+        testId="calendar-area-swatches"
+      >
+        <CalendarSwatchesManager
+          swatches={swatches}
+          onChange={(next) => onChange({ swatches: next })}
+        />
+      </SettingsArea>
+
+      {/* 6. People: who the calendars belong to */}
       <SettingsArea
         title={t('settings.calendarPage.people.heading')}
         description={t('settings.calendarPage.people.help')}
         testId="calendar-area-people"
       >
         <div data-field-id="calendar.personSources">
-          <CalendarPeopleManager personSources={personSources} onChange={(next) => onChange({ personSources: next })} />
+          {/* Named from the page's own reading of Google's list, which a sign-in or sign-out updates. */}
+          <CalendarPeopleManager
+            personSources={personSources}
+            onChange={(next) => onChange({ personSources: next })}
+            googleCalendars={googleCalendars}
+          />
         </div>
       </SettingsArea>
 

@@ -59,3 +59,35 @@ describe('the strip carries an overspent balance', () => {
     expect(container.textContent).toBe('');
   });
 });
+
+describe('a look-only wall', () => {
+  // The strip is drawn there too, so a redemption made on a phone is said on
+  // the wall. Nothing on it can be taken back from a wall nobody may touch.
+  it('says a redemption with no undo', () => {
+    renderStrip({ onUndo: undefined, toasts: [{ ...toast, id: 'redeem-1', choreId: '', choreName: 'Movie night', verb: 'redeemed' }] });
+
+    expect(screen.getByText('Movie night')).not.toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('gives a chore toast no undo either', () => {
+    renderStrip({ onUndo: undefined, toasts: [toast] });
+
+    expect(screen.getByText('Load the dishwasher')).not.toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('a toast over the chart', () => {
+  it('lets a tap through everywhere but its Undo button', () => {
+    renderStrip({ toasts: [toast] });
+    expect(screen.getByTestId('chore-toast').style.pointerEvents).toBe('none');
+    expect(screen.getByRole('button').style.pointerEvents).toBe('auto');
+  });
+
+  it('says what an Undo did in a whole sentence, with no Undo of its own', () => {
+    renderStrip({ toasts: [{ ...toast, choreId: '', message: 'Load the dishwasher is not done for Noah' }] });
+    expect(screen.getByTestId('chore-undone-toast').textContent).toBe('Load the dishwasher is not done for Noah');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});

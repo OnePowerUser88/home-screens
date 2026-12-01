@@ -1,26 +1,9 @@
-import { seedHouseholdChores, seedRewards } from '../helpers/api';
+import { completionExists, seedHouseholdChores, seedRewards } from '../helpers/api';
 import { test, expect } from '../fixtures';
-import type { APIRequestContext } from '@playwright/test';
+import { localDate } from '../helpers/dates';
 import { putConfig } from '../helpers/api';
 import { confirmSheet } from '../helpers/remote';
 import { baseConfig, choreChartModule, makeScreen } from '../helpers/config-fixtures';
-
-/** Local YYYY-MM-DD for today, matching how the chore store keys completions. */
-function todayISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-async function completionExists(
-  request: APIRequestContext,
-  choreId: string,
-  memberId: string,
-  date: string,
-): Promise<boolean> {
-  const res = await request.get('/api/chores');
-  const completions = (await res.json()).completions as Array<{ choreId: string; memberId: string; date: string }>;
-  return completions.some((c) => c.choreId === choreId && c.memberId === memberId && c.date === date);
-}
 
 const CHORE_DATA = {
   members: [{ id: 'm1', name: 'Avery', emoji: '🦊', color: '#f59e0b' }],
@@ -50,9 +33,9 @@ test('kid view lists today\'s chores without the Manage view', async ({ page }) 
   await expect(page.getByText('Feed the dog')).toBeVisible();
   // The heading says whose chart this is: a shared tablet opens on whoever
   // used it last, and the name pill alone never said so.
-  await expect(page.getByRole('heading', { name: 'Avery\u2019s chores' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Avery's chores" })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Avery', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Manage', exact: true })).toBeHidden();
+  await expect(page.getByRole('tab', { name: 'Manage', exact: true })).toBeHidden();
 });
 
 test('kid can check off a chore and it persists', async ({ page, request }) => {
@@ -79,7 +62,7 @@ test('kid can check off a chore and it persists', async ({ page, request }) => {
 test('admin view on /remote shows the Manage view', async ({ page }) => {
   await page.goto('/remote');
   await page.getByRole('button', { name: 'Chores', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Manage', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Manage', exact: true })).toBeVisible();
 });
 
 test('the Manage view offers the starter list and adds the picked chores to the group', async ({ page, request, sandboxDir }) => {
@@ -96,7 +79,7 @@ test('the Manage view offers the starter list and adds the picked chores to the 
 
   await page.goto('/remote');
   await page.getByRole('button', { name: 'Chores', exact: true }).click();
-  await page.getByRole('button', { name: 'Manage', exact: true }).click();
+  await page.getByRole('tab', { name: 'Manage', exact: true }).click();
   await expect(page.getByText('Start with ready-made chores')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Write your own' })).toBeVisible();
   await page.getByTestId('starter-open').click();
@@ -157,7 +140,7 @@ test('/chores shows the empty state when no chore module is configured', async (
   // fridge QR code, so it has to speak to the kid and point the grown-up at
   // the phone surface, not at "modules" and "the editor".
   await expect(
-    page.getByText('No chores yet. Ask a grown-up to add a chore chart to the display.'),
+    page.getByText('No chores yet. Ask a grown-up to add a chore chart to the wall.'),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Grown-ups: open the family remote' })).toHaveAttribute('href', '/remote');
 });
@@ -181,7 +164,7 @@ test('kid redeems a reward and the balance decrements with a history entry', asy
   const before = ((await readRewards()).balances as Record<string, number>)['m-kr'] ?? 0;
 
   await page.goto('/chores');
-  await page.getByRole('button', { name: 'Rewards', exact: true }).click();
+  await page.getByRole('tab', { name: 'Rewards', exact: true }).click();
 
   // Redeem is the default kid rewards view; the reward is affordable (5 ≥ 2).
   const redeemed = page.waitForResponse(
@@ -199,7 +182,7 @@ test('kid redeems a reward and the balance decrements with a history entry', asy
     .toContain('Movie Night');
 
   // The redemption also shows up in the kid-facing History tab.
-  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.getByRole('tab', { name: 'History', exact: true }).click();
   await expect(page.getByText('Movie Night')).toBeVisible();
 });
 
@@ -212,7 +195,7 @@ test('an unaffordable reward is shown disabled in the kid view', async ({ page, 
   await request.post('/api/rewards/data', { data: { memberId: 'm-af', amount: 3 } }); // well below cost
 
   await page.goto('/chores');
-  await page.getByRole('button', { name: 'Rewards', exact: true }).click();
+  await page.getByRole('tab', { name: 'Rewards', exact: true }).click();
 
   // Cost outstrips the balance, so the row renders as a disabled button.
   const rewardBtn = page.getByRole('button', { name: /Theme Park Day/ });
@@ -237,8 +220,8 @@ test('kid sees a previously-redeemed reward in the History tab', async ({ page, 
   expect(redeemed.ok()).toBe(true);
 
   await page.goto('/chores');
-  await page.getByRole('button', { name: 'Rewards', exact: true }).click();
-  await page.getByRole('button', { name: 'History', exact: true }).click();
+  await page.getByRole('tab', { name: 'Rewards', exact: true }).click();
+  await page.getByRole('tab', { name: 'History', exact: true }).click();
 
   // History is Pip's own ticket feed: the reward as a spent row with its cost.
   const feed = page.getByTestId('tickets-feed');
@@ -261,7 +244,7 @@ test('kid unchecks a completed chore and the completion is removed', async ({ pa
         assigneeIds: ['m-uc'], rotation: 'fixed',
       }],
     });
-  const today = todayISO();
+  const today = localDate();
   // Normalize to "not completed" (completions persist per-worker; a CI retry
   // could start already checked).
   if (await completionExists(request, 'c-uc', 'm-uc', today)) {
@@ -348,7 +331,7 @@ test('five-member kid view filters chores by member and keeps an aggregate day s
   await expect(page.getByText('Set the table')).toBeHidden();
 
   // Kids get a Yesterday/Today toggle, not the 90-day strip.
-  await expect(page.getByRole('button', { name: 'Yesterday', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Yesterday', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /View .*, /i })).toHaveCount(0);
 
   // The grown-up strip on /remote summarizes progress as an aggregate
@@ -384,7 +367,7 @@ test('finishing the last chore celebrates and the ticket balance shows on Today'
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timeOfDay: 'anytime', assigneeIds: ['m-cel'], rotation: 'fixed',
       }],
     });
-  const today = todayISO();
+  const today = localDate();
   if (await completionExists(request, 'c-cel', 'm-cel', today)) {
     await request.post('/api/chores', { data: { choreId: 'c-cel', memberId: 'm-cel', date: today } });
   }
@@ -410,6 +393,44 @@ test('finishing the last chore celebrates and the ticket balance shows on Today'
   await expect(balanceChip).toContainText(`${before + 2} tickets`);
 });
 
+test('the week line shows the stars, and a second finished day in a row is a streak', async ({ page, request, sandboxDir }) => {
+  await seedHouseholdChores(request, sandboxDir, {
+      members: [{ id: 'm-run', name: 'Juno', emoji: '', color: '#4ade80' }],
+      chores: [{
+        id: 'c-run', name: 'Water the plants', emoji: '', points: 1, frequency: 'daily',
+        daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timeOfDay: 'anytime', assigneeIds: ['m-run'], rotation: 'fixed',
+      }],
+    });
+  const today = localDate();
+  const [y, m, d] = today.split('-').map(Number);
+  const before = new Date(y, m - 1, d - 1);
+  const yesterday = `${before.getFullYear()}-${String(before.getMonth() + 1).padStart(2, '0')}-${String(before.getDate()).padStart(2, '0')}`;
+  if (await completionExists(request, 'c-run', 'm-run', today)) {
+    await request.post('/api/chores', { data: { choreId: 'c-run', memberId: 'm-run', date: today } });
+  }
+  if (!(await completionExists(request, 'c-run', 'm-run', yesterday))) {
+    await request.post('/api/chores', { data: { choreId: 'c-run', memberId: 'm-run', date: yesterday } });
+  }
+
+  await page.goto('/chores');
+  // One finished day is not a streak yet: seven stars, no run of days.
+  const line = page.getByTestId('today-week-line');
+  await expect(line.locator('svg')).toHaveCount(7);
+  await expect(page.getByTestId('today-streak')).toHaveCount(0);
+
+  const posted = page.waitForResponse((r) => r.url().includes('/api/chores') && r.request().method() === 'POST' && r.ok());
+  await page.getByRole('button', { name: 'Mark complete: Water the plants' }).click();
+  await posted;
+
+  await expect(page.getByTestId('day-complete-streak')).toContainText('2 days');
+  await expect(page.getByTestId('today-streak')).toContainText('2 days');
+
+  // The run ends today, so it is not shown beside yesterday.
+  await page.getByTestId('day-complete-close').click();
+  await page.getByRole('tab', { name: 'Yesterday' }).click();
+  await expect(line).toHaveCount(0);
+});
+
 test('the celebration stays off when the full-screen chart says Off', async ({ page, request, sandboxDir }) => {
   await putConfig(request, baseConfig({
     screens: [makeScreen('s1', 'S1', [{ ...choreChartModule(), type: 'fullscreen-chore-chart', config: { ...choreChartModule().config, celebration: 'off' } }])],
@@ -421,7 +442,7 @@ test('the celebration stays off when the full-screen chart says Off', async ({ p
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6], timeOfDay: 'anytime', assigneeIds: ['m-off'], rotation: 'fixed',
       }],
     });
-  const today = todayISO();
+  const today = localDate();
   if (await completionExists(request, 'c-off', 'm-off', today)) {
     await request.post('/api/chores', { data: { choreId: 'c-off', memberId: 'm-off', date: today } });
   }
@@ -452,7 +473,7 @@ test('kid picks something to save for and sees the bar on Rewards and Today', as
   const balance = ((await (await request.get('/api/rewards')).json()).balances as Record<string, number>)['m-goal'] ?? 0;
 
   await page.goto('/chores');
-  await page.getByRole('button', { name: 'Rewards', exact: true }).click();
+  await page.getByRole('tab', { name: 'Rewards', exact: true }).click();
   await expect(page.getByTestId('savings-goal-empty')).toBeVisible();
   await page.getByTestId('savings-goal-empty').click();
 
@@ -467,7 +488,7 @@ test('kid picks something to save for and sees the bar on Rewards and Today', as
   await expect.poll(async () => ((await (await request.get('/api/rewards')).json()).goals ?? {})['m-goal']).toBe('rw-lego');
 
   // Today carries one line for it, and a tap goes back to Rewards.
-  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await page.getByRole('tab', { name: 'Today', exact: true }).click();
   const line = page.getByTestId('today-goal-line');
   await expect(line).toContainText('Lego set');
   await line.click();
@@ -533,8 +554,8 @@ test('a chore given to a group shows for everyone in it, and follows the group w
   // Each person ticks their own copy.
   await page.getByRole('button', { name: 'Bram', exact: true }).click();
   await page.getByText('Tidy the playroom').click();
-  await expect.poll(() => completionExists(request, 'gc1', 'k2', todayISO())).toBe(true);
-  expect(await completionExists(request, 'gc1', 'k1', todayISO())).toBe(false);
+  await expect.poll(() => completionExists(request, 'gc1', 'k2', localDate())).toBe(true);
+  expect(await completionExists(request, 'gc1', 'k1', localDate())).toBe(false);
 
   // Cleo joins Kids; nothing about the chore is edited.
   const family = await (await request.get('/api/family')).json();

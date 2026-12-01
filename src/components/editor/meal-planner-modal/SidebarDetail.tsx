@@ -1,73 +1,25 @@
 'use client';
 
-import { ingredientsToSave } from '@/lib/meal-ingredients';
 import { useState, useEffect, useMemo } from 'react';
+import { Heart, Plus } from 'lucide-react';
+import { MealRatingControl } from './MealRatingControl';
 import type { SavedMeal, MealIngredient, GroceryCategory } from '@/types/config';
 import { COURSE_KINDS } from '@/lib/meal-courses';
-import { MEAL_TAGS, FOOD_EMOJIS, normalizeTag, DEFAULT_MEAL_EMOJI } from '@/lib/meal-constants';
+import { MEAL_TAGS, MEAL_DIFFICULTIES, DEFAULT_MEAL_EMOJI } from '@/lib/meal-constants';
+import { searchFoodEmojis } from '@/lib/meal-emoji-words';
 import { MODAL_INPUT_CLASS } from '@/components/ui/input-classes';
 import Button from '@/components/ui/Button';
-import { kindToSave, mealKind } from '@/lib/meal-dish-rules';
+import { radioGroupKeyDown, radioTabIndex } from '@/components/ui/radio-group-keys';
+import { buildSavedMeal, mealFormFields } from '@/lib/meal-dish-rules';
 import { useTranslate } from '@/i18n';
 import Glyph from '@/components/ui/Glyph';
 import EditorCustomIconSection from '@/components/custom-icons/EditorCustomIconSection';
+import IconButton from '@/components/ui/IconButton';
 
 /** All selectable categories for ingredient editing (includes seafood, which the grocery list merges into meat) */
 const INGREDIENT_CATEGORIES: GroceryCategory[] = [
   'produce', 'dairy', 'meat', 'seafood', 'bakery', 'pantry', 'frozen', 'beverages', 'other',
 ];
-
-/** Searchable keywords for each food emoji */
-const EMOJI_KEYWORDS: Record<string, string[]> = {
-  '🍳': ['eggs', 'fried', 'breakfast'],
-  '🥞': ['pancakes', 'breakfast'],
-  '🧇': ['waffle', 'breakfast'],
-  '🥣': ['cereal', 'oatmeal', 'breakfast', 'bowl'],
-  '🥗': ['salad', 'healthy', 'vegetables'],
-  '🥪': ['sandwich', 'lunch'],
-  '🌮': ['taco', 'mexican'],
-  '🌯': ['burrito', 'wrap', 'mexican'],
-  '🍕': ['pizza', 'italian'],
-  '🍔': ['burger', 'hamburger'],
-  '🍝': ['pasta', 'spaghetti', 'italian'],
-  '🍜': ['noodles', 'ramen', 'soup', 'asian'],
-  '🍲': ['stew', 'soup', 'pot'],
-  '🥘': ['curry', 'casserole', 'pan'],
-  '🍛': ['curry', 'rice', 'indian'],
-  '🍣': ['sushi', 'japanese', 'fish'],
-  '🍱': ['bento', 'japanese', 'box'],
-  '🥩': ['steak', 'meat', 'beef'],
-  '🍗': ['chicken', 'poultry', 'drumstick'],
-  '🐟': ['fish', 'seafood'],
-  '🥦': ['broccoli', 'vegetable', 'green'],
-  '🥕': ['carrot', 'vegetable'],
-  '🌽': ['corn', 'vegetable'],
-  '🥑': ['avocado', 'guacamole'],
-  '🍅': ['tomato', 'vegetable'],
-  '🫑': ['pepper', 'vegetable', 'bell pepper'],
-  '🧀': ['cheese', 'dairy'],
-  '🥚': ['egg', 'breakfast'],
-  '🍞': ['bread', 'toast', 'bakery'],
-  '🥐': ['croissant', 'pastry', 'bakery', 'breakfast'],
-  '🍰': ['cake', 'dessert'],
-  '🧁': ['cupcake', 'dessert'],
-  '🍪': ['cookie', 'dessert', 'snack'],
-  '🍩': ['donut', 'doughnut', 'dessert'],
-  '🍫': ['chocolate', 'dessert', 'candy'],
-  '🥤': ['drink', 'soda', 'smoothie', 'beverage'],
-  '☕': ['coffee', 'drink', 'beverage', 'hot'],
-  '🍵': ['tea', 'drink', 'beverage', 'hot'],
-  '🧃': ['juice', 'drink', 'beverage'],
-  '🥛': ['milk', 'drink', 'dairy', 'beverage'],
-  '🥧': ['pie', 'dessert'],
-  '🍿': ['popcorn', 'snack'],
-  '🥜': ['peanuts', 'nuts', 'snack'],
-  '🫘': ['beans', 'legumes'],
-  '🍓': ['strawberry', 'fruit', 'berry'],
-  '🍌': ['banana', 'fruit'],
-  '🍎': ['apple', 'fruit'],
-  '🥝': ['kiwi', 'fruit'],
-};
 
 interface SidebarDetailProps {
   meal: SavedMeal | null;
@@ -94,32 +46,26 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
   const [ingredients, setIngredients] = useState<MealIngredient[]>([]);
   const [recipeUrl, setRecipeUrl] = useState('');
   const [notes, setNotes] = useState('');
-  const [rating, setRating] = useState<number | undefined>(undefined);
   const [emojiSearch, setEmojiSearch] = useState('');
 
-  const filteredEmojis = useMemo(() => {
-    if (!emojiSearch) return FOOD_EMOJIS as readonly string[];
-    const q = emojiSearch.toLowerCase();
-    return (FOOD_EMOJIS as readonly string[]).filter(
-      (e) => EMOJI_KEYWORDS[e]?.some((kw) => kw.includes(q)),
-    );
-  }, [emojiSearch]);
+  // Words in every language Home Screens ships, so "kaas" finds the cheese in a Dutch editor.
+  const filteredEmojis = useMemo(() => searchFoodEmojis(emojiSearch), [emojiSearch]);
 
   // Reinitialize all local state when the meal changes
   useEffect(() => {
     if (!meal) return;
-    setName(meal.name);
-    setEmoji(meal.emoji ?? '');
-    setPrepTime(meal.prepTime);
-    setCookTime(meal.cookTime);
-    setServings(meal.servings);
-    setDifficulty(meal.difficulty);
-    setKind(mealKind(meal));
-    setTags((meal.tags ?? []).map(normalizeTag));
-    setIngredients(meal.ingredients ? meal.ingredients.map((i) => ({ ...i })) : []);
-    setRecipeUrl(meal.recipeUrl ?? '');
-    setNotes(meal.notes ?? '');
-    setRating(meal.rating);
+    const fields = mealFormFields(meal);
+    setName(fields.name);
+    setEmoji(fields.emoji);
+    setPrepTime(fields.prepTime || undefined);
+    setCookTime(fields.cookTime || undefined);
+    setServings(fields.servings || undefined);
+    setDifficulty(fields.difficulty);
+    setKind(fields.kind);
+    setTags(fields.tags);
+    setIngredients(fields.ingredients);
+    setRecipeUrl(fields.recipeUrl);
+    setNotes(fields.notes);
     setEmojiSearch('');
   }, [meal?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -136,25 +82,17 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
     );
   }
 
+  // The meal as it would be saved (the favourite is the heart above, saved
+  // on its own, so the meal keeps the one it has); null while it has no name,
+  // and Save is off: a meal without one is a blank row in every list.
+  const assembled = buildSavedMeal(
+    { name, emoji, prepTime, cookTime, servings, difficulty, kind, tags, ingredients, recipeUrl, notes },
+    meal,
+    () => meal.id,
+  );
+
   function handleSave() {
-    if (!meal) return;
-    const assembled: SavedMeal = {
-      id: meal.id,
-      name: name.trim(),
-      emoji: emoji || undefined,
-      prepTime: prepTime || undefined,
-      cookTime: cookTime || undefined,
-      servings: servings || undefined,
-      difficulty: difficulty,
-      category: kindToSave(kind, meal.category),
-      tags: tags.length > 0 ? tags : undefined,
-      ingredients: ingredientsToSave(ingredients),
-      recipeUrl: recipeUrl.trim() || undefined,
-      notes: notes.trim() || undefined,
-      rating: rating || undefined,
-      isFavorite: meal.isFavorite,
-    };
-    onSave(assembled);
+    if (assembled) onSave(assembled);
   }
 
   function toggleTag(tag: string) {
@@ -192,29 +130,21 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
           <span className="text-4xl"><Glyph value={emoji || DEFAULT_MEAL_EMOJI} fallback={DEFAULT_MEAL_EMOJI} /></span>
           <div className="flex-1">
             <div className="text-lg font-bold text-hs-text-body">{name || t('mealPlannerModal.detail.untitledFallback')}</div>
-            <div className="flex gap-0.5">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  type="button"
-                  className="text-base transition-colors"
-                  style={{ color: rating && star <= rating ? '#f59e0b' : 'var(--hs-text-faint)' }}
-                  onClick={() => setRating(star === rating ? undefined : star)}
-                >
-                  ★
-                </button>
-              ))}
-            </div>
           </div>
           <button
             type="button"
-            className="text-xl transition-colors"
+            className="transition-colors"
             style={{ color: meal.isFavorite ? 'var(--hs-danger)' : 'var(--hs-text-faint)' }}
             onClick={() => onToggleFavorite(meal.id)}
+            aria-pressed={!!meal.isFavorite}
+            aria-label={t('mealPlannerModal.mealie.favorite')}
+            title={t('mealPlannerModal.mealie.favorite')}
           >
-            {meal.isFavorite ? '♥' : '♡'}
+            <Heart className="w-5 h-5" fill={meal.isFavorite ? 'currentColor' : 'none'} aria-hidden />
           </button>
         </div>
+
+        <MealRatingControl meal={meal} />
 
         {/* Name */}
         <div className="mb-4">
@@ -246,7 +176,7 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
                 type="button"
                 className={`aspect-square rounded border-2 text-2xl flex items-center justify-center transition ${
                   emoji === e
-                    ? 'border-amber-500 bg-amber-500/10'
+                    ? 'border-hs-meal bg-hs-meal-soft'
                     : 'border-transparent bg-hs-card hover:bg-hs-hover hover:border-hs-border-strong'
                 }`}
                 onClick={() => setEmoji(emoji === e ? '' : e)}
@@ -262,7 +192,7 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
           </div>
         </div>
 
-        {/* Prep Time / Cook Time */}
+        {/* Prep time / Cook time */}
         <div className="grid grid-cols-2 gap-3 mb-4">
           <div>
             <label className={labelClass}>{t('mealPlannerModal.detail.prepTimeLabel')}</label>
@@ -300,12 +230,12 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
           <div>
             <label className={labelClass}>{t('mealPlannerModal.detail.difficultyLabel')}</label>
             <div className="flex gap-1">
-              {(['easy', 'medium', 'hard'] as const).map((level) => {
+              {MEAL_DIFFICULTIES.map((level) => {
                 const isActive = difficulty === level;
                 const colorMap = {
-                  easy: 'border-emerald-500 bg-emerald-500/8 text-emerald-500',
-                  medium: 'border-amber-500 bg-amber-500/8 text-amber-500',
-                  hard: 'border-hs-danger bg-hs-danger/8 text-hs-danger',
+                  easy: 'border-hs-success bg-hs-success/10 text-hs-success',
+                  medium: 'border-hs-warning bg-hs-warning/10 text-hs-warning-ink',
+                  hard: 'border-hs-danger bg-hs-danger/10 text-hs-danger',
                 };
                 return (
                   <button
@@ -327,7 +257,12 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
         </div>
         <div>
           <label className={labelClass}>{t('mealPlannerModal.detail.kindLabel')}</label>
-          <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t('mealPlannerModal.detail.kindLabel')}>
+          <div
+            className="flex flex-wrap gap-1"
+            role="radiogroup"
+            aria-label={t('mealPlannerModal.detail.kindLabel')}
+            onKeyDown={radioGroupKeyDown(COURSE_KINDS, kind, setKind)}
+          >
             {COURSE_KINDS.map((k) => {
               const isActive = kind === k;
               return (
@@ -336,8 +271,9 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
                   type="button"
                   role="radio"
                   aria-checked={isActive}
+                  tabIndex={radioTabIndex(COURSE_KINDS, kind, k)}
                   className={`px-2.5 py-1.5 text-xs font-semibold rounded border transition ${
-                    isActive ? 'border-amber-500 bg-amber-500/8 text-amber-500' : 'border-hs-border-strong bg-hs-card text-hs-text-faint'
+                    isActive ? 'border-hs-meal bg-hs-meal-soft text-hs-meal' : 'border-hs-border-strong bg-hs-card text-hs-text-faint'
                   }`}
                   onClick={() => setKind(k)}
                 >
@@ -360,7 +296,7 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
                   type="button"
                   className={`px-3 py-1 text-xs font-semibold rounded-full border transition cursor-pointer ${
                     isActive
-                      ? 'border-amber-500/50 bg-amber-500/10 text-amber-500'
+                      ? 'border-hs-meal-ring bg-hs-meal-soft text-hs-meal'
                       : 'border-hs-border-strong text-hs-text-faint hover:border-hs-text-faint'
                   }`}
                   onClick={() => toggleTag(tag)}
@@ -388,13 +324,7 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
                   value={ingredient.name}
                   onChange={(e) => updateIngredient(index, 'name', e.target.value)}
                 />
-                <button
-                  type="button"
-                  className="w-7 h-7 rounded border border-hs-border-strong text-hs-text-faint hover:text-hs-danger hover:border-hs-danger hover:bg-hs-danger/8 flex items-center justify-center transition"
-                  onClick={() => removeIngredient(index)}
-                >
-                  &times;
-                </button>
+                <IconButton size="md" label={t('mealPlannerModal.detail.removeIngredient')} onClick={() => removeIngredient(index)} />
               </div>
               <div className="flex gap-2 mt-1.5">
                 <input
@@ -429,14 +359,15 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
           ))}
           <button
             type="button"
-            className="w-full py-2 text-xs font-semibold border border-dashed border-hs-border-strong rounded-md text-hs-text-faint hover:border-hs-border-strong hover:text-hs-text-muted transition"
+            className="flex w-full items-center justify-center gap-1 py-2 text-xs font-semibold border border-dashed border-hs-border-strong rounded-md text-hs-text-faint hover:border-hs-border-strong hover:text-hs-text-muted transition"
             onClick={addIngredient}
           >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             {t('mealPlannerModal.detail.addIngredientButton')}
           </button>
         </div>
 
-        {/* Recipe URL */}
+        {/* Recipe link */}
         <div className="mb-4">
           <label className={labelClass}>{t('mealPlannerModal.detail.recipeUrlLabel')}</label>
           <input
@@ -462,8 +393,8 @@ export default function SidebarDetail({ meal, onSave, onDelete, onToggleFavorite
 
       {/* Pinned footer */}
       <div className="px-4 py-2.5 border-t border-hs-border-strong flex gap-2">
-        <Button variant="primary" className="flex-1" onClick={handleSave}>
-          {t('mealPlannerModal.detail.saveChangesButton')}
+        <Button variant="primary" className="flex-1" onClick={handleSave} disabled={!assembled}>
+          {tCore('actions.save')}
         </Button>
         <Button variant="danger" onClick={() => onDelete(meal.id)}>
           {t('mealPlannerModal.detail.deleteButton')}

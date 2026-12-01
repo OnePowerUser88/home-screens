@@ -3,6 +3,11 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { createJsonStore } from './json-store';
 import { getDataRoot } from './data-root';
+import { authPosture, hasPassword } from './auth-posture';
+import { statSignature } from './stat-signature';
+import { safeEqual, signPayload, verifySignedPayload } from './signed-payload';
+import { findWall, touchWall, type WallEntry } from './display-walls';
+import { noteRefusedKey } from './display-key-refusals';
 
 /* ─── Types ──────────────────────────────────── */
 
@@ -70,8 +75,7 @@ let unreadableStats = 0;
  */
 async function authFileSignature(): Promise<string> {
   try {
-    const st = await fs.stat(path.join(getDataRoot(), AUTH_FILE));
-    return `${st.ino}:${st.size}:${st.mtimeMs}`;
+    return statSignature(await fs.stat(path.join(getDataRoot(), AUTH_FILE)));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return 'missing';
     return `unreadable:${++unreadableStats}`;
@@ -105,47 +109,21 @@ function scryptHash(password: string, salt: string): Promise<string> {
 
 export async function verifyPassword(password: string): Promise<boolean> {
   const state = await readAuthState();
-  if (!state.passwordHash || !state.salt) return false;
+  if (!hasPassword(state) || typeof state.passwordHash !== 'string' || !state.salt) return false;
   const hash = await scryptHash(password, state.salt);
-  return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(state.passwordHash));
+  return safeEqual(hash, state.passwordHash);
 }
 
 /* ─── Signed session cookies (HMAC-SHA256) ───── */
 
-function base64url(buf: Buffer): string {
-  return buf.toString('base64url');
-}
-
 /** @internal */
 export function signSession(payload: SessionPayload, cookieSecret: string): string {
-  const payloadStr = base64url(Buffer.from(JSON.stringify(payload)));
-  const sig = crypto.createHmac('sha256', cookieSecret).update(payloadStr).digest();
-  return `${payloadStr}.${base64url(sig)}`;
+  return signPayload(payload, cookieSecret);
 }
 
 export function verifySession(cookie: string, cookieSecret: string, sessionEpoch?: number): SessionPayload | null {
-  const parts = cookie.split('.');
-  if (parts.length !== 2) return null;
-  const [payloadStr, sigStr] = parts;
-
-  // Verify HMAC signature
-  const expected = crypto.createHmac('sha256', cookieSecret).update(payloadStr).digest();
-  let actual: Buffer;
-  try {
-    actual = Buffer.from(sigStr, 'base64url');
-  } catch {
-    return null;
-  }
-  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
-    return null;
-  }
-
-  let payload: SessionPayload;
-  try {
-    payload = JSON.parse(Buffer.from(payloadStr, 'base64url').toString());
-  } catch {
-    return null;
-  }
+  const payload = verifySignedPayload(cookie, cookieSecret) as SessionPayload | null;
+  if (!payload || typeof payload !== 'object') return null;
 
   if (!payload.exp || Date.now() > payload.exp * 1000) return null;
 
@@ -158,8 +136,7 @@ export function verifySession(cookie: string, cookieSecret: string, sessionEpoch
 /* ─── High-level helpers ─────────────────────── */
 
 export async function isAuthEnabled(): Promise<boolean> {
-  const state = await getCachedAuthState();
-  return state.passwordHash !== null;
+  return hasPassword(await getCachedAuthState());
 }
 
 /** Returns the IP allowlist configuration. Used by middleware and auth bypass. */
@@ -168,11 +145,11 @@ export async function getIpAllowlistConfig(): Promise<{
   bypassAuth: boolean;
   restrictAccess: boolean;
 }> {
-  const state = await getCachedAuthState();
+  const posture = authPosture(await getCachedAuthState());
   return {
-    allowlist: state.ipAllowlist ?? [],
-    bypassAuth: state.ipBypassAuth ?? false,
-    restrictAccess: state.ipRestrictAccess ?? false,
+    allowlist: posture.ipAllowlist,
+    bypassAuth: posture.ipBypassAuth,
+    restrictAccess: posture.ipRestrictAccess,
   };
 }
 
@@ -225,11 +202,13 @@ export async function setPassword(newPassword: string): Promise<string> {
 }
 
 export async function clearPassword(): Promise<void> {
-  // Preserve IP allowlist config across password-disable, consistent with
-  // setPassword. A user may want "no password, but LAN-only" as a valid mode.
+  // Keep the IP allowlist ("no password, but LAN-only" is a valid mode) and
+  // the display key: Home Assistant and phone bookmarks hold it, and turning
+  // the password off for a guest must not break them the day it goes back on.
   const existing = await readAuthState();
   await writeAuthState({
     ...DISABLED_STATE,
+    displayToken: existing.displayToken ?? null,
     ipAllowlist: existing.ipAllowlist,
     ipBypassAuth: existing.ipBypassAuth,
     ipRestrictAccess: existing.ipRestrictAccess,
@@ -242,11 +221,14 @@ function generateDisplayToken(): string {
   return crypto.randomBytes(32).toString('hex');
 }
 
-export async function getDisplayToken(): Promise<string | null> {
+/**
+ * The display key, made on first ask whether or not a password is set. With
+ * no password nothing checks it, but it can go into Home Assistant now and
+ * keeps working once a password is set, since `setPassword` keeps it.
+ */
+export async function getDisplayToken(): Promise<string> {
   const state = await readAuthState();
-  if (!state.passwordHash) return null; // auth disabled
   if (state.displayToken) return state.displayToken;
-  // Auto-generate for installations that enabled auth before the display token feature
   return regenerateDisplayToken();
 }
 
@@ -277,11 +259,55 @@ export async function revokeAllSessions(): Promise<void> {
  */
 export async function hasEditorSession(request: Request): Promise<boolean> {
   const state = await getCachedAuthState();
-  if (!state.passwordHash) return true; // auth disabled: nothing to escalate
+  if (!hasPassword(state)) return true; // auth disabled: nothing to escalate
   if (!state.cookieSecret) return false;
   const cookieHeader = request.headers.get('cookie') ?? '';
   const token = cookieHeader.match(/(?:^|;\s*)hs-session=([^;]+)/)?.[1];
   return Boolean(token && verifySession(token, state.cookieSecret, state.sessionEpoch));
+}
+
+/**
+ * True only for a real signed-in session: a password is set and the request
+ * carries a valid cookie. Unlike `hasEditorSession`, no password means false,
+ * because then anyone on the network is "the editor" and the grown-up code
+ * has to ask everyone.
+ */
+export async function hasSignedInSession(request: Request): Promise<boolean> {
+  return cookiesHoldSignIn(request.headers.get('cookie') ?? '');
+}
+
+/** `hasSignedInSession` for a caller that has the `Cookie` header but no request, such as a page. */
+export async function cookiesHoldSignIn(cookieHeader: string): Promise<boolean> {
+  const state = await getCachedAuthState();
+  if (!hasPassword(state) || !state.cookieSecret) return false;
+  const token = cookieHeader.match(/(?:^|;\s*)hs-session=([^;]+)/)?.[1];
+  return Boolean(token && verifySession(token, state.cookieSecret, state.sessionEpoch));
+}
+
+/**
+ * The wall a request's `hs-display` cookie belongs to, let in or still
+ * waiting, or null. On a hub with no password every caller may show the
+ * wall, and the entry is only a record kept in case a password comes later.
+ */
+export async function wallFromCookies(cookieHeader: string): Promise<WallEntry | null> {
+  if (!cookieHeader.includes('hs-display=')) return null;
+  return findWall(cookieHeader, hasPassword(await getCachedAuthState()));
+}
+
+/**
+ * Whether the request carries the display key itself, in the `Authorization`
+ * header or (for `/api/display/*`) the `token` query parameter. False when no
+ * password is set: there is no key to carry.
+ */
+export async function carriesDisplayKey(request: Request): Promise<boolean> {
+  const state = await getCachedAuthState();
+  if (!hasPassword(state) || !state.displayToken) return false;
+  const bearer = (request.headers.get('authorization') ?? '').match(/^Bearer\s+(.+)$/)?.[1];
+  if (bearer && safeEqual(bearer, state.displayToken)) return true;
+  const url = new URL(request.url);
+  if (!url.pathname.startsWith('/api/display/')) return false;
+  const queryToken = url.searchParams.get('token');
+  return Boolean(queryToken && safeEqual(queryToken, state.displayToken));
 }
 
 /**
@@ -291,7 +317,7 @@ export async function hasEditorSession(request: Request): Promise<boolean> {
  */
 export async function requireSession(request: Request): Promise<void> {
   const state = await getCachedAuthState();
-  if (!state.passwordHash) return; // auth disabled
+  if (!hasPassword(state)) return; // auth disabled
 
   // passwordHash set but cookieSecret missing = corrupt state → fail closed
   if (!state.cookieSecret) {
@@ -314,18 +340,20 @@ export async function requireSession(request: Request): Promise<void> {
 }
 
 /**
- * Validates either a session cookie OR a display Bearer token.
+ * Validates a session cookie, the display key (a Bearer token), or the
+ * `hs-display` cookie of a wall that has been let in.
  * No-op when auth is disabled. Throws a 401 Response when auth is enabled
- * and neither credential is valid.
+ * and none of them is valid. A wall that is still waiting is refused.
  */
 export async function requireDisplayAuth(request: Request, clientIp?: string): Promise<void> {
   let state = await getCachedAuthState();
-  if (!state.passwordHash) return; // auth disabled
+  const posture = authPosture(state);
+  if (!posture.enabled) return; // auth disabled
 
   // IP bypass: trusted IPs skip display auth entirely
-  if (clientIp && state.ipBypassAuth && state.ipAllowlist?.length) {
+  if (clientIp && posture.ipBypassAuth && posture.ipAllowlist.length) {
     const { isIpAllowed } = await import('./ip-allowlist');
-    if (isIpAllowed(clientIp, state.ipAllowlist)) return;
+    if (isIpAllowed(clientIp, posture.ipAllowlist)) return;
   }
 
   // Auto-migrate: generate display token for existing installations that
@@ -336,11 +364,7 @@ export async function requireDisplayAuth(request: Request, clientIp?: string): P
   }
 
   function tokenMatches(candidate: string): boolean {
-    if (!state.displayToken) return false;
-    const a = Buffer.from(candidate);
-    const b = Buffer.from(state.displayToken);
-    if (a.length !== b.length) return false;
-    return crypto.timingSafeEqual(a, b);
+    return !!state.displayToken && safeEqual(candidate, state.displayToken);
   }
 
   // Try display token first (Authorization: Bearer <token>)
@@ -349,6 +373,7 @@ export async function requireDisplayAuth(request: Request, clientIp?: string): P
   if (bearerMatch && tokenMatches(bearerMatch[1])) {
     return; // valid display token
   }
+  let carriedKey = !!bearerMatch;
 
   // Try query param token — restricted to /api/display/* for phone bookmarks only.
   // Bearer header is the primary auth method; query tokens are a convenience for
@@ -360,6 +385,15 @@ export async function requireDisplayAuth(request: Request, clientIp?: string): P
     if (queryToken && tokenMatches(queryToken)) {
       return; // valid display token via query param
     }
+    if (queryToken) carriedKey = true;
+  }
+
+  // A wall that has been let in proves itself with its own cookie.
+  const cookieHeader = request.headers.get('cookie') ?? '';
+  const wall = await wallFromCookies(cookieHeader);
+  if (wall?.status === 'in') {
+    await touchWall(wall, clientIp ? { address: clientIp } : {});
+    return;
   }
 
   // Fall back to session cookie
@@ -370,13 +404,16 @@ export async function requireDisplayAuth(request: Request, clientIp?: string): P
     });
   }
 
-  const cookieHeader = request.headers.get('cookie') ?? '';
   const cookieMatch = cookieHeader.match(/(?:^|;\s*)hs-session=([^;]+)/);
   const sessionToken = cookieMatch?.[1];
 
   if (sessionToken && verifySession(sessionToken, state.cookieSecret, state.sessionEpoch)) {
     return; // valid session
   }
+
+  // An old key in Home Assistant or a bookmark fails with nothing on screen;
+  // Settings > Security says where it came from.
+  if (carriedKey) noteRefusedKey(clientIp);
 
   throw new Response(JSON.stringify({ error: 'Authentication required' }), {
     status: 401,
@@ -392,7 +429,7 @@ export async function requireDisplayAuth(request: Request, clientIp?: string): P
  */
 export async function getMediaTokenSecret(): Promise<string | null> {
   const state = await getCachedAuthState();
-  if (!state.passwordHash || !state.cookieSecret) return null;
+  if (!hasPassword(state) || !state.cookieSecret) return null;
   return state.cookieSecret;
 }
 

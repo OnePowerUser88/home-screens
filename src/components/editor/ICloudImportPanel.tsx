@@ -1,10 +1,13 @@
 'use client';
 
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import Button from '@/components/ui/Button';
 import { useICloudImport } from '@/hooks/useICloudImport';
 import { detectICloudSource } from '@/lib/icloud-parse';
 import { useTranslate } from '@/i18n';
+import { INPUT_CLASS } from '@/components/ui/input-classes';
+import FieldHint from '@/components/ui/FieldHint';
 
 interface Props {
   /** Library folder the import downloads into ('' = root). */
@@ -25,6 +28,7 @@ interface Props {
  */
 export default function ICloudImportPanel({ selectedDir, onImported, trailing, below }: Props) {
   const t = useTranslate('editor');
+  const tCore = useTranslate('core');
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState('');
   const { start, running, finished, job, errorKey } = useICloudImport(() => {
@@ -43,8 +47,8 @@ export default function ICloudImportPanel({ selectedDir, onImported, trailing, b
           onClick={() => setOpen(!open)}
           className="flex-1 text-left text-xs px-3 py-1.5 text-hs-text-muted hover:text-hs-text-body flex items-center gap-1.5"
         >
-          <span className="text-hs-text-faint">{open ? '▾' : '▸'}</span>
-          {t('icloudImport.toggle')}
+          <span className="text-hs-text-faint">{open ? <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}</span>
+          {tCore('imports.icloudTitle')}
         </button>
         {trailing}
       </div>
@@ -60,7 +64,7 @@ export default function ICloudImportPanel({ selectedDir, onImported, trailing, b
               onKeyDown={(e) => { if (e.key === 'Enter') start(url, selectedDir); }}
               placeholder={t('icloudImport.placeholder')}
               disabled={running}
-              className="flex-1 min-w-0 px-2 py-1 text-xs bg-hs-card border border-hs-border-strong rounded text-hs-text-body focus:outline-none focus:border-hs-accent"
+              className={`flex-1 min-w-0 ${INPUT_CLASS}`}
             />
             <Button
               size="sm"
@@ -81,27 +85,27 @@ export default function ICloudImportPanel({ selectedDir, onImported, trailing, b
           {finished && job && (
             <p className="text-[11px] text-hs-text-muted">
               {job.total === 0
-                ? t('icloudImport.empty')
+                ? tCore('imports.nothingFound')
                 : [
                     job.done > 0 ? t('icloudImport.summaryAdded', { count: job.done }) : null,
-                    job.skipped > 0 ? t('icloudImport.summarySkipped', { count: job.skipped }) : null,
+                    job.skipped > 0 ? tCore('imports.alreadyHere', { count: job.skipped }) : null,
                     job.failed > 0 ? t('icloudImport.summaryFailed', { count: job.failed }) : null,
                   ].filter(Boolean).join(' ')}
             </p>
           )}
 
-          {errorKey && <p className="text-[11px] text-hs-warning">{t(`icloudImport.errors.${errorKey}`)}</p>}
+          {errorKey && <p className="text-[11px] text-hs-warning-ink">{t(`icloudImport.errors.${errorKey}`)}</p>}
 
           {showAlbumTip && (
-            <p className="text-[10px] text-hs-text-faint leading-relaxed">
+            <FieldHint>
               {t('icloudImport.albumTip')}
-            </p>
+            </FieldHint>
           )}
 
           {!running && !finished && !errorKey && !showAlbumTip && (
-            <p className="text-[10px] text-hs-text-faint leading-relaxed">
+            <FieldHint>
               {t('icloudImport.help')}
-            </p>
+            </FieldHint>
           )}
         </div>
       )}

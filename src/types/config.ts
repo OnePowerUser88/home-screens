@@ -37,6 +37,7 @@ export type BuiltinModuleType =
   | 'affirmations'
   | 'date'
   | 'display-control'
+  | 'quick-timer'
   | 'meal-planner'
   | 'iframe'
   | 'icon'
@@ -320,6 +321,13 @@ export interface ModuleInstance {
   config: Record<string, unknown>;
   /** Card styling (see ModuleStyle) */
   style: ModuleStyle;
+  /**
+   * Keep the module where it is in the editor: it cannot be moved, resized or deleted until unlocked
+   *
+   * An editor rule only (`src/lib/layout-lock.ts`); the display never reads
+   * it. Omitted = not locked.
+   */
+  locked?: boolean;
   /** Only show the module during these days and times (see ModuleSchedule) */
   schedule?: ModuleSchedule;
   /**
@@ -367,12 +375,24 @@ export interface ModuleInstance {
    * moves on.
    */
   openButtonScreen?: string;
+  /**
+   * How a tap opens `openButtonScreen`: `button` draws the button under the module, `card` makes
+   * a tap anywhere on the card open it, with a small arrow in the corner instead of a button. Unset
+   * means `button`
+   *
+   * `card` applies only to module types that take no taps of their own
+   * (`canOpenWithCard` in `src/lib/open-button.ts`, from the registry's
+   * `takesTaps`); on any other type it is read as `button`, so a card never
+   * has two meanings for one touch.
+   */
+  openWith?: 'button' | 'card';
 }
 
 /**
  * Where a stream of pictures comes from: a library folder or a few chosen library pictures, an
  * Immich library, an iCloud shared album, a OneDrive folder, an Unsplash search, collection or
- * picked photos, NASA's Astronomy Picture of the Day, or the walls that come with Home Screens.
+ * picked photos, NASA's Astronomy Picture of the Day, paintings from open museum collections, or
+ * the walls that come with Home Screens.
  * Photo Slideshow, Full-screen Photo and background rotation all use it
  *
  * One rules file (src/lib/photo-source.ts) says what each kind needs and
@@ -455,6 +475,98 @@ export type PhotoSource =
     }
   | {
       /**
+       * Paintings from Home Screens' own collection of landscapes, seascapes, city views and still lifes; no key needed
+       *
+       * The collection ships with Home Screens (`src/lib/photo-sources/art-collection.json`): public-domain paintings
+       * from museums around the world, each one looked at before it was added. The fields below narrow it down.
+       */
+      kind: 'art';
+      /**
+       * Only paintings by this artist (for example `Claude Monet`)
+       *
+       * Free text, matched against the artist's name; part of a name is enough. Empty or unset means any artist.
+       */
+      artist?: string;
+      /**
+       * Only paintings made in or after this year
+       *
+       * A whole year, 0 to 2100. Unset means no earliest year.
+       */
+      fromYear?: number;
+      /**
+       * Only paintings made in or before this year
+       *
+       * A whole year, 0 to 2100. Unset means no latest year.
+       */
+      toYear?: number;
+      /**
+       * Only paintings of this kind of subject
+       *
+       * One of `landscape`, `seascape`, `cityscape` or `still-life`. Unset means any of them.
+       */
+      genre?: ArtGenre;
+      /**
+       * Only paintings shaped like this
+       *
+       * `portrait` is taller than wide, `landscape` wider than tall, `any` (the default) takes both and leans on `fit` to suit the screen.
+       */
+      orientation?: ArtOrientation;
+      /**
+       * How far a painting's shape may differ from the screen's before it is skipped
+       *
+       * A fraction of the aspect ratio, 0 to 1. Unset means any shape is welcome. Smaller is stricter.
+       */
+      aspectTolerance?: number;
+      /**
+       * How a painting sits on the screen
+       *
+       * `framed` hangs it on a coloured wall in a mat and a frame, `mat` shows it in a mat that fills the screen,
+       * `matte` shows the whole painting over a soft, darkened blur of itself, `cover` fills the screen and crops
+       * the edges, `contain` shows the whole painting on a dark wall. Unset means `framed`.
+       * Applies to a rotating background; a slideshow or full-screen photo fits pictures by its own setting.
+       */
+      fit?: ArtFit;
+      /**
+       * The colour of the wall a framed painting hangs on
+       *
+       * `charcoal`, `warm-white`, `sage`, or `painting` for a soft colour taken from the painting itself. Unset means `charcoal`. Only `framed` uses it.
+       */
+      wall?: ArtWall;
+      /**
+       * The colour of the mat around the painting
+       *
+       * `cream`, `white` or `charcoal`. A framed painting can also have `none` (the frame sits on the painting), and a mat
+       * that fills the screen can be `painting`, a soft colour taken from the painting itself. Unset means `cream`.
+       */
+      mat?: ArtMat;
+      /**
+       * The frame around a framed painting
+       *
+       * `black`, `oak`, `gold` or `white`. Unset means `black`. Only `framed` uses it.
+       */
+      frame?: ArtFrame;
+      /**
+       * Whether a museum label with the title, artist, year and museum is shown
+       *
+       * `brief` shows it for the first 15 seconds of each painting, `always` keeps it up, `off` never shows it.
+       * Unset means `brief`. The small caption in the corner shows whenever the label does not.
+       */
+      label?: ArtLabel;
+      /**
+       * A faint canvas weave over the painting
+       *
+       * Unset means on. `framed` and `mat` use it.
+       */
+      texture?: boolean;
+      /**
+       * Let a painting that fills the screen grow and slide very slowly for its first minute
+       *
+       * Unset means off. Only `cover` uses it.
+       */
+      drift?: boolean;
+    }
+  | {
+      /**
        * Walls that come with Home Screens, for a rotating background only
        *
        * Never offered to the photo modules (`offeredFor`).
@@ -465,6 +577,39 @@ export type PhotoSource =
       /** The walls from that group to rotate through (their ids); none chosen means nothing from the group */
       ids: string[];
     };
+
+/** The subjects the `art` source can be narrowed to: the ones its collection is made of */
+export type ArtGenre = 'famous' | 'landscape' | 'seascape' | 'cityscape' | 'still-life';
+/** Which paintings by shape the `art` source takes */
+export type ArtOrientation = 'portrait' | 'landscape' | 'any';
+/** When a screen's background is warmed and dimmed (see Screen.eveningLight) */
+export interface EveningLight {
+  /** `sunset`, or a time as `HH:MM` */
+  from: string;
+  /** A time as `HH:MM` */
+  until: string;
+}
+
+/** When a screen shows only its picture (see Screen.artMode) */
+export interface ArtMode {
+  /** Start of the hours, as `HH:MM`; with `until`, or neither */
+  from?: string;
+  /** End of the hours, as `HH:MM` */
+  until?: string;
+  /** Hide the screen dots too while art mode is on */
+  hideDots?: boolean;
+}
+
+/** How a painting sits on the screen */
+export type ArtFit = 'framed' | 'mat' | 'matte' | 'cover' | 'contain';
+/** The wall a framed painting hangs on */
+export type ArtWall = 'charcoal' | 'warm-white' | 'sage' | 'painting';
+/** The mat around a painting */
+export type ArtMat = 'cream' | 'white' | 'charcoal' | 'painting' | 'none';
+/** The frame around a framed painting */
+export type ArtFrame = 'black' | 'oak' | 'gold' | 'white';
+/** When a painting's museum label is shown */
+export type ArtLabel = 'brief' | 'always' | 'off';
 
 export interface BackgroundRotation {
   /** Minutes between pictures */
@@ -526,6 +671,13 @@ export interface Screen {
    * @default true
    */
   enabled?: boolean;
+  /**
+   * Keep every module on the screen where it is in the editor: none can be moved, resized or deleted, and none added, until unlocked
+   *
+   * An editor rule only (`src/lib/layout-lock.ts`); the display never reads
+   * it. Omitted = not locked.
+   */
+  layoutLocked?: boolean;
   /** Background image path; empty for none */
   backgroundImage: string;
   /** Rotating background images (see BackgroundRotation) */
@@ -534,6 +686,20 @@ export interface Screen {
   shade?: BackgroundShade;
   /** Brightness, contrast, color and warmth adjustments to the background picture (see BackgroundEffects) */
   effects?: BackgroundEffects;
+  /**
+   * Warm and dim the background in the evening, so a picture looks like paper and not a lit screen
+   *
+   * `from` is `sunset` (needs the household's location; 8 PM without one) or a time as `HH:MM`, `until` a time as
+   * `HH:MM` the next morning. Unset means off. The modules over the background are left as they are.
+   */
+  eveningLight?: EveningLight;
+  /**
+   * Art mode: hide this screen's modules and show only its picture and label
+   *
+   * An empty object means always. With `from` and `until` (both `HH:MM`) the modules are hidden only between those
+   * times, which may run past midnight. Unset means off.
+   */
+  artMode?: ArtMode;
   /** The modules on this screen (see ModuleInstance) */
   modules: ModuleInstance[];
   /**
@@ -611,6 +777,14 @@ export interface CalendarEvent {
   description?: string;
   allDay: boolean;
   calendarColor?: string;
+  /**
+   * The calendar's colour, set only when `calendarColor` is the event's own
+   * (Google lets one event be coloured apart from its calendar). Legends and
+   * per-calendar rows read `sourceColor ?? calendarColor`, so a few coloured
+   * events never repaint their calendar. The household's colour for the
+   * calendar (`calendarOverrides`) replaces this and leaves `calendarColor`.
+   */
+  sourceColor?: string;
   sourceId?: string;
   sourceName?: string;
   /** Set by the birthday/holiday sources; absent means a plain event. */
@@ -624,6 +798,38 @@ export interface CalendarEvent {
    */
   icon?: string;
   opacity?: number;
+  /**
+   * Set by a source that can be written (Google today): this account may
+   * change events on the event's calendar. The household's own switches
+   * decide `canEdit` on top of it.
+   */
+  writable?: boolean;
+  /** Part of a repeating series; `seriesId` names the series where the source has one (Google). */
+  repeats?: boolean;
+  seriesId?: string;
+  /**
+   * The source's own address for the event, sent back with a change: the
+   * iCloud calendar object's path. Only on events with `canEdit`.
+   */
+  sourceRef?: string;
+  /**
+   * The source's version of the event, sent back with a change so a newer
+   * edit made elsewhere is never overwritten. Only on events with `canEdit`.
+   */
+  etag?: string;
+  /** The phone and the wall may offer Change and Remove for this event. */
+  canEdit?: boolean;
+}
+
+/**
+ * What a household has changed about one calendar source: the name it is
+ * shown under and the colour it is drawn in.
+ */
+export interface CalendarOverride {
+  /** Shown instead of the source's name. Empty or absent keeps the original. */
+  name?: string;
+  /** Shown instead of the source's colour, as `#rrggbb`. Absent keeps the original. */
+  color?: string;
 }
 
 export interface ICalSource {
@@ -695,6 +901,52 @@ export interface CalendarPerson {
 export interface CalendarSettings {
   /** Google calendars to show */
   googleCalendarIds: string[];
+  /**
+   * Which calendars keep their rows on a day with more events than fit, most
+   * wanted first
+   *
+   * A day on the wall is a fixed number of rows, so something decides which
+   * events survive the cap. Going by time alone that decision is arbitrary: a
+   * 7am bin collection pushes a birthday off the bottom. Listing the calendars
+   * that matter first means those are the ones that stay. The rows that are
+   * kept still read in time order.
+   *
+   * Holds source ids. A calendar missing from the list comes after every
+   * listed one, so putting one calendar at the top is a complete instruction
+   * rather than the start of ranking them all.
+   */
+  calendarOrder?: string[];
+
+  /**
+   * The colours offered when a calendar is recoloured with the Color button
+   * in the wall's Calendars sheet
+   *
+   * Eight colours, in the order the sheet lays them out, the same ones
+   * Settings offers each calendar. Absent means those defaults. A household
+   * that keeps every calendar in greens and blues can put the shades it
+   * actually uses in reach, instead of hunting the same few each time.
+   *
+   * Short, overlong or malformed lists are not rejected: each slot falls back
+   * to its own default, so one bad colour costs that swatch and nothing else.
+   */
+  swatches?: string[];
+
+  /**
+   * Your own name and color for a Google or iCloud calendar, shown instead of the ones it comes
+   * with
+   *
+   * Keyed by source id: a Google calendar id or an iCloud source id. Calendar
+   * links have their own `name` and `color` and need none. An absent entry,
+   * or an absent field within one, keeps the provider's value. Every place
+   * that names a calendar reads it through `calendarLook`
+   * (`src/lib/calendar-overrides.ts`), and the calendar route applies it to
+   * events, so a change reaches the wall, the pickers and the add-event
+   * forms alike. A change bumps the calendar revision (`updateConfigAtomic`,
+   * and any journal that rewrites config.json, such as a restore). An entry
+   * stays when its calendar is unticked or signed out of; only Reset removes
+   * it.
+   */
+  calendarOverrides?: Record<string, CalendarOverride>;
   /** iCal (ICS) feeds (see ICalSource) */
   icalSources: ICalSource[];
   /** iCloud calendars picked from connected accounts (see ICloudSource) */
@@ -727,6 +979,32 @@ export interface CalendarSettings {
    * Google only: skip events the signed-in account declined
    */
   hideDeclined?: boolean;
+  /**
+   * Adding, changing and removing events from the phone and the wall (see CalendarEventEntry).
+   * Absent means off
+   */
+  eventEntry?: CalendarEventEntry;
+}
+
+/** Adding, changing and removing calendar events from Home Screens */
+export interface CalendarEventEntry {
+  /**
+   * Let Home Screens add and change events. Google calendars need one more Google sign-in to allow
+   * it; iCloud calendars need nothing more
+   */
+  enabled: boolean;
+  /**
+   * The calendars events can go on: Google calendar IDs and iCloud calendar IDs. Only calendars the
+   * screens show, and that this account may change, are used
+   */
+  calendarIds: string[];
+  /** The calendar a new event starts on. Absent means the first one listed */
+  defaultCalendarId?: string;
+  /**
+   * How long a new event lasts until someone changes it, in minutes: 30, 60, 90 or 120. Absent
+   * means 60
+   */
+  defaultMinutes?: number;
 }
 
 export interface SleepSettings {
@@ -787,10 +1065,10 @@ export interface SleepSettings {
   panelPowerOff?: boolean;
 }
 
-export type ScreensaverMode = 'clock' | 'blank' | 'off';
+export type ScreensaverMode = 'clock' | 'blank';
 
 export interface ScreensaverSettings {
-  /** What a dimmed display shows: `clock`, `blank`, or `off` */
+  /** What the display shows while it dims by itself: `clock` or `blank` */
   mode: ScreensaverMode;
 }
 
@@ -861,10 +1139,65 @@ export interface AutoUpdateSettings {
   time?: string;
 }
 
+/** How often an automatic backup is saved: one day, seven days or thirty days after the last good one. */
+export type AutoBackupFrequency = 'day' | 'week' | 'month';
+
+export interface AutoBackupSettings {
+  /**
+   * Save a backup on the hub by itself on a schedule, keeping the newest ones
+   *
+   * @default false
+   */
+  enabled: boolean;
+  /**
+   * How often to back up: every day, every week or every month, counted from the last backup that worked
+   *
+   * @default "day"
+   */
+  every?: AutoBackupFrequency;
+  /**
+   * Time of day to back up, as `HH:MM` in the display timezone. A hub that was off at that time backs up
+   * as soon as it is on again
+   *
+   * @default "03:00"
+   */
+  time?: string;
+  /**
+   * How many backups to keep on the hub, and in the storage folder when one is set up. Older ones are
+   * removed
+   *
+   * Whole number from 1 to 30.
+   *
+   * @default 7
+   */
+  keep?: number;
+  /**
+   * Which pictures each backup carries: none, only the ones the screens use, or the whole picture library.
+   * A backup with pictures is a zip file
+   *
+   * @default "off"
+   */
+  pictures?: 'off' | 'used' | 'all';
+  /**
+   * Include keys and connected accounts, always locked with the backup password saved on the hub. Needs
+   * an editor password
+   *
+   * @default false
+   */
+  includeKeys?: boolean;
+}
+
 /** Which Google app signs the household in once it has saved its own: its own, or Home Screens'. */
 export type GoogleAppPreference = 'own' | 'hosted';
 
 export interface GlobalSettings {
+  /**
+   * Paintings the household does not want to see again
+   *
+   * Wikidata ids of paintings from the art collection, added from the phone's "Don't show again". They are left out
+   * of every slideshow and rotating background. Unset means none.
+   */
+  artHidden?: string[];
   /**
    * How long each screen shows before the next one, in milliseconds. `0` turns automatic rotation
    * off: the display stays on a screen until someone taps, swipes or sends it somewhere
@@ -1019,15 +1352,35 @@ export interface GlobalSettings {
    * @default false
    */
   pixelShift?: boolean;
+  /**
+   * Let the walls add, change and remove calendar events too, once adding events is on in the
+   * Calendar settings. Each display can turn this off for itself
+   *
+   * Absent means on. The per-display override is enforced on the wall only: the display token is
+   * shared by every kiosk, so the hub cannot tell which display sent a write.
+   *
+   * @default true
+   */
+  calendarWallEntry?: boolean;
+  /**
+   * Modules added from now on start with their touch switches off. Set by "All off" under
+   * Settings > Screen > Touch and cleared by "All on"; never edit it by hand
+   *
+   * The last press of the Touch box (`src/lib/touch-all.ts`). The switches themselves are the
+   * truth; this only decides how a new module starts. Absent means new modules start as the registry says.
+   */
+  newCardsTouchOff?: boolean;
   /** Backup reminder (see BackupReminderSettings) */
   backupReminder?: BackupReminderSettings;
   /** New-release banner (see UpdateNotificationSettings) */
   updateNotification?: UpdateNotificationSettings;
   /** Install updates by itself at a set time (see AutoUpdateSettings). Hub only */
   autoUpdate?: AutoUpdateSettings;
+  /** Save backups on the hub by itself on a schedule (see AutoBackupSettings). Hub only */
+  autoBackup?: AutoBackupSettings;
   /**
-   * Language for every display, as a BCP-47 tag (e.g. `en-US`, `de-DE`). Also sets date and number
-   * formatting unless `formattingLocale` overrides it
+   * Language for every display, as a BCP-47 tag (e.g. `en-US`, `de-DE`). Also sets how dates, times
+   * and numbers are written unless `formattingLocale` overrides it
    *
    * BCP-47 tag (e.g. "en-US", "de-DE"). Defaults to "en-US".
    *
@@ -1035,10 +1388,10 @@ export interface GlobalSettings {
    */
   locale?: string;
   /**
-   * A BCP-47 tag that changes only date and number formatting, leaving the language alone. Unset
-   * follows `locale`
+   * A BCP-47 tag that changes only how dates, times and numbers are written, leaving the language
+   * alone. Unset follows `locale`
    *
-   * Optional override for date/number formatting only. Falls back to `locale`.
+   * Optional override for date, time and number formatting only. Falls back to `locale`.
    */
   formattingLocale?: string;
   /**
@@ -1205,6 +1558,8 @@ export interface DisplayNodeSettings {
   pixelShift?: boolean;
   /** Alert overlay, replacing the shared object as a whole */
   alerts?: AlertSettings;
+  /** Add, change and remove calendar events on this wall */
+  calendarWallEntry?: boolean;
 
   // NOTE: per-display location overrides (latitude/longitude/locationName/
   // timezone) were intentionally NOT added. The server-side API routes
@@ -1291,6 +1646,13 @@ export interface DisplayNode {
    * Per-display setting overrides (rotation interval, sleep, etc.)
    */
   settings?: DisplayNodeSettings;
+  /**
+   * Whether modules added to this display start with their touch switches off, instead of following the shared `newCardsTouchOff`
+   *
+   * Set by the Touch box on this display's own page. On the node, not in
+   * `settings`: it is read by the editor when a module is added, never by a wall.
+   */
+  newCardsTouchOff?: boolean;
   /**
    * This display's own rules (see DisplayRule). There is no shared set in multi-display mode
    *
@@ -1421,8 +1783,10 @@ export interface ClockConfig {
    */
   sizeMode?: 'fit' | 'fixed';
   /**
-   * Minimal: append AM/PM in 12-hour mode. Absent = off, so a Minimal clock
-   * placed before this existed keeps its bare time.
+   * Minimal, Digital, Flip and Dot matrix: add AM/PM in 12-hour mode. The other views that
+   * print the hour always show it
+   *
+   * Absent = off, so a clock placed before this existed keeps its bare time.
    */
   showAmPm?: boolean;
   // View-specific
@@ -1514,7 +1878,7 @@ export type CalendarLegendMode = 'calendars' | 'people' | 'groups';
 
 /**
  * "Show only these people": family member ids and family group ids, resolved
- * to calendar sources through Settings > Calendar > People at render time.
+ * to calendar sources through Settings > Calendar > Whose calendars? at render time.
  * Empty member and group lists mean no people filter.
  */
 export interface CalendarPeopleFilter {
@@ -1731,6 +2095,28 @@ export interface FullscreenCalendarConfig {
    */
   eventTapDetails?: boolean;
   /**
+   * Show "Add event" when a day is tapped, and Change and Remove on an event, once adding events
+   * is on in the Calendar settings. Absent means on
+   */
+  addEvents?: boolean;
+  /**
+   * Other views a family can switch to from buttons on a touch wall, beside this calendar's own
+   * view, for a minute at a time. Up to three
+   *
+   * Views in `FULLSCREEN_CALENDAR_VIEW_ORDER`; the own `view` is always
+   * offered and needs no entry. Omitted or empty = no view buttons, which is
+   * how every calendar saved before this option behaves. New calendars get
+   * Week and Month from the registry. Rules in `src/lib/calendar-wall-switch.ts`.
+   */
+  wallViews?: FullscreenCalendarView[];
+  /**
+   * On a touch wall, a button that shows one person's events (or one family group's) with the
+   * family's, then goes back to everyone a minute later. Needs people with their own calendars
+   *
+   * Omitted = off; new calendars get it on from the registry.
+   */
+  showOnePerson?: boolean;
+  /**
    * How the event detail opens: `sheet` (slides up from the bottom) or `card` (centered card)
    *
    * default 'sheet' (bottom sheet); 'card' = centered card
@@ -1908,9 +2294,29 @@ export interface FullscreenCalendarConfig {
    */
   freeTimeShowTomorrow?: boolean;
 
+  /**
+   * Show the week number: down the side of the Month grid, and in the title of the Week list,
+   * the Family grid and a Schedule that starts on the first day of the week ("Week 25 · June 14 – 20")
+   *
+   * Rolling weeks has none: its rows start on today, not on a week.
+   */
+  showWeekNumbers: boolean;
+  /**
+   * Show where an event is, in the views that have room for it (Day timeline, Week list, Agenda
+   * and Up next)
+   *
+   * default true; read as on unless it is exactly false
+   */
+  showLocation: boolean;
+
   // Month grid view
-  /** Show week numbers in month grid view */
-  monthShowWeekNumbers: boolean;
+  /**
+   * Month grid and Rolling weeks: show each event's start time in front of its title
+   *
+   * default false. A timed event over several days shows its start on the first day, nothing on
+   * the days between and "Until" with the end on the last (`gridPillTimeLabel`).
+   */
+  gridShowTimes?: boolean;
   /**
    * Max events per cell in month grid (0 = auto)
    *
@@ -1923,8 +2329,6 @@ export interface FullscreenCalendarConfig {
   dayHourStart: number;
   /** Day timeline view end hour */
   dayHourEnd: number;
-  /** Show event locations in day timeline view */
-  dayShowLocation: boolean;
   /** Show the event description under the title in day timeline view */
   dayShowDescription?: boolean;
 
@@ -1964,8 +2368,8 @@ export interface FullscreenCalendarConfig {
   showLegend?: CalendarLegendPlacement;
   /**
    * Name tags: put the owning family member's initials, in their color, where the calendar dot
-   * goes. Who owns which calendar is set in Settings > Calendar > People. Calendars nobody owns
-   * keep a plain dot
+   * goes. Who owns which calendar is set under Whose calendars? in Settings > Calendar.
+   * Calendars nobody owns keep a plain dot
    *
    * default false
    */
@@ -2140,6 +2544,28 @@ export interface CalendarConfig {
    */
   eventTapDetails?: boolean;
   /**
+   * Show "Add event" when a day is tapped, and Change and Remove on an event, once adding events
+   * is on in the Calendar settings. Absent means on
+   */
+  addEvents?: boolean;
+  /**
+   * Other views a family can switch to from buttons on a touch wall, beside this calendar's own
+   * view, for a minute at a time. Up to three. Shown on a card at least 400 pixels tall
+   *
+   * Views in `CALENDAR_CARD_VIEW_ORDER`; the own `viewMode` is always
+   * offered and needs no entry. Omitted or empty = no view buttons, which is
+   * how every card saved before this option behaves. New cards get Week and
+   * Month from the registry. Rules in `src/lib/calendar-wall-switch.ts`.
+   */
+  wallViews?: CalendarViewMode[];
+  /**
+   * On a touch wall, a button that shows one person's events (or one family group's) with the
+   * family's, then goes back to everyone a minute later. Needs people with their own calendars
+   *
+   * Omitted = off; new cards get it on from the registry.
+   */
+  showOnePerson?: boolean;
+  /**
    * How the event detail opens: `sheet` (slides up from the bottom) or `card` (centered card)
    *
    * default 'sheet' (bottom sheet); 'card' = centered card
@@ -2160,8 +2586,9 @@ export interface CalendarConfig {
    * default false
    */
   showProgressBar?: boolean;
-  // Daily view: custom wording for empty day cells; '' = default.
-  /** Daily view: custom wording for days with no events (for example "Free day!") */
+  // Custom wording for an empty day; '' = default. The agenda only draws an
+  // empty day in a week someone stepped to with the look-ahead arrows.
+  /** Daily and agenda views: custom wording for days with no events (for example "Free day!") */
   emptyDayText?: string;
   // Agenda view: week/month boundary separators (month beats week).
   /**
@@ -2188,8 +2615,8 @@ export interface CalendarConfig {
   showLegend?: CalendarLegendPlacement;
   /**
    * Name tags: put the owning family member's initials, in their color, where the calendar dot
-   * goes. Who owns which calendar is set in Settings > Calendar > People. Calendars nobody owns
-   * keep a plain dot
+   * goes. Who owns which calendar is set under Whose calendars? in Settings > Calendar.
+   * Calendars nobody owns keep a plain dot
    *
    * default false
    */
@@ -2247,9 +2674,10 @@ export interface CalendarConfig {
 
 // Unified weather module config
 /**
- * The last five are the Full-Screen Weather module's pieces, one per option:
- * `ribbon` the temperature curve, `week` the day bands, `timeline` the
- * hour-by-hour chart, `stats` the readouts, `sun` the sun arc and moon.
+ * The last six came with the Full-Screen Weather pieces. Five are those
+ * pieces, one per option: `ribbon` the temperature curve, `week` the day
+ * bands, `timeline` the hour-by-hour chart, `stats` the readouts, `sun` the
+ * sun arc and moon. `narrative` is the written forecast, one row per day.
  */
 export type WeatherView = 'current' | 'hourly' | 'daily' | 'combined' | 'compact' | 'table' | 'precipitation' | 'alerts'
   | 'ribbon' | 'week' | 'timeline' | 'stats' | 'sun' | 'narrative';
@@ -2343,9 +2771,9 @@ export interface WeatherConfig {
    */
   locationLabel?: string;
   /**
-   * Show the "Forecast" / "Hourly Forecast" heading (hourly, daily, and table views)
+   * Show the "Forecast" / "Hourly forecast" heading (hourly, daily, and table views)
    *
-   * Show the "Forecast" / "Hourly Forecast" heading (hourly, daily, table views). Omitted = shown.
+   * Show the "Forecast" / "Hourly forecast" heading (hourly, daily, table views). Omitted = shown.
    */
   showTitle?: boolean;
 }
@@ -2817,6 +3245,16 @@ export interface TodoConfig {
    * whatever they had.
    */
   interactive?: boolean;
+  /**
+   * An Add row under the list on a touch wall, so anyone at the wall can put something on it with
+   * the wall's keyboard. Changing and removing stay on the phone. Needs taps on
+   *
+   * Omitted = off, so a card made before this keeps its look; the registry
+   * default turns it on for new cards. Drawn by the List, Compact and Board
+   * views. The hub takes the wall's add only for a list some card shows with
+   * this on (`wallMayAddToList` in `src/lib/todo-wall.ts`).
+   */
+  wallAdd?: boolean;
   /** Where done items go: `bottom` (sink under the open ones), `inline` (stay put) or `hidden` */
   completedPlacement?: TodoCompletedPlacement;
   /**
@@ -2919,7 +3357,8 @@ export interface NotesConfig {
   /**
    * Heading override. Empty shows "Notes"
    *
-   * Read by every view that draws a heading (not strip, ticker, count or latest).
+   * Read by every view that draws a heading (not spotlight, strip, ticker, count, latest,
+   * letterboard or fridge; the list is `NOTES_HEADING_VIEWS`).
    */
   title?: string;
   /**
@@ -2961,6 +3400,22 @@ export interface NotesConfig {
    * How slowly the ticker scrolls: seconds per note (3 to 30). Omitted = 8
    */
   tickerSpeed?: number;
+  /**
+   * Show a "Draw a note" button on a touch wall, so anyone can leave a drawing on the board. Omitted = off
+   *
+   * On for new cards (the registry default); a card made before it stays as it was. Read by the
+   * views that list notes (`NOTES_DRAW_VIEWS`); the hub takes a drawing from a wall only while
+   * some card has this on (`wallMayDraw`).
+   */
+  wallDraw?: boolean;
+  /**
+   * Show a "Write a note" button on a touch wall, so anyone can type a short note onto the board. With drawing on too, one "Leave a note" button offers both. Omitted = off
+   *
+   * On for new cards (the registry default); a card made before it stays as it was. Read by the
+   * same views as `wallDraw`; the hub takes typed words from a wall only while some card has
+   * this on (`wallMayWrite`).
+   */
+  wallWrite?: boolean;
 }
 
 // Sticky note module config
@@ -2973,14 +3428,15 @@ export interface StickyNoteConfig {
 
 // Greeting module config
 export interface GreetingConfig {
-  /** Name to greet (e.g. "Good morning, Bryan") */
+  /** Name to greet (e.g. "Good morning, Taylor") */
   name: string;
   /** Accent color for the greeting text */
   accentColor?: string;
   /**
    * Show a contextual weather subtitle beneath the greeting. Set to `false` to keep the behavior it
-   * had before the event bus. Requires latitude/longitude configured in Settings > Weather, the
-   * editor surfaces a hint in the Greeting config section if location is missing.
+   * had before the event bus. Requires latitude/longitude configured in
+   * Settings > Location & language, the editor surfaces a hint in the Greeting config section if
+   * location is missing.
    *
    * @default true
    */
@@ -2995,7 +3451,7 @@ export type NewsTickerSeparator = 'dot' | 'pipe' | 'slash';
 /**
  * One feed a news module follows. `url` is either a real feed URL (RSS, RDF,
  * Atom, or JSON Feed) or a virtual source the server resolves:
- *   - `local`               news near the household location (Settings > Location)
+ *   - `local`               news near the household location (Settings > Location & language)
  *   - `topic:<keywords>`    a keyword search feed
  *   - `youtube:<channelId>` a YouTube channel's uploads
  *   - `reddit:<subreddit>`  a subreddit's newest posts
@@ -3077,9 +3533,10 @@ export interface NewsConfig extends NewsSourceOptions {
   /** Seconds per story in the ticker view */
   tickerSpeed?: number;
   /**
-   * List bullet, "Just in" pill, and new-story dot colour (optional)
+   * Colour of the list bullet, the ticker separator, the "Just in" pill, the new-story dot and the
+   * block that stands in for a missing picture (optional)
    *
-   * List bullet color; default undefined (text-based bullet)
+   * A feed's own colour wins where a feed has one. Default undefined.
    */
   accentColor?: string;
   /**
@@ -3183,6 +3640,23 @@ export interface FullscreenNewsConfig extends NewsSourceOptions {
    */
   accentColor: string;
   /**
+   * Name across the top of the front page; unset shows the feed's name when there is one feed, and
+   * "News" in the display language when there are several
+   */
+  title?: string;
+  /**
+   * Mark stories under an hour old with a "Just in" pill (on unless switched off)
+   *
+   * Drawn beside the story in the Story view and the front page's lead story. Default true.
+   */
+  highlightBreaking?: boolean;
+  /**
+   * Dot stories that arrived since the display's last refresh
+   *
+   * Mark stories that arrived since the last refresh. Default false.
+   */
+  showNewMarker?: boolean;
+  /**
    * One of the shared full-screen palettes (see [Themes](#full-screen) above); unset inherits the
    * display default
    */
@@ -3267,6 +3741,19 @@ export interface CryptoConfig {
    * Trend line on cards view; default true
    */
   showSparkline?: boolean;
+  /**
+   * Chart look: `classic` (plain line) or `shaded` (soft backdrop and tint). The line is always the
+   * past seven days, in green when the coin ended the week higher than it began and red when lower
+   *
+   * Omitted = classic.
+   */
+  sparklineTheme?: 'classic' | 'shaded';
+  /**
+   * Caption each chart with its range (`7D`), since the number beside it is the last 24 hours
+   *
+   * Omitted = off.
+   */
+  sparklineLabels?: boolean;
 }
 
 // Word of the day module config
@@ -3300,9 +3787,9 @@ export interface HistoryConfig {
    */
   sourceWikipedia?: boolean;
   /**
-   * Show the "On This Day" header. Turning it off hides the divider under it too
+   * Show the "On this day" header. Turning it off hides the divider under it too
    *
-   * Show the built-in "On This Day" header. Omitted = shown.
+   * Show the built-in "On this day" header. Omitted = shown.
    */
   showTitle?: boolean;
 }
@@ -3352,14 +3839,24 @@ export interface MediaListItem {
   type: 'image' | 'video';
   /** Thumbnail for video entries (shown while the decoder spins up, and in the editor). */
   posterUrl?: string;
+  /**
+   * The moving half of a Live Photo, on an `image` entry whose still has a
+   * `.live.mov` (or `.live.mp4`) companion beside it. Deliberately not a
+   * `video` entry: a video ends the slide when it ends, and a second and a
+   * half is not a slide. The still owns the slide, this plays over it.
+   */
+  liveUrl?: string;
   /** Source-reported duration, when the backend knows it (Immich does; local files don't). */
   durationMs?: number;
-  /** Who took the photo, when the source asks to be credited on screen (Unsplash). */
+  /** Who took the photo, or which painting this is, when the source asks to be credited on screen (Unsplash, art). */
   credit?: { name: string; source: string };
 }
 
 /** Which media kinds a slideshow should pull from its source. */
 export type SlideshowMediaTypes = 'photos' | 'videos' | 'both';
+
+/** What a slideshow does with the moving half of a Live Photo. */
+export type LivePhotoMotion = 'still' | 'once' | 'twice' | 'loop';
 
 export interface PhotoSlideshowConfig {
   /** Where the pictures come from (see PhotoSource) */
@@ -3373,10 +3870,23 @@ export interface PhotoSlideshowConfig {
   count?: number;
   /** Time between transitions (30 sec) */
   intervalMs: number;
-  /** Transition effect: `fade` or `none` */
-  transition: 'fade' | 'none';
+  /** Transition effect: `fade`, `slide`, `zoom`, or `none` */
+  transition: FullscreenPhotoTransition;
   /** Image fit mode */
   objectFit: 'cover' | 'contain' | 'fill';
+  /**
+   * Play the pictures in a random order
+   *
+   * Absent means off. Cloud albums are already dealt in a random order by the hub; this is what
+   * mixes a library folder or hand-picked pictures.
+   */
+  shuffle?: boolean;
+  /**
+   * Slow pan and zoom on each picture
+   *
+   * Absent means off.
+   */
+  kenBurns?: boolean;
   /** How often to load a fresh set of pictures (10 min) */
   refreshIntervalMs: number;
   /**
@@ -3386,11 +3896,34 @@ export interface PhotoSlideshowConfig {
    */
   mediaTypes?: SlideshowMediaTypes;
   /**
+   * What to do with a Live Photo's movement: `still` shows only the photo, `once` plays it as the photo arrives, `twice` plays it again halfway through the slide, `loop` repeats it for the whole slide
+   *
+   * Only pictures in a library folder with a `<name>.live.mov` (or
+   * `.live.mp4`) clip beside them move; every other photo is unaffected.
+   * `once` is the default because the clip runs about three seconds, so
+   * looping it across a ten or thirty second slide repeats the same few
+   * seconds three or ten times and reads as a fault rather than as motion.
+   * A slide with movement skips Ken Burns.
+   *
+   * @default "once"
+   */
+  livePhotos?: LivePhotoMotion;
+  /**
    * Longest a video slide can play before moving on (60 sec)
    *
    * Force-advance cap for video slides. Default 60000.
    */
   maxVideoDurationMs?: number;
+  /**
+   * Tap on the wall: on touch displays, a tap on the photo shows back, pause and next, and which
+   * album it is from. Unset means on
+   *
+   * Absent reads as on (a tap did nothing before this existed, so turning it
+   * on changes nothing until someone touches the photo). Off also hides the
+   * module's open button, as `interactive` does on To-do and the meal
+   * planners (`openButtonHidden`).
+   */
+  interactive?: boolean;
 }
 
 // QR code module config
@@ -3398,21 +3931,21 @@ type QRCodeMode = 'custom' | 'wifi';
 export type WifiAuthType = 'WPA' | 'WEP' | 'nopass';
 
 export interface QRCodeConfig {
-  /** QR code mode: `custom` (arbitrary data) or `wifi` (WiFi network) */
+  /** QR code mode: `custom` (arbitrary data) or `wifi` (Wi-Fi network) */
   mode: QRCodeMode;
   // Custom mode
   /** Content to encode (custom mode) */
   data: string;
   /** Label text below the code (custom mode) */
   label: string;
-  // WiFi mode
-  /** WiFi network name (wifi mode) */
+  // Wi-Fi mode
+  /** Wi-Fi network name (wifi mode) */
   ssid: string;
-  /** WiFi password (wifi mode) */
+  /** Wi-Fi password (wifi mode) */
   password: string;
-  /** WiFi authentication type: `WPA`, `WEP`, or `nopass` (wifi mode) */
+  /** Wi-Fi authentication type: `WPA`, `WEP`, or `nopass` (wifi mode) */
   authType: WifiAuthType;
-  /** Whether the WiFi network is hidden (wifi mode) */
+  /** Whether the Wi-Fi network is hidden (wifi mode) */
   hiddenNetwork: boolean;
   /** Show the password below the QR code (wifi mode) */
   showPassword: boolean;
@@ -3488,9 +4021,9 @@ export interface SportsConfig {
   /** Refresh interval (1 min) */
   refreshIntervalMs: number;
   /**
-   * Scroll speed for ticker view
+   * Scroll speed for ticker view: seconds per game
    *
-   * @default 5
+   * @default 4
    */
   tickerSpeed?: number;
   /**
@@ -3555,7 +4088,7 @@ export interface TodoistConfig {
 export interface AirQualityConfig {
   /** Show air quality index */
   showAQI: boolean;
-  /** Show individual pollutant levels (PM2.5, PM10, O3, NO2) */
+  /** Show individual pollutant levels (PM2.5, PM10, O3) */
   showPollutants: boolean;
   /** Refresh interval (5 min) */
   refreshIntervalMs: number;
@@ -3621,6 +4154,49 @@ export interface MultiMonthConfig {
    * behaved. New ones get it from the registry default.
    */
   fitToBox?: boolean;
+  /**
+   * Mark each day that has something on it with up to three dots, one per event, in the colour of
+   * its calendar
+   *
+   * Reads the same calendar events as the Calendar card (the module lists
+   * `calendar` in its registry `dataRequirements`, and `calendar-window.ts`
+   * widens the shared fetch to the months drawn). Omitted = off, so a card
+   * already on a wall keeps its look; new cards get it from the registry.
+   */
+  showEventMarks?: boolean;
+  /**
+   * On touch displays, tap a day with something on it to see that day's events, and tap one of
+   * them for its details
+   *
+   * The same day sheet and event detail as the Calendar card's
+   * `eventTapDetails`. A day with nothing on it does nothing, unless events
+   * can be added from it (`addEvents`). Omitted = off; new cards get it from
+   * the registry.
+   */
+  eventTapDetails?: boolean;
+  /**
+   * Show "Add event" when a day is tapped, and Change and Remove on an event, once adding events
+   * is on in the Calendar settings. Absent means on
+   *
+   * The same switch as `CalendarConfig.addEvents`. While adding is offered
+   * here every day opens, including one with nothing on it.
+   */
+  addEvents?: boolean;
+  /**
+   * Which calendars count. Empty or omitted means all of them
+   *
+   * Source ids, the same shape and meaning as `CalendarConfig.sourceFilter`.
+   */
+  sourceFilter?: string[];
+  /**
+   * Count the family's calendar day notes too: a day with only a note gets a mark, and the day's
+   * notes show when it is tapped
+   *
+   * Omitted = off here, unlike the Calendar card, where an omitted
+   * `showDayNotes` means on: a month grid has no room to draw a note, so a
+   * note only shows as a mark and in the day sheet.
+   */
+  showDayNotes?: boolean;
 }
 
 // Garbage day module config
@@ -3664,15 +4240,14 @@ export interface GarbageDayConfig {
   /** When to highlight: `day-of` or `day-before` */
   highlightMode: 'day-of' | 'day-before';
   /**
-   * Show the built-in "Collection Schedule" header
+   * Show the built-in "Collection schedule" header
    *
-   * Show the built-in "Collection Schedule" header. Omitted = shown.
+   * Show the built-in "Collection schedule" header. Omitted = shown.
    */
   showTitle?: boolean;
 }
 
 // Rain map module config
-type RainMapStyle = 'dark' | 'standard';
 
 export interface RainMapConfig {
   /** Map center latitude (falls back to global setting) */
@@ -3699,8 +4274,15 @@ export interface RainMapConfig {
   showTimeline: boolean;
   /** How often to fetch new radar data (10 min) */
   refreshIntervalMs: number;
-  /** Base map style: `dark` or `standard` */
-  mapStyle: RainMapStyle;
+  /** Base map style: `dark`, `standard` or `light` (faded, so the radar is the only colour) */
+  mapStyle: FullscreenWeatherMapStyle;
+  /**
+   * Play the last two hours of radar as a loop
+   *
+   * Default true, and a map saved before this setting existed plays as it
+   * always did. Off holds the newest frame, with no loop and no timeline.
+   */
+  animate?: boolean;
 }
 
 // Standings module config
@@ -3756,9 +4338,10 @@ export interface AffirmationsConfig {
   timeAware: boolean;
   /**
    * Give entries tagged with a matching weather condition a +2 score boost. Non-matching entries
-   * are never hidden. Only takes effect while **Time-aware** is on, since the weather boost is part
-   * of the same scoring pass. Requires latitude/longitude configured in Settings > Weather, the
-   * editor surfaces a hint in the Affirmations config section if location is missing.
+   * are never hidden. Only takes effect while **Time-aware content** is on, since the weather
+   * boost is part of the same scoring pass. Requires latitude/longitude configured in
+   * Settings > Location & language, the editor surfaces a hint in the Affirmations config section
+   * if location is missing.
    *
    * @default true
    */
@@ -3821,12 +4404,6 @@ export interface SavedMeal {
   recipeUrl?: string;
   /** Notes */
   notes?: string;
-  /**
-   * Rating, 1 to 5
-   *
-   * 1-5
-   */
-  rating?: number;
   /** Marked as a favorite */
   isFavorite?: boolean;
   /**
@@ -3971,6 +4548,15 @@ export interface MealSettings {
    * comes back when this is cleared.
    */
   planSource?: MealPlanSource;
+  /**
+   * A to-do list for the other things to buy (paper towels, dog food). Its open items show at the
+   * end of the grocery list on the phone and the wall, and the wall's grocery card adds to it.
+   * Unset = none
+   *
+   * Read only while the plan is kept in Home Screens; a Mealie plan shops from
+   * Mealie's own list. A list that has been removed reads as unset.
+   */
+  groceryExtrasListId?: string;
 }
 
 /**
@@ -3999,6 +4585,12 @@ export interface MealPlannerConfig {
   showPrepTime: boolean;
   /** Show meal tags */
   showTags: boolean;
+  /**
+   * Show the family's star ratings on meals, and the buttons for rating them
+   *
+   * Omitted = visible. Hiding a module's ratings does not delete votes or disable phone access.
+   */
+  showFamilyRatings?: boolean;
   /** Accent color for highlights */
   accentColor: string;
   /**
@@ -4007,20 +4599,42 @@ export interface MealPlannerConfig {
    */
   tapRecipeAction?: RecipeTapAction;
   /**
-   * Show the "Today's Meals" label in the today view
+   * Show the "Today's meals" label in the today view and the list's name in the grocery view
    *
-   * Show the "Today's Meals" label in the today view. Omitted = shown.
+   * Omitted = shown. The other views have no title of their own
+   * (`mealViewOptions` in `src/lib/meal-view-options.ts`).
    */
   showTitle?: boolean;
   /**
-   * Let people use the wall on a touch screen: tick things off the grocery list, search and open
-   * recipes in the recipe view, and scroll a list or week that runs past the box (it goes back to
-   * today a minute later). A tick writes to the family's list, never to the layout
+   * Let people use the wall on a touch screen: tick things off the grocery list, open recipes,
+   * rate dinner, search the recipe view, and scroll a list or week that runs past the box (it goes
+   * back to today a minute later). Every view follows it. A tick writes to the family's list,
+   * never to the layout
    *
    * Omitted = on, the same as the registry default, so a module made before
    * the grocery view existed takes taps too.
    */
   interactive?: boolean;
+  /**
+   * In the grocery view on a touch wall, an Add row under the list, so anyone at the wall can put
+   * something on the family's shopping list with the wall's keyboard. Needs taps on
+   *
+   * Omitted = off, so a card made before this keeps its look; the registry
+   * default turns it on for new cards. It adds to the Mealie list the family
+   * shops from while the plan lives in Mealie, otherwise to the to-do list
+   * picked as `MealSettings.groceryExtrasListId` (no Add row without one).
+   */
+  wallAdd?: boolean;
+  /**
+   * On a touch wall, lets anyone put a recipe on the menu: a "Put on the menu" button on every
+   * recipe card, and a plus on the empty meals of the Week and List views. Needs taps on
+   *
+   * Omitted = off, so a card made before this keeps its look; the registry
+   * default turns it on for new cards. The wall plans recipes only (typed
+   * meals stay on the phone), for this week and next, and the hub takes the
+   * change only while some card has this on (`meal-plan-wall.ts`).
+   */
+  wallPlan?: boolean;
 }
 
 // Icon module config (Font Awesome)
@@ -4040,6 +4654,13 @@ export type IconFlip = 'none' | 'horizontal' | 'vertical' | 'both';
 export type IconRotation = 0 | 90 | 180 | 270;
 
 export interface IconConfig {
+  /**
+   * An emoji or one of the family's own icons to show in place of a Font Awesome icon
+   *
+   * A stored icon value (see `lib/icon-value.ts`): an emoji, or `custom:<id>`. Omitted = the
+   * Font Awesome icon named by `iconName` and `style`. A Font Awesome pick is never stored here.
+   */
+  icon?: string;
   /**
    * Icon name without the `fa-` prefix (e.g. `"house"`, `"cloud-sun"`, `"github"`). A full class
    * string with spaces is used verbatim and ignores `style`
@@ -4327,6 +4948,59 @@ export interface DockButton {
 }
 
 // Display control module config
+// Quick Timer module config
+export interface QuickTimerConfig {
+  /**
+   * Timer lengths the buttons start, in whole minutes
+   *
+   * Drawn in the order given. Six is the most that stays tappable in a
+   * wall-sized box; the editor offers a menu rather than free entry so a
+   * preset can always be read at a glance from across the room.
+   */
+  presetMinutes: number[];
+  /**
+   * Let the running timer cover the whole display
+   *
+   * On, a tap here fills every display the timer runs on with the big
+   * countdown until it ends. Off, the timer stays in this box, which is the
+   * one to pick when the rest of the screen is wanted while it runs. Either
+   * way the countdown, the buttons and the chimes are the same.
+   *
+   * Travels with the session rather than being read by the display, because
+   * the takeover cannot tell which module started the timer. A display that
+   * is sent a boxed timer and has no Quick Timer module on its screen shows
+   * nothing, so this usually goes with "Show it on this display".
+   */
+  fullScreen: boolean;
+  /**
+   * Which full-screen timer the wall shows while one of these runs
+   *
+   * The same four the phone offers. Kept as a literal union rather than an
+   * import so the generated schema stays self-contained; it is passed
+   * straight to the session as a `TimerView`, so tsc catches any drift.
+   * Unused when the timer stays in its box.
+   */
+  timerView: 'ring' | 'face' | 'cascade' | 'path';
+  /**
+   * Soft chimes on the display while the timer runs
+   */
+  timerSound: boolean;
+  /**
+   * Which displays show the timer this module starts
+   *
+   * 'this' resolves to the display the module is rendered on, falling back to
+   * every display on the legacy single-display route, which has no id.
+   */
+  timerTarget: 'all' | 'this';
+  /**
+   * Show the built-in "Quick timer" heading
+   *
+   * Show the built-in "Quick timer" heading. Omitted = shown. The box also
+   * drops it by itself when it is too small to spare the line.
+   */
+  showTitle?: boolean;
+}
+
 export interface DisplayControlConfig {
   /**
    * Control layout, `bar` is a single row, `pad` a grid of large buttons with brightness on tap,
@@ -4347,6 +5021,16 @@ export interface DisplayControlConfig {
    */
   dockExtras?: boolean;
   /**
+   * With the `dock` or `panel` layout: also show a Timers button, which opens a sheet that starts
+   * one of the family's routines or a quick timer on this display. The dock puts it last, after
+   * the divider; the panel puts it in a row under the four buttons
+   *
+   * Ignored by the other layouts. The timer starts on the display the module
+   * is on (`wallTimerTargets`); routines are made on the phone.
+   * @default false
+   */
+  showTimers?: boolean;
+  /**
    * With the `dock` layout: which screens get a button, in this order, each with an optional name,
    * icon and colour of its own (see DockButton). Unset gives every screen of the rotation a button
    *
@@ -4363,7 +5047,7 @@ export interface DisplayControlConfig {
    */
   defaultTarget: 'all' | 'self' | string;
   /**
-   * Show a "Controls" dropdown of display names (with "All displays" last) so people can retarget
+   * Show a "Controls" dropdown of display names (with "Every wall" last) so people can retarget
    * on the wall (hidden in single-display mode)
    *
    * When false, the in-module picker is hidden even in multi-display mode.
@@ -4579,23 +5263,26 @@ export interface ChoreChartConfig {
   weekStartDay: WeekStartDay;
   /** Show ticket values for chores */
   showPoints: boolean;
-  /** Show completion streaks */
+  /** Show completion streaks, on the Progress and Star chart views */
   showStreaks: boolean;
-  /** Show time-of-day labels (morning, afternoon, evening) */
+  /**
+   * Group the Today view by time of day (morning, afternoon, evening) and put the Board's chores in
+   * that order; off, Today is one list with no headings
+   */
   showTimeOfDay: boolean;
   /** Allow marking chores complete from the display view */
   allowDisplayComplete: boolean;
   /** Accent color for highlights */
   accentColor: string;
   /**
-   * Show the built-in view title ("Family Chores", "Star Chart", and so on)
+   * Show the built-in view title ("Family chores", "Star chart", and so on)
    *
-   * Show the built-in view title ("Family Chores", "Star Chart", ...). Omitted = shown.
+   * Show the built-in view title ("Family chores", "Star chart", ...). Omitted = shown.
    */
   showTitle?: boolean;
-  /** Maximum number of redemptions shown in Reward History. Omitted = 5. */
+  /** Maximum number of redemptions shown in Reward history. Omitted = 5. */
   historyLimit?: number;
-  /** Rewards Store layout: `list`, `tiles`, or `price-list`. Omitted = `list`. */
+  /** Rewards store layout: `list`, `tiles`, or `price-list`. Omitted = `list`. */
   storeLayout?: ChoreChartStoreLayout;
 }
 
@@ -4719,6 +5406,12 @@ export interface FullscreenMealPlannerConfig {
   showPrepTime: boolean;
   /** Show meal tags */
   showTags: boolean;
+  /**
+   * Show the family's star ratings on meals, and the buttons for rating them
+   *
+   * Omitted = visible. Hiding a module's ratings does not delete votes or disable phone access.
+   */
+  showFamilyRatings?: boolean;
   /** Show each meal's picture: its photo from Mealie, or its emoji */
   showEmoji: boolean;
   /** Show difficulty indicator */
@@ -4734,19 +5427,37 @@ export interface FullscreenMealPlannerConfig {
    */
   tapRecipeAction?: RecipeTapAction;
   /**
-   * Show the view title ("Today's Meals", "This Week's Meals", "Today's Menu")
+   * Show the view title ("Today's meals", "This week's meals", "Today's menu", the grocery list's
+   * name, "Recipe book")
    *
-   * Show the view title ("Today's Meals", "This Week's Meals", "Today's Menu"). Omitted = shown.
+   * Omitted = shown. Next meal and Recipe have no title.
    */
   showTitle?: boolean;
   /**
-   * Let people use the wall on a touch screen: tick things off the grocery list, step through a
-   * recipe, search and open recipes in the recipe book, and scroll a view that runs past the
-   * screen. A tick writes to the family's list, never to the layout
+   * Let people use the wall on a touch screen: tick things off the grocery list, open and step
+   * through recipes, rate dinner, search the recipe book, and scroll a view that runs past the
+   * screen. Every view follows it. A tick writes to the family's list, never to the layout
    *
    * Omitted = on, the same as the registry default.
    */
   interactive?: boolean;
+  /**
+   * In the grocery view on a touch wall, an Add button by the list's name, so anyone at the wall can
+   * put something on the family's shopping list with the wall's keyboard. Needs taps on
+   *
+   * The same as `MealPlannerConfig.wallAdd`: omitted = off, on for new cards
+   * through the registry default, and it adds to the Mealie list the family
+   * shops from or to `MealSettings.groceryExtrasListId`.
+   */
+  wallAdd?: boolean;
+  /**
+   * On a touch wall, lets anyone put a recipe on the menu: a "Put on the menu" button on every
+   * recipe card, and a plus on the empty meals of the Week view. Needs taps on
+   *
+   * The same as `MealPlannerConfig.wallPlan`: omitted = off, on for new cards
+   * through the registry default.
+   */
+  wallPlan?: boolean;
 }
 
 // Fullscreen weather module config
@@ -4913,8 +5624,8 @@ export interface FullscreenPhotoConfig {
   count?: number;
   /**
    * Path to a single pinned photo. When set, the viewer shows this image statically and ignores
-   * `photoSource`/`intervalMs`/`transition`/`shuffle`. Shows a "No photo selected" empty state until
-   * chosen
+   * `photoSource`/`intervalMs`/`transition`/`shuffle`. Until one is chosen, the screen asks for a
+   * photo to be picked in the editor.
    */
   file?: string;
   /** Time between photos in milliseconds */
@@ -4944,6 +5655,12 @@ export interface FullscreenPhotoConfig {
   /** Enable Ken Burns (slow pan/zoom) effect */
   kenBurns: boolean;
   /**
+   * How often to load a fresh set of pictures (10 min)
+   *
+   * Absent means ten minutes. No editor control; the Photo Slideshow reads the same field.
+   */
+  refreshIntervalMs?: number;
+  /**
    * Palette for the clock overlay and empty states; one of the twelve shared full-screen palettes
    * (see [Themes](#full-screen) above). Unset = inherit the display default from Settings > Screen,
    * and Midnight if that is unset too
@@ -4956,11 +5673,34 @@ export interface FullscreenPhotoConfig {
    */
   mediaTypes?: SlideshowMediaTypes;
   /**
+   * What to do with a Live Photo's movement: `still` shows only the photo, `once` plays it as the photo arrives, `twice` plays it again halfway through the slide, `loop` repeats it for the whole slide
+   *
+   * Only pictures in a library folder with a `<name>.live.mov` (or
+   * `.live.mp4`) clip beside them move; every other photo is unaffected.
+   * `once` is the default because the clip runs about three seconds, so
+   * looping it across a ten or thirty second slide repeats the same few
+   * seconds three or ten times and reads as a fault rather than as motion.
+   * A slide with movement skips Ken Burns.
+   *
+   * @default "once"
+   */
+  livePhotos?: LivePhotoMotion;
+  /**
    * Longest a video slide can play before moving on (60 sec)
    *
    * Force-advance cap for video slides. Default 60000.
    */
   maxVideoDurationMs?: number;
+  /**
+   * Tap on the wall: on touch displays, a tap on the photo shows back, pause and next, and which
+   * album it is from. Unset means on
+   *
+   * Absent reads as on (a tap did nothing before this existed, so turning it
+   * on changes nothing until someone touches the photo). Off also hides the
+   * module's open button, as `interactive` does on To-do and the meal
+   * planners (`openButtonHidden`).
+   */
+  interactive?: boolean;
 }
 
 // Video module config

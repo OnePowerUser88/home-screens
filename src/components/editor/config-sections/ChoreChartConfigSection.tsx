@@ -1,24 +1,20 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
 import Toggle from '@/components/ui/Toggle';
 import ColorPicker from '@/components/ui/ColorPicker';
-import Button from '@/components/ui/Button';
 import LabeledSelect from '@/components/ui/LabeledSelect';
 import Slider from '@/components/ui/Slider';
-import { useFamilyData } from '@/hooks/useFamilyData';
-import { useEditorData } from '@/hooks/useEditorData';
 import { useModuleConfig } from '@/hooks/useModuleConfig';
 import { HISTORY_LIMIT, resolveHistoryLimit } from '@/components/modules/chore-chart/layout';
 import ViewSelect from '@/components/editor/ViewSelect';
-import ChoreChartModal from '@/components/editor/ChoreChartModal';
 import { DEFAULT_ACCENT_COLOR } from '@/lib/meal-constants';
 import { useTranslate } from '@/i18n';
-import PhoneSurfaceLinks from '@/components/editor/PhoneSurfaceLinks';
+import ChoreChartLauncher from './ChoreChartLauncher';
 import type {
   ModuleInstance,
   ChoreChartView,
 } from '@/types/config';
+import { useWeekStartOptions } from './option-hooks';
 
 type Config = {
   view?: ChoreChartView;
@@ -35,12 +31,7 @@ type Config = {
 
 export function ChoreChartConfigSection({ mod, screenId }: { mod: ModuleInstance; screenId: string }) {
   const t = useTranslate('editor');
-  const tCore = useTranslate('core');
   const { config: c, set } = useModuleConfig<Config>(mod, screenId);
-  const [showModal, setShowModal] = useState(false);
-  const { data: choreData, refetch: refetchCounts } = useEditorData<{ chores?: unknown[] }>('/api/chores/data');
-  const { members } = useFamilyData();
-  const counts = { members: members.length, chores: choreData?.chores?.length ?? 0 };
 
   const VIEWS: { value: ChoreChartView; label: string }[] = [
     { value: 'board', label: t('configSections.chore-chart.viewBoard') },
@@ -59,24 +50,14 @@ export function ChoreChartConfigSection({ mod, screenId }: { mod: ModuleInstance
   ];
   // The two reward views have no chores on them, so the chore settings go.
   const isChoreView = c.view !== 'reward-history' && c.view !== 'rewards-store';
+  const view = c.view ?? 'board';
 
-  const WEEK_START_OPTIONS = [
-    { value: 'sunday' as const, label: tCore('days.sunday') },
-    { value: 'monday' as const, label: tCore('days.monday') },
-  ];
+  const WEEK_START_OPTIONS = useWeekStartOptions();
 
-  // Re-fetch member/chore counts when the modal closes (or opens). The hook
-  // already loads on mount, so skip this effect's initial run to keep mount
-  // at a single request.
-  const didMount = useRef(false);
-  useEffect(() => {
-    if (!didMount.current) { didMount.current = true; return; }
-    refetchCounts();
-  }, [showModal, refetchCounts]);
 
   return (
     <>
-      {/* View Mode */}
+      {/* View mode */}
       <ViewSelect
         value={c.view ?? 'board'}
         onChange={(v) => set({ view: v })}
@@ -120,62 +101,39 @@ export function ChoreChartConfigSection({ mod, screenId }: { mod: ModuleInstance
           onChange={(v) => set({ showPoints: v })}
         />
       )}
-      {isChoreView && (
-        <>
-          <Toggle
-            label={t('configSections.chore-chart.showStreaks')}
-            checked={c.showStreaks ?? true}
-            onChange={(v) => set({ showStreaks: v })}
-          />
-          <Toggle
-            label={t('configSections.chore-chart.showTimeOfDay')}
-            checked={c.showTimeOfDay ?? true}
-            onChange={(v) => set({ showTimeOfDay: v })}
-          />
-        </>
+      {/* Each switch is offered only on the views that read it. */}
+      {(view === 'progress' || view === 'star-chart') && (
+        <Toggle
+          label={t('configSections.chore-chart.showStreaks')}
+          checked={c.showStreaks ?? true}
+          onChange={(v) => set({ showStreaks: v })}
+        />
+      )}
+      {/* Today groups by it; the board only sorts by it. */}
+      {(view === 'board' || view === 'today') && (
+        <Toggle
+          label={t('configSections.chore-chart.showTimeOfDay')}
+          checked={c.showTimeOfDay ?? true}
+          onChange={(v) => set({ showTimeOfDay: v })}
+        />
       )}
       {c.view !== 'reward-history' && (
         <Toggle
-          label={t(c.view === 'rewards-store' ? 'configSections.chore-chart.tapToRedeem' : 'configSections.chore-chart.tapToComplete')}
+          label={t('configSections.tapOnWall')}
           checked={c.allowDisplayComplete ?? true}
           onChange={(v) => set({ allowDisplayComplete: v })}
         />
       )}
 
-      {/* Accent Color */}
+      {/* Accent color */}
       <ColorPicker
         label={t('configSections.chore-chart.accentColor')}
+        swatches="accent"
         value={c.accentColor ?? DEFAULT_ACCENT_COLOR}
         onChange={(v) => set({ accentColor: v })}
       />
 
-      {/* Open Modal */}
-      <div className="pt-1 border-t border-hs-border-strong space-y-1.5">
-        <div className="flex items-center gap-2 text-xs text-hs-text-faint">
-          <span>{t('configSections.chore-chart.membersCount', { count: counts.members })}</span>
-          <span>&middot;</span>
-          <span>{t('configSections.chore-chart.choresCount', { count: counts.chores })}</span>
-        </div>
-        <Button
-          variant="primary"
-          className="w-full text-xs"
-          onClick={() => setShowModal(true)}
-        >
-          {t('configSections.chore-chart.editChoreChart')}
-        </Button>
-      </div>
-
-      {/* Kids check off on /chores; parents add and edit on /remote. */}
-      <PhoneSurfaceLinks context="chores" />
-
-      {/* Modal */}
-      {showModal && (
-        <ChoreChartModal
-          weekStartDay={c.weekStartDay ?? 'monday'}
-          accentColor={c.accentColor ?? DEFAULT_ACCENT_COLOR}
-          onClose={() => setShowModal(false)}
-        />
-      )}
+      <ChoreChartLauncher weekStartDay={c.weekStartDay ?? 'monday'} accentColor={c.accentColor ?? DEFAULT_ACCENT_COLOR} />
     </>
   );
 }

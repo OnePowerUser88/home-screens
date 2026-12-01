@@ -11,12 +11,10 @@ import {
   mealPhases,
   mealServingTime,
   servingOrder,
-  formatTagLabel,
   capitalize,
   normalizeTag,
   toISODate,
   fromISODate,
-  dateToDayIndex,
   getWeekRange,
   getWeekDatesForRange,
   weekStartAfterDayChange,
@@ -170,17 +168,6 @@ describe('fromISODate', () => {
     expect(d.getFullYear()).toBe(2026);
     expect(d.getMonth()).toBe(3); // 0-indexed
     expect(d.getDate()).toBe(4);
-  });
-});
-
-describe('dateToDayIndex', () => {
-  it('returns correct day-of-week for known dates', () => {
-    // 2026-04-04 is a Saturday
-    expect(dateToDayIndex('2026-04-04')).toBe(6);
-    // 2026-04-05 is a Sunday
-    expect(dateToDayIndex('2026-04-05')).toBe(0);
-    // 2026-04-06 is a Monday
-    expect(dateToDayIndex('2026-04-06')).toBe(1);
   });
 });
 
@@ -442,27 +429,6 @@ describe('now and next by serving time', () => {
   });
 });
 
-// ── formatTagLabel ──
-
-describe('formatTagLabel', () => {
-  it('capitalizes a single word', () => {
-    expect(formatTagLabel('quick')).toBe('Quick');
-  });
-
-  it('capitalizes each segment of a hyphenated tag', () => {
-    expect(formatTagLabel('kid-friendly')).toBe('Kid-Friendly');
-  });
-
-  it('handles multi-hyphen tags', () => {
-    expect(formatTagLabel('gluten-free')).toBe('Gluten-Free');
-    expect(formatTagLabel('batch-cook')).toBe('Batch-Cook');
-  });
-
-  it('handles already-capitalized input', () => {
-    expect(formatTagLabel('Quick')).toBe('Quick');
-  });
-});
-
 // ── capitalize ──
 
 describe('capitalize', () => {
@@ -628,42 +594,42 @@ describe('alignToWeekStart', () => {
 
 describe('formatMealTime', () => {
   it('returns empty string for undefined', () => {
-    expect(formatMealTime(undefined, '12h')).toBe('');
+    expect(formatMealTime(undefined, '12h', 'en-US')).toBe('');
   });
 
   it('returns empty string for malformed input', () => {
-    expect(formatMealTime('', '12h')).toBe('');
-    expect(formatMealTime('abc', '12h')).toBe('');
-    expect(formatMealTime('25:00', '12h')).toBe('');
-    expect(formatMealTime('12:60', '12h')).toBe('');
-    expect(formatMealTime('12', '12h')).toBe('');
-    expect(formatMealTime('12:5', '12h')).toBe('');
+    expect(formatMealTime('', '12h', 'en-US')).toBe('');
+    expect(formatMealTime('abc', '12h', 'en-US')).toBe('');
+    expect(formatMealTime('25:00', '12h', 'en-US')).toBe('');
+    expect(formatMealTime('12:60', '12h', 'en-US')).toBe('');
+    expect(formatMealTime('12', '12h', 'en-US')).toBe('');
+    expect(formatMealTime('12:5', '12h', 'en-US')).toBe('');
   });
 
   it('formats AM correctly in 12h mode', () => {
-    expect(formatMealTime('07:30', '12h')).toBe('7:30 AM');
-    expect(formatMealTime('00:00', '12h')).toBe('12:00 AM'); // midnight
-    expect(formatMealTime('00:01', '12h')).toBe('12:01 AM');
-    expect(formatMealTime('11:59', '12h')).toBe('11:59 AM');
+    expect(formatMealTime('07:30', '12h', 'en-US')).toBe('7:30 AM');
+    expect(formatMealTime('00:00', '12h', 'en-US')).toBe('12:00 AM'); // midnight
+    expect(formatMealTime('00:01', '12h', 'en-US')).toBe('12:01 AM');
+    expect(formatMealTime('11:59', '12h', 'en-US')).toBe('11:59 AM');
   });
 
   it('formats PM correctly in 12h mode', () => {
-    expect(formatMealTime('12:00', '12h')).toBe('12:00 PM'); // noon
-    expect(formatMealTime('12:30', '12h')).toBe('12:30 PM');
-    expect(formatMealTime('13:00', '12h')).toBe('1:00 PM');
-    expect(formatMealTime('18:30', '12h')).toBe('6:30 PM');
-    expect(formatMealTime('23:59', '12h')).toBe('11:59 PM');
+    expect(formatMealTime('12:00', '12h', 'en-US')).toBe('12:00 PM'); // noon
+    expect(formatMealTime('12:30', '12h', 'en-US')).toBe('12:30 PM');
+    expect(formatMealTime('13:00', '12h', 'en-US')).toBe('1:00 PM');
+    expect(formatMealTime('18:30', '12h', 'en-US')).toBe('6:30 PM');
+    expect(formatMealTime('23:59', '12h', 'en-US')).toBe('11:59 PM');
   });
 
   it('formats correctly in 24h mode', () => {
-    expect(formatMealTime('07:30', '24h')).toBe('07:30');
-    expect(formatMealTime('00:00', '24h')).toBe('00:00');
-    expect(formatMealTime('18:30', '24h')).toBe('18:30');
-    expect(formatMealTime('23:59', '24h')).toBe('23:59');
+    expect(formatMealTime('07:30', '24h', 'en-US')).toBe('07:30');
+    expect(formatMealTime('00:00', '24h', 'en-US')).toBe('00:00');
+    expect(formatMealTime('18:30', '24h', 'en-US')).toBe('18:30');
+    expect(formatMealTime('23:59', '24h', 'en-US')).toBe('23:59');
   });
 
   it('zero-pads single-digit minutes in 24h mode', () => {
-    expect(formatMealTime('9:00', '24h')).toBe('09:00');
+    expect(formatMealTime('9:00', '24h', 'en-US')).toBe('09:00');
   });
 });
 
@@ -694,7 +660,7 @@ describe('resolvePlannedMealTime', () => {
   });
 });
 
-/* The editor's chip said "+ Set time" for a dinner with no time of its own
+/* The editor's chip said "Set time" for a dinner with no time of its own
  * while the phone and the wall showed the usual 6:00 PM. */
 describe('servingTimeView', () => {
   it('shows the usual time for a meal with none of its own', () => {
@@ -873,7 +839,7 @@ describe('getNextPlannedMeal with a typed-in meal', () => {
   const meals: SavedMeal[] = [{ id: 'm1', name: 'Tacos' }];
   const slots: MealSlotType[] = ['breakfast', 'lunch', 'dinner'];
 
-  /* The wall's Next Meal card and the fullscreen Next Meal view both resolve
+  /* The wall's Next meal card and the fullscreen Next meal view both resolve
    * through this, so a typed meal used to be skipped over on both. */
   it('finds a slot holding only typed text', () => {
     const plan: PlannedMeal[] = [{ date: '2026-04-01', slot: 'dinner', customText: 'Takeaway' }];

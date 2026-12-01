@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useDebouncedSave } from '@/hooks/useDebouncedSave';
 import {
   DndContext,
@@ -14,11 +14,13 @@ import {
 import { useEditorStore } from '@/stores/editor-store';
 import { getDisplayProfiles, getActiveProfileId } from '@/lib/display-filter';
 import Button from '@/components/ui/Button';
-import { useFormattingLocale, useTranslate } from '@/i18n';
-import { getLocalizedDayNames } from '@/lib/meal-constants';
-import { useSortableSensors } from '@/hooks/useDndSensors';
+import { useTranslate } from '@/i18n';
+import { dragEndIndices, useSortableSensors } from '@/hooks/useDndSensors';
 import SortableProfileCard from './SortableProfileCard';
 import { logger } from '@/lib/logger';
+import { SETTINGS_INPUT_CLASS } from '@/components/ui/input-classes';
+import { SettingsSectionHeading } from '@/components/editor/settings/shared/SettingsPanel';
+import FieldHint from '@/components/ui/FieldHint';
 
 const log = logger('profiles');
 
@@ -33,18 +35,6 @@ interface ProfilesSectionProps {
 
 export default function ProfilesSection({ embedded = false }: ProfilesSectionProps) {
   const t = useTranslate('editor');
-  const formattingLocale = useFormattingLocale();
-  // Day-of-week labels follow the formatting locale (date-fns conventions),
-  // not the UI language — ['Sun', 'Mon', …] for en-US, ['So.', 'Mo.', …]
-  // for de-DE. Matches MealsSection's day handling. Memoized because the
-  // parent re-renders on every dnd-kit drag tick — without this, each
-  // computation runs 7 `formatDateSync` invocations per frame and the
-  // fresh array reference defeats `React.memo` on children.
-  const dayLabels = useMemo(
-    () => getLocalizedDayNames(formattingLocale, 'short'),
-    [formattingLocale],
-  );
-
   const { config, selectedDisplayId, setSelectedDisplay, addProfile, reorderProfiles, setActiveProfile, saveConfig } = useEditorStore();
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   /** The profile whose name field should open on its next render. */
@@ -125,13 +115,8 @@ export default function ProfilesSection({ embedded = false }: ProfilesSectionPro
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const fromIndex = profiles.findIndex((p) => p.id === active.id);
-    const toIndex = profiles.findIndex((p) => p.id === over.id);
-    if (fromIndex !== -1 && toIndex !== -1) {
-      reorderProfiles(fromIndex, toIndex);
-    }
+    const move = dragEndIndices(event, profiles.map((p) => p.id));
+    if (move) reorderProfiles(move.from, move.to);
   };
 
   // Display picker for multi-display installs. Profiles are per-display
@@ -147,13 +132,13 @@ export default function ProfilesSection({ embedded = false }: ProfilesSectionPro
   return (
     <section>
       {!embedded && (
-        <h3 className="text-sm font-medium text-hs-text-secondary mb-3 uppercase tracking-wider">
+        <SettingsSectionHeading>
           {t('settings.profilesPage.heading')}
-        </h3>
+        </SettingsSectionHeading>
       )}
-      <p className="text-xs text-hs-text-faint mb-4">
+      <FieldHint className="mb-4">
         {t('settings.profilesPage.description')}
-      </p>
+      </FieldHint>
 
       {isMultiDisplay && !embedded && (
         <div className="mb-4 rounded-lg border border-hs-accent/20 bg-hs-accent/[0.07] px-3 py-2.5">
@@ -164,7 +149,7 @@ export default function ProfilesSection({ embedded = false }: ProfilesSectionPro
             <select
               value={selectedDisplayId ?? allDisplays[0]?.id ?? ''}
               onChange={(e) => setSelectedDisplay(e.target.value || null)}
-              className="mt-1 block w-full rounded-md bg-hs-panel border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent"
+              className={`mt-1 block w-full ${SETTINGS_INPUT_CLASS}`}
             >
               {allDisplays.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -172,9 +157,9 @@ export default function ProfilesSection({ embedded = false }: ProfilesSectionPro
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-hs-text-faint mt-1.5">
+            <FieldHint className="mt-1.5">
               {t('settings.profilesPage.displayPicker.help')}
-            </p>
+            </FieldHint>
           </label>
         </div>
       )}
@@ -188,16 +173,16 @@ export default function ProfilesSection({ embedded = false }: ProfilesSectionPro
           <select
             value={activeProfileId ?? ''}
             onChange={(e) => setActiveProfile(e.target.value || undefined)}
-            className="block w-full rounded-md bg-hs-card border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent mt-1"
+            className={`block w-full ${SETTINGS_INPUT_CLASS} mt-1`}
           >
             <option value="">{t('settings.profilesPage.active.noneOption')}</option>
             {profiles.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>
-          <p className="text-xs text-hs-text-faint mt-1">
+          <FieldHint className="mt-1">
             {t('settings.profilesPage.active.help')}
-          </p>
+          </FieldHint>
         </label>
       )}
 
@@ -215,7 +200,6 @@ export default function ProfilesSection({ embedded = false }: ProfilesSectionPro
                 startRenaming={pendingRenameId === profile.id}
                 onRenameHandled={() => setPendingRenameId(null)}
                 t={t}
-                dayLabels={dayLabels}
               />
             ))}
           </div>
@@ -227,9 +211,9 @@ export default function ProfilesSection({ embedded = false }: ProfilesSectionPro
           appear only once a second profile existed, which is after the point
           where someone needed to know it. */}
       {profiles.length > 0 && (
-        <p className="text-xs text-hs-text-faint mt-2">
+        <FieldHint className="mt-2">
           {t('settings.profilesPage.priority.help')}
-        </p>
+        </FieldHint>
       )}
 
       <div className="flex items-center gap-3 mt-4">

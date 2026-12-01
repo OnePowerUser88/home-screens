@@ -3,26 +3,32 @@
  *
  * Any server-side code that fetches a user-supplied URL should call
  * `isSafeExternalUrl()` (or at minimum `isBlockedHost()`) before making
- * the request.
+ * the request. Code that downloads a document should not call these itself:
+ * `fetchWithAllowedRedirects` in `guarded-fetch.ts` runs them on every
+ * redirect hop and caps the body.
  *
  * Two layers of defense:
  *  1. Fast-path string check (`isBlockedHost`) — rejects obvious literal
  *     private/loopback addresses (IPv4 and IPv6) without a DNS round-trip.
  *  2. DNS-resolved check (`isSafeExternalUrl`) — resolves the hostname and
- *     validates EVERY resulting IP against the same blocklist. Closes the
- *     DNS-rebinding gap where `evil.com` resolves to `127.0.0.1`.
+ *     validates EVERY resulting IP against the same blocklist. Catches a
+ *     public-looking name such as `evil.com` that resolves to `127.0.0.1`.
  *
- * IMPORTANT: results are NOT cached. A previous version of this file kept
- * a 60-second resolved-IP cache for performance. That cache re-introduced
- * the rebinding window it was meant to defend against — an attacker could
- * present a public IP on the first lookup, get cached, then rebind to a
- * private IP for the next 60 seconds while subsequent fetches did their
- * own (now-stale) DNS lookup. We always re-resolve so the safety check and
- * the actual fetch see the same addresses.
+ * Neither of those is the last word, because a fetch resolves the name again
+ * when it connects, and whoever runs the name's DNS can answer the check
+ * with a public address and the connection with a private one. So the fetch
+ * itself has to connect through `checkedLookup` (wired up in
+ * `pinned-fetch.ts`): the address it hands the socket is the address it
+ * just checked, so there is no second answer to swap in. The two checks
+ * above stay in front of it as the quick refusal with a clear reason.
+ *
+ * Results are NOT cached, here or there. A previous version of this file
+ * kept a 60-second resolved-IP cache for performance, which only widened the
+ * gap between the answer that was checked and the answer that was used.
  */
 
-import { promises as dns } from 'dns';
-import { fetchWithTimeout } from '@/lib/api-utils';
+import { promises as dns, type LookupAddress } from 'dns';
+import type { LookupFunction } from 'net';
 
 // --- Domain validation ---
 
@@ -33,6 +39,16 @@ function matchesDomain(hostname: string, pattern: string): boolean {
     return hostname === suffix || hostname.endsWith('.' + suffix);
   }
   return hostname === pattern;
+}
+
+/** The host list alone, with no opinion on private addresses. */
+export function matchesAllowedHost(url: string, allowedDomains: string[]): boolean {
+  try {
+    const { hostname } = new URL(url);
+    return allowedDomains.some((pattern) => matchesDomain(hostname, pattern));
+  } catch {
+    return false;
+  }
 }
 
 export function isAllowedDomain(url: string, allowedDomains: string[], allowLan: boolean): boolean {
@@ -53,6 +69,28 @@ export function isAllowedDomain(url: string, allowedDomains: string[], allowLan:
 }
 
 // ── IPv6 range checks ────────────────────────────────────────────────────
+
+/**
+ * The IPv4 address an IPv6 literal carries, in the mapped form (::ffff:) or
+ * the old compatible one (::), however it was written. `new URL()` rewrites
+ * `[::ffff:127.0.0.1]` to `[::ffff:7f00:1]`, so a check that only knew the
+ * dotted form never saw the address inside a URL. The literal is put through
+ * the same parser first, so every spelling (dotted, hex, zeros written out)
+ * arrives here as one.
+ */
+function embeddedIPv4(v: string): string | null {
+  let canonical: string;
+  try {
+    canonical = new URL(`http://[${v}]/`).hostname.slice(1, -1);
+  } catch {
+    return null;
+  }
+  const m = canonical.match(/^::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (!m) return null;
+  const high = parseInt(m[1], 16);
+  const low = parseInt(m[2], 16);
+  return [high >> 8, high & 255, low >> 8, low & 255].join('.');
+}
 //
 // We can't blanket-block bracketed IPv6 because legitimate dual-stack APIs
 // and CDNs return AAAA records. Match the actual private/internal ranges
@@ -74,12 +112,9 @@ function isBlockedIPv6(addr: string): boolean {
   // Unique local fc00::/7 — first 7 bits are 1111 110
   // First two hex digits in [fc00, fdff].
   if (/^f[cd][0-9a-f]{2}:/.test(v)) return true;
-  // IPv4-mapped IPv6 ::ffff:a.b.c.d — validate the embedded IPv4
-  const v4Mapped = v.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
-  if (v4Mapped) return isBlockedHost(v4Mapped[1]);
-  // Deprecated IPv4-compatible ::a.b.c.d
-  const v4Compat = v.match(/^::(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
-  if (v4Compat) return isBlockedHost(v4Compat[1]);
+  // An IPv4 address inside an IPv6 one is judged as that IPv4 address.
+  const v4 = embeddedIPv4(v);
+  if (v4) return isBlockedHost(v4);
 
   return false;
 }
@@ -143,10 +178,9 @@ export async function isSafeExternalUrl(url: string): Promise<boolean> {
     ? parsed.hostname.slice(1, -1)
     : parsed.hostname;
 
-  // Always re-resolve. dns.lookup uses the system resolver (matches what
-  // fetch() does under the hood) so the safety check and the subsequent
-  // fetch see the same addresses. Caching here would re-introduce the
-  // DNS-rebinding window we're trying to close.
+  // Always re-resolve, through the system resolver a connection uses. This
+  // answer is not the one the fetch connects with (see `checkedLookup`), so
+  // it is only the early, well-worded refusal.
   let addresses: string[];
   try {
     const results = await dns.lookup(hostForLookup, { all: true, verbatim: true });
@@ -183,7 +217,8 @@ export async function isSafeExternalUrl(url: string): Promise<boolean> {
 //     - Link-local / APIPA (169.254/16, except the metadata IP)
 //     - IPv6 ULA (fc00::/7) and link-local (fe80::/10)
 //
-// DNS-rebinding defense still applies: every resolved address is re-checked.
+// Every resolved address is still checked, and checked again at connect
+// time by `checkedLookup('home-network')`.
 function isBlockedHostForLan(hostname: string): boolean {
   if (hostname === '' || hostname === '0.0.0.0') return true;
   // Bracketed or bare IPv6
@@ -211,21 +246,20 @@ function isBlockedIPv6ForLan(addr: string): boolean {
   if (v === '::' || v === '0:0:0:0:0:0:0:0') return true;    // unspecified
   // AWS IPv6 metadata
   if (v === 'fd00:ec2::254' || v === 'fd00:ec2:0:0:0:0:0:254') return true;
-  // IPv4-mapped: check embedded IPv4 under the same LAN rules
-  const v4Mapped = v.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
-  if (v4Mapped) return isBlockedHostForLan(v4Mapped[1]);
-  const v4Compat = v.match(/^::(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
-  if (v4Compat) return isBlockedHostForLan(v4Compat[1]);
+  // An IPv4 address inside an IPv6 one, under the same LAN rules.
+  const v4 = embeddedIPv4(v);
+  if (v4) return isBlockedHostForLan(v4);
   return false;
 }
 
 /**
- * Relaxed variant of `isSafeExternalUrl` — allows RFC1918 / mDNS / link-local
- * addresses, still blocks loopback and cloud-metadata endpoints.
+ * Relaxed variant of `isSafeExternalUrl`: allows loopback, RFC1918, mDNS and
+ * link-local addresses (see the list above), still blocks cloud-metadata
+ * endpoints and the unspecified address.
  *
- * ONLY the plugin proxy should call this, and ONLY for plugins that declare
- * the `localNetwork` permission in their manifest. Every other caller of
- * user-supplied URLs should continue using `isSafeExternalUrl`.
+ * Only for a fetch the household opted into by name: a plugin that declares
+ * the `localNetwork` permission, or a calendar or news feed saved with "Home
+ * network" on. Every other user-supplied URL goes through `isSafeExternalUrl`.
  */
 export async function isSafeLocalOrExternalUrl(url: string): Promise<boolean> {
   let parsed: URL;
@@ -257,226 +291,69 @@ export async function isSafeLocalOrExternalUrl(url: string): Promise<boolean> {
   return true;
 }
 
-// ── Fetching a user-supplied URL safely ──────────────────────────────────
-//
-// Following redirects is where an SSRF check quietly stops working: an
-// allowed public host answers 302 and points at http://169.254.169.254/ or
-// http://192.168.1.1/, and fetch's automatic following takes us there with
-// no second check. So every hop is followed by hand and re-checked with the
-// same rules as the first URL, and the body is read against a byte cap so a
-// link to something enormous cannot exhaust memory.
-//
-// This reads a URL with GET. The plugin proxy carries a method and a body
-// and streams the response straight back to its caller, so it keeps its own
-// loop; everything that downloads a document can use this.
-
-/** Why a fetch could not be completed. Callers map these to their own wording. */
-export type FetchRedirectFailure =
-  /** The link, or a Location header, is not a usable web address. */
-  | 'invalid-url'
-  /** The host is outside `allowHosts`. */
-  | 'not-allowed'
-  /** The host resolves to a private, loopback or cloud-metadata address. */
-  | 'blocked'
-  /** More redirects than `maxHops`. */
-  | 'too-many-redirects'
-  /** The response body is over `maxBytes`. */
-  | 'too-large'
-  /** No answer within `timeoutMs`. */
-  | 'timeout'
-  /** The connection failed. */
-  | 'unreachable';
-
-export interface FetchWithAllowedRedirectsOptions {
-  /**
-   * Hosts the request may reach, as exact hostnames, `*.example.com` for a
-   * domain and its subdomains, or `*` for any host that is not blocked.
-   */
-  allowHosts: string[];
-  /** Redirects to follow before giving up. Default 5. */
-  maxHops?: number;
-  /** Cap on the response body, enforced while reading. Default 1 MB. */
-  maxBytes?: number;
-  /** Per-request timeout in ms. Default 15000. */
-  timeoutMs?: number;
-  /** Retries per request on a timeout or a 5xx. Default 0. */
-  retries?: number;
-  /** Extra request headers, such as a user agent or an accept header. */
-  headers?: Record<string, string>;
-  /**
-   * Allow private addresses, for a household that runs the service being
-   * fetched on its own network. Loopback and cloud metadata stay blocked.
-   */
-  allowPrivateNetwork?: boolean;
-}
-
-export type FetchWithAllowedRedirectsResult =
-  | {
-      /**
-       * The request finished safely and the whole body fits the cap. This
-       * says nothing about the HTTP result: check `status`, since an error
-       * page is often the most useful thing to show a person.
-       */
-      ok: true;
-      /** The URL that answered, after any redirects. */
-      url: string;
-      status: number;
-      /** Lowercased content type, parameters included, or '' when absent. */
-      contentType: string;
-      /**
-       * The answering response's headers. Some downloads carry the only copy
-       * of a useful name in `content-disposition`, so callers need to read
-       * headers other than the content type.
-       */
-      responseHeaders: Headers;
-      body: Uint8Array;
-    }
-  | {
-      ok: false;
-      reason: FetchRedirectFailure;
-      /** The URL the failure happened at, which may be a redirect target. */
-      url: string;
-      status?: number;
-      contentType?: string;
-    };
-
-function fetchFailure(error: unknown): 'timeout' | 'unreachable' {
-  const name = error instanceof Error ? error.name : '';
-  return name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'unreachable';
-}
-
-const DEFAULT_MAX_HOPS = 5;
-const DEFAULT_MAX_BODY_BYTES = 1_000_000;
-const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
+// ── The check at connect time ────────────────────────────────────────────
 
 /**
- * Read a response body in chunks, stopping as soon as the running total goes
- * over `maxBytes`. Returns null when it does, so nothing oversized is ever
- * held in memory in full.
+ * Which addresses a fetch may connect to: `public` is the strict rule
+ * (`isSafeExternalUrl`), `home-network` the relaxed one a household opted
+ * into (`isSafeLocalOrExternalUrl`).
  */
-async function readBoundedBody(res: Response, maxBytes: number): Promise<Uint8Array | null> {
-  // Fast path: trust a sane Content-Length before consuming anything.
-  const declaredLength = Number(res.headers.get('content-length'));
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return null;
+export type AddressRule = 'public' | 'home-network';
 
-  const reader = res.body?.getReader();
-  // No streaming body. Real responses always have one; this is for synthetic
-  // responses that turn up in tests.
-  if (!reader) {
-    const buffered = new Uint8Array(await res.arrayBuffer());
-    return buffered.byteLength > maxBytes ? null : buffered;
-  }
+const ADDRESS_BLOCKED = 'EADDRBLOCKED';
 
-  const chunks: Uint8Array[] = [];
-  let received = 0;
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    if (!value) continue;
-    received += value.byteLength;
-    if (received > maxBytes) {
-      // Cancel so the socket is released instead of being drained.
-      try { await reader.cancel(); } catch { /* ignore */ }
-      return null;
-    }
-    chunks.push(value);
-  }
-
-  const merged = new Uint8Array(received);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return merged;
+/** Whether one resolved address is off limits under a rule. */
+export function isBlockedAddress(address: string, rule: AddressRule): boolean {
+  return rule === 'home-network' ? isBlockedHostForLan(address) : isBlockedHost(address);
 }
 
 /**
- * GET a URL, following redirects by hand and re-checking every hop against
- * `allowHosts` and the SSRF blocklist before going there.
+ * A `lookup` for `net.connect` / `tls.connect` that resolves a name and
+ * refuses it unless every address it resolves to passes the rule. Whatever
+ * it hands back is what the socket connects to, so the address that was
+ * checked and the address that is used are one answer, not two.
  *
- * Never throws: a timeout, a refused hop or an oversized body all come back
- * as `{ ok: false, reason }` with the URL that caused it, which is enough to
- * tell a person in plain words what went wrong.
+ * A name with even one blocked address is refused outright rather than
+ * narrowed to its good ones, the same as the up-front checks: a public name
+ * that also answers with a private address is not a name to trust.
+ *
+ * Node skips `lookup` for a host that is already an address, so a literal
+ * never comes through here. It cannot change between check and connect
+ * either, and the up-front checks have already judged it.
  */
-export async function fetchWithAllowedRedirects(
-  url: string,
-  options: FetchWithAllowedRedirectsOptions,
-): Promise<FetchWithAllowedRedirectsResult> {
-  const {
-    allowHosts,
-    maxHops = DEFAULT_MAX_HOPS,
-    maxBytes = DEFAULT_MAX_BODY_BYTES,
-    timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
-    retries = 0,
-    headers,
-    allowPrivateNetwork = false,
-  } = options;
+export function checkedLookup(rule: AddressRule): LookupFunction {
+  return (hostname, options, callback) => {
+    const wantsAll = typeof options === 'object' && options !== null && options.all === true;
+    const family = typeof options === 'object' && options !== null && typeof options.family === 'number' ? options.family : 0;
+    const settle = callback as (err: NodeJS.ErrnoException | null, address?: string | LookupAddress[], family?: number) => void;
+    dns.lookup(hostname, { all: true, verbatim: true, family }).then(
+      (found) => {
+        if (found.length === 0 || found.some((entry) => isBlockedAddress(entry.address, rule))) {
+          settle(addressBlockedError(hostname));
+          return;
+        }
+        if (wantsAll) settle(null, found);
+        else settle(null, found[0].address, found[0].family);
+      },
+      (error: NodeJS.ErrnoException) => settle(error),
+    );
+  };
+}
 
-  const isSafe = (candidate: string) =>
-    allowPrivateNetwork ? isSafeLocalOrExternalUrl(candidate) : isSafeExternalUrl(candidate);
+function addressBlockedError(hostname: string): NodeJS.ErrnoException {
+  const error: NodeJS.ErrnoException = new Error(`${hostname} resolves to an address that may not be reached`);
+  error.code = ADDRESS_BLOCKED;
+  return error;
+}
 
-  let current: string;
-  try {
-    current = new URL(url).toString();
-  } catch {
-    return { ok: false, reason: 'invalid-url', url };
+/**
+ * Whether a failed fetch failed because `checkedLookup` refused the address.
+ * A fetch wraps the socket's error as its `cause`, sometimes more than once.
+ */
+export function isAddressBlockedError(error: unknown): boolean {
+  for (let depth = 0, at: unknown = error; depth < 5 && at instanceof Error; depth++, at = at.cause) {
+    if ((at as NodeJS.ErrnoException).code === ADDRESS_BLOCKED) return true;
+    if (at instanceof AggregateError && at.errors.some((inner) => isAddressBlockedError(inner))) return true;
   }
-  if (!isAllowedDomain(current, allowHosts, allowPrivateNetwork)) {
-    return { ok: false, reason: 'not-allowed', url: current };
-  }
-  if (!(await isSafe(current))) {
-    return { ok: false, reason: 'blocked', url: current };
-  }
-
-  let res!: Response;
-  for (let hop = 0; ; hop++) {
-    try {
-      res = await fetchWithTimeout(current, {
-        timeout: timeoutMs,
-        retries,
-        redirect: 'manual',
-        headers,
-      });
-    } catch (err) {
-      return { ok: false, reason: fetchFailure(err), url: current };
-    }
-
-    // A 3xx without a Location header has nowhere to go, so it is the answer.
-    if (res.status < 300 || res.status >= 400) break;
-    const location = res.headers.get('location');
-    if (!location) break;
-
-    if (hop === maxHops) {
-      return { ok: false, reason: 'too-many-redirects', url: current };
-    }
-
-    let next: string;
-    try {
-      next = new URL(location, current).toString();
-    } catch {
-      return { ok: false, reason: 'invalid-url', url: current };
-    }
-    // The whole point of following by hand: the same two checks the first URL
-    // had to pass, before anything is fetched from the new host.
-    if (!isAllowedDomain(next, allowHosts, allowPrivateNetwork)) {
-      return { ok: false, reason: 'not-allowed', url: next };
-    }
-    if (!(await isSafe(next))) {
-      return { ok: false, reason: 'blocked', url: next };
-    }
-    current = next;
-  }
-
-  const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-  let body: Uint8Array | null;
-  try {
-    body = await readBoundedBody(res, maxBytes);
-  } catch (error) {
-    return { ok: false, reason: fetchFailure(error), url: current, status: res.status, contentType };
-  }
-  if (!body) {
-    return { ok: false, reason: 'too-large', url: current, status: res.status, contentType };
-  }
-  return { ok: true, url: current, status: res.status, contentType, responseHeaders: res.headers, body };
+  return false;
 }

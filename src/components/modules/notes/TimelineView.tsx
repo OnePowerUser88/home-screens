@@ -1,24 +1,19 @@
 'use client';
 
-import { Fragment, useMemo, useRef } from 'react';
+import { Fragment, useMemo } from 'react';
 import type { Note } from '@/types/notes';
 import { ink } from '@/lib/constants';
 import { groupByDay, sortByTime } from '@/lib/notes-rules';
+import { DAY_MS, isoDaysBetween } from '@/lib/iso-date';
 import { isoDateInTZ } from '@/lib/timezone';
 import { AuthorBubble } from './AuthorBubble';
-import { useFitCount } from './useFitCount';
-import { DANGER_INK, MORE_LINE_EM, MoreLine, PinGlyph, WarnGlyph, ageOf, authorOf, fitKeyOf, type NotesContext } from './shared';
-
-const DAY_MS = 86_400_000;
-
-/** Whole days from one `YYYY-MM-DD` to another. Calendar arithmetic, so a DST day counts as one. */
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
-}
+import { useFittedNotes } from './useFittedNotes';
+import { DANGER_INK, MoreLine, PinGlyph, WarnGlyph, ageOf, authorOf, type NotesContext, NoteDrawingBody } from './shared';
 
 /** A day heading: Today, Yesterday, the short weekday inside the last week, else a short date. */
 function dayLabel(day: string, today: string, ctx: NotesContext): string {
-  const ago = daysBetween(day, today);
+  // A day that cannot be read is NaN, which falls through to the plain date below.
+  const ago = isoDaysBetween(day, today) ?? NaN;
   if (ago <= 0) return ctx.t('notes.today');
   if (ago === 1) return ctx.t('notes.yesterday');
   // Noon UTC on that calendar day, formatted in UTC: the date as written,
@@ -41,13 +36,7 @@ function dayLabel(day: string, today: string, ctx: NotesContext): string {
 export function TimelineView({ ctx, all, max }: { ctx: NotesContext; all: Note[]; max: number }) {
   const timed = useMemo(() => sortByTime(all).slice(0, max), [all, max]);
   const hidden = all.length - timed.length;
-  const listRef = useRef<HTMLUListElement>(null);
-  const visible = useFitCount(
-    listRef,
-    fitKeyOf(timed, ctx.fontPx, ctx.showAuthor, ctx.showAge, ctx.timezone ?? ''),
-    hidden > 0 ? 0 : ctx.fontPx * MORE_LINE_EM,
-  );
-  const drawn = visible === null ? timed : timed.slice(0, visible);
+  const { ref: listRef, drawn, more } = useFittedNotes<HTMLUListElement>(ctx, timed, hidden, { extraKey: [ctx.timezone ?? ''] });
   const today = isoDateInTZ(ctx.now, ctx.timezone);
   const groups = groupByDay(drawn, (iso) => isoDateInTZ(new Date(iso), ctx.timezone));
   return (
@@ -80,12 +69,16 @@ export function TimelineView({ ctx, all, max }: { ctx: NotesContext; all: Note[]
                 >
                   {ctx.showAuthor && <AuthorBubble author={author} em={0.78} style={{ marginTop: '0.15em' }} />}
                   <div className="flex-1 min-w-0">
-                    <div
-                      className="line-clamp-2"
-                      style={{ lineHeight: 1.28, fontWeight: 500, whiteSpace: 'pre-line', overflowWrap: 'anywhere', color: note.important ? DANGER_INK : undefined }}
-                    >
-                      {note.text}
-                    </div>
+                    {note.drawing ? (
+                      <NoteDrawingBody note={note} ctx={ctx} height="2.6em" />
+                    ) : (
+                      <div
+                        className="line-clamp-2"
+                        style={{ lineHeight: 1.28, fontWeight: 500, whiteSpace: 'pre-line', overflowWrap: 'anywhere', color: note.important ? DANGER_INK : undefined }}
+                      >
+                        {note.text}
+                      </div>
+                    )}
                     {meta && (
                       <div className="flex items-center min-w-0" style={{ gap: '0.45em', marginTop: '0.15em', fontSize: '0.72em', color: ink(0.5) }}>
                         {ctx.showAuthor && <span className="truncate">{author.name}</span>}
@@ -101,7 +94,7 @@ export function TimelineView({ ctx, all, max }: { ctx: NotesContext; all: Note[]
           </Fragment>
         ))}
       </ul>
-      <MoreLine n={hidden + timed.length - drawn.length} t={ctx.t} />
+      <MoreLine n={more} ctx={ctx} />
     </>
   );
 }

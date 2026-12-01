@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { MealSlotType, SavedMeal, TimeFormat } from '@/types/config';
 import { getMealCourseLabelKey, type ResolvedCourse } from '@/lib/meal-courses';
 import { SLOT_META, formatMealTime, getMealSlotLabelKey } from '@/lib/meal-constants';
@@ -9,12 +10,13 @@ import { holdRotationFor } from '@/lib/interaction-hold';
 import { wallPressProps } from './wallPress';
 import { useElementBox } from '@/hooks/useElementBox';
 import { useFontsReady } from '@/hooks/useFontsReady';
-import { useTranslate } from '@/i18n';
+import { useFormattingLocale, useTranslate } from '@/i18n';
 import MealPicture, { mealHasPicture } from '@/components/meals/MealPicture';
 import { useMinutesText } from './useMealMinutes';
 import type { MealRecipeState } from './useMealRecipe';
 import { WallScroller } from './WallScroller';
 import { withAlpha } from '@/lib/hex-color';
+import { FamilyMealStars, useShowsFamilyStars } from './MealRatingWall';
 
 /**
  * A tap on a step keeps the screen where it is this long. Someone cooking
@@ -107,9 +109,11 @@ const SECTION_LABEL: CSSProperties = {
 export function RecipeSheet(props: RecipeSheetProps) {
   const { meal, recipe, scale = 1, serving, courses, timeFormat, P, padding, headerFont, layout, showPicture, interactive, stepButtons = 'always', onCourse, resetKey, footer, headerEndGap, held = false, onCook } = props;
   const t = useTranslate('modules');
+  const locale = useFormattingLocale();
   const minutesText = useMinutesText();
   const fontsReady = useFontsReady();
   const detail: RecipeDetail | null = recipe.status === 'ready' ? recipe.recipe : null;
+  const rated = useShowsFamilyStars(meal);
   const steps = useMemo(() => detail?.steps ?? [], [detail]);
   const paged = steps.length > 0;
 
@@ -308,7 +312,7 @@ export function RecipeSheet(props: RecipeSheetProps) {
         <span>{t(getMealSlotLabelKey(serving.slot))}</span>
         {serving.time && (
           <span style={{ fontWeight: 600, color: 'var(--fmp-text-3)', letterSpacing: 0, textTransform: 'none', fontVariantNumeric: 'tabular-nums' }}>
-            {formatMealTime(serving.time, timeFormat)}
+            {formatMealTime(serving.time, timeFormat, locale)}
           </span>
         )}
       </span>
@@ -320,11 +324,12 @@ export function RecipeSheet(props: RecipeSheetProps) {
     return word.key === 'batchTimes' ? t('meal-planner.recipe.batchTimes', { scale: word.scale }) : t(`meal-planner.recipe.${word.key}`);
   };
 
+  // The family's stars sit on the cooking values' text baseline, not their line-box edges.
   const stats = (value: number, label: number, gapPx: number, m: boolean) => {
     const list = recipeStats(meal, scale);
-    if (list.length === 0) return null;
+    if (list.length === 0 && !rated) return null;
     return (
-      <div style={{ display: 'flex', gap: P(gapPx), flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'last baseline', gap: P(gapPx), flexWrap: 'wrap' }}>
         {list.map((s) => (
           <div key={s.kind} style={{ display: 'flex', flexDirection: 'column', gap: P(2) }}>
             <span style={{ ...SECTION_LABEL, fontSize: P(label) }}>{t(`meal-planner.recipe.${s.kind}`)}</span>
@@ -336,6 +341,7 @@ export function RecipeSheet(props: RecipeSheetProps) {
             </span>
           </div>
         ))}
+        <FamilyMealStars meal={meal} size={P(value)} />
       </div>
     );
   };
@@ -351,7 +357,7 @@ export function RecipeSheet(props: RecipeSheetProps) {
               <span style={{ ...SECTION_LABEL, fontSize: P(19) }}>{t(getMealCourseLabelKey(c.kind))}</span>
               <span style={{ fontSize: P(28), fontWeight: 500, color: 'var(--fmp-text-2)' }}>
                 {c.name}
-                {opens && <span aria-hidden="true" style={{ color: 'var(--fmp-text-3)', marginLeft: P(6) }}>&#8250;</span>}
+                {opens && <ChevronRight size="0.9em" aria-hidden="true" style={{ color: 'var(--fmp-text-3)', marginLeft: P(6), display: 'inline-block', verticalAlign: '-0.1em' }} />}
               </span>
             </>
           );
@@ -535,7 +541,7 @@ export function RecipeSheet(props: RecipeSheetProps) {
         <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {done > 0 ? t('meal-planner.recipe.ingredientsReady', { done, total }) : total}
         </span>
-        <span aria-hidden="true" style={{ color: 'var(--fmp-text-3)' }}>&#8250;</span>
+        <ChevronRight size="1em" aria-hidden="true" style={{ color: 'var(--fmp-text-3)', flexShrink: 0, alignSelf: 'center' }} />
       </>
     );
     if (m) return <div style={style}>{inner}</div>;
@@ -667,15 +673,26 @@ export function RecipeSheet(props: RecipeSheetProps) {
     );
   };
 
-  const notesCard = (m: boolean) => {
+  // The heading stays put while notes longer than their box scroll under it
+  // (a finger scrolls them on a touch wall). The card is as tall as its notes
+  // and no taller, so short notes look as they always did.
+  const notesCard = (copy: Copy) => {
     if (!detail || detail.notes.length === 0) return null;
     return card(
       <>
         {sectionHead(t('meal-planner.recipe.notes'))}
-        <div data-testid={tid('recipe-notes', m)} style={{ fontSize: P(33), lineHeight: 1.45, color: 'var(--fmp-text)' }}>
-          {detail.notes.map((n, i) => <p key={i} style={{ margin: 0, marginBottom: P(14) }}>{n}</p>)}
-        </div>
+        {scrollBox(
+          copy,
+          // Out into the card's side padding, like the steps: the scroll thumb sits there and the notes keep their width.
+          { flex: '0 1 auto', minHeight: 0, margin: `0 -${P(26)}px` },
+          { fontSize: P(33), lineHeight: 1.45, color: 'var(--fmp-text)', padding: `0 ${P(26)}px` },
+          <div data-testid={tid('recipe-notes', copy !== 'shown')}>
+            {detail.notes.map((n, i) => <p key={i} style={{ margin: 0, marginBottom: P(14) }}>{n}</p>)}
+          </div>,
+          { homeKey: resetKey },
+        )}
       </>,
+      { flex: '0 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' },
     );
   };
 
@@ -704,7 +721,7 @@ export function RecipeSheet(props: RecipeSheetProps) {
           ...buttonBase, width: '30%', border: '2px solid var(--fmp-border)', background: 'var(--fmp-surface)',
           fontSize: P(36), fontWeight: 600, color: 'var(--fmp-text-2)', opacity: atStart ? 0.45 : 1,
         }}>
-          <span aria-hidden="true" style={{ fontSize: P(52), lineHeight: 1, marginTop: -P(6) }}>&#8249;</span>
+          <ChevronLeft size={P(44)} strokeWidth={2.5} aria-hidden="true" />
           {t('meal-planner.recipe.back')}
         </button>
         <button type="button" {...wallPressProps} data-testid={tid('recipe-next', m)} onClick={nextStep} disabled={atEnd} style={{
@@ -712,7 +729,7 @@ export function RecipeSheet(props: RecipeSheetProps) {
           opacity: atEnd ? 0.45 : 1,
         }}>
           {t('meal-planner.recipe.nextStep')}
-          <span aria-hidden="true" style={{ fontSize: P(54), lineHeight: 1, marginTop: -P(6) }}>&#8250;</span>
+          <ChevronRight size={P(44)} strokeWidth={2.5} aria-hidden="true" />
         </button>
       </div>
     );
@@ -731,6 +748,8 @@ export function RecipeSheet(props: RecipeSheetProps) {
 
   const portrait = (copy: Copy, variant: 'first' | 'rest', shown: number[] | 'all') => {
     const measuring = copy !== 'shown';
+    // A saved meal (no steps, so no pages) with both a list and notes.
+    const sharesWithNotes = !paged && hasIngredients && (detail?.notes.length ?? 0) > 0;
     return (
       <>
         {variant === 'first' ? (
@@ -747,7 +766,7 @@ export function RecipeSheet(props: RecipeSheetProps) {
             </div>
             {courseLine(30, measuring)}
             {/* Shrinks to the room left when the list is longer than the page: the list steps down, then scrolls. */}
-            {hasIngredients && (
+            {hasIngredients && !sharesWithNotes && (
               <div style={{ marginTop: P(40), flex: '0 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
                 {ingredients(copy, 2, 30 * ingScale, 16 * ingScale, ingScale)}
               </div>
@@ -780,7 +799,22 @@ export function RecipeSheet(props: RecipeSheetProps) {
             {dots(copy)}
           </div>
         )}
-        {!paged && detail && <div style={{ marginTop: P(28), flexShrink: 0 }}>{notesCard(measuring)}</div>}
+        {/* A saved meal's ingredients and notes share what is left of the page. Each is as tall as it
+            needs while both fit. When they do not, the room is dealt out evenly and whatever one of
+            them leaves over goes to the other (two `auto` rows of a grid do exactly that), so short
+            notes stay whole under a long list, a short list stays whole over long notes, and two long
+            ones get half each and scroll. Neither can squeeze the other to nothing. */}
+        {sharesWithNotes && (
+          <div style={{ flex: '0 1 auto', minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateRows: 'auto auto' }}>
+            <div style={{ marginTop: P(40), minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              {ingredients(copy, 2, 30 * ingScale, 16 * ingScale, ingScale)}
+            </div>
+            <div style={{ marginTop: P(28), minHeight: 0, display: 'flex', flexDirection: 'column' }}>{notesCard(copy)}</div>
+          </div>
+        )}
+        {!paged && detail && !sharesWithNotes && (
+          <div style={{ marginTop: P(28), flex: '0 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>{notesCard(copy)}</div>
+        )}
         {touchBar(measuring)}
         {footer?.(measuring)}
       </>
@@ -812,7 +846,7 @@ export function RecipeSheet(props: RecipeSheetProps) {
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', paddingRight: headerEndGap }}>
           {paged && stepsCard(copy, shown, 32)}
           {/* A saved meal's notes take the steps' place, beside the ingredients rather than under them. */}
-          {!paged && detail && <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>{notesCard(measuring)}</div>}
+          {!paged && detail && <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{notesCard(copy)}</div>}
           {touchBar(measuring)}
           {footer?.(measuring)}
         </div>

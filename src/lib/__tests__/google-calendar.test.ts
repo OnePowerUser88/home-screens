@@ -20,7 +20,7 @@ vi.mock('@googleapis/calendar', () => ({
   }),
 }));
 
-import { clearGoogleCalendarCache, fetchCalendarEvents } from '../google-calendar';
+import { clearGoogleCalendarCache, fetchCalendarEvents, googleCalendarLabels } from '../google-calendar';
 import { SetupError } from '@/lib/api-utils';
 import { getAuthenticatedClient } from '@/lib/google-auth';
 import { DEFAULT_EVENT_COLOR } from '@/lib/calendar-color';
@@ -35,7 +35,7 @@ function setupAuth(accessToken = 'ya29.first') {
   mockGetAuth.mockResolvedValue({ credentials: { access_token: accessToken } } as never);
 }
 
-function setupCalendarList(calendars: { id: string; summary?: string; backgroundColor?: string }[]) {
+function setupCalendarList(calendars: { id: string; summary?: string; backgroundColor?: string; accessRole?: string }[]) {
   mockCalendarListList.mockResolvedValue({
     data: { items: calendars },
   });
@@ -110,6 +110,35 @@ describe('fetchCalendarEvents', () => {
     expect(events[0].calendarColor).toBe('#4285f4');
   });
 
+  it('marks events the account may write, their version and their series', async () => {
+    setupAuth();
+    setupCalendarList([
+      { id: 'family', summary: 'Family', accessRole: 'owner' },
+      { id: 'shared', summary: 'Shared', accessRole: 'writer' },
+      { id: 'team', summary: 'Team', accessRole: 'reader' },
+    ]);
+    setupColors({});
+    const byCalendar: Record<string, Record<string, unknown>[]> = {
+      family: [
+        { id: 'soccer_20260117T150000Z', etag: '"e1"', recurringEventId: 'soccer', summary: 'Soccer', start: { dateTime: '2026-01-17T09:00:00-06:00' }, end: { dateTime: '2026-01-17T10:30:00-06:00' } },
+        { summary: 'No id', start: { date: '2026-01-18' }, end: { date: '2026-01-19' } },
+      ],
+      shared: [{ id: 's1', etag: '"e2"', summary: 'Dinner', start: { date: '2026-01-19' }, end: { date: '2026-01-20' } }],
+      team: [{ id: 't1', etag: '"e3"', summary: 'Standup', start: { date: '2026-01-20' }, end: { date: '2026-01-21' } }],
+    };
+    mockEventsList.mockImplementation(async (params: { calendarId: string }) => ({ data: { items: byCalendar[params.calendarId] ?? [] } }));
+
+    const { events } = await fetchCalendarEvents(['family', 'shared', 'team'], '2026-01-01', '2026-01-31');
+    const byTitle = new Map(events.map((e) => [e.title, e]));
+
+    expect(byTitle.get('Soccer')).toMatchObject({ writable: true, repeats: true, seriesId: 'soccer', etag: '"e1"' });
+    expect(byTitle.get('Dinner')).toMatchObject({ writable: true, etag: '"e2"' });
+    expect(byTitle.get('Dinner')).not.toHaveProperty('repeats');
+    // A reader cannot write, and an event without a real id cannot be written back.
+    expect(byTitle.get('Standup')).not.toHaveProperty('writable');
+    expect(byTitle.get('No id')).not.toHaveProperty('writable');
+  });
+
   it('handles all-day events (date without dateTime)', async () => {
     setupAuth();
     setupCalendarList([{ id: 'cal1', summary: 'Personal' }]);
@@ -146,6 +175,8 @@ describe('fetchCalendarEvents', () => {
 
     const { events } = await fetchCalendarEvents(['cal1'], '2026-01-01', '2026-01-31');
     expect(events[0].calendarColor).toBe('#dc2626');
+    // The event's own colour; the calendar's rides along for legends.
+    expect(events[0].sourceColor).toBe('#4285f4');
   });
 
   it('falls back to calendar color when event colorId is not in color map', async () => {
@@ -164,6 +195,8 @@ describe('fetchCalendarEvents', () => {
 
     const { events } = await fetchCalendarEvents(['cal1'], '2026-01-01', '2026-01-31');
     expect(events[0].calendarColor).toBe('#4285f4');
+    // The calendar's colour after all, which a household colour may replace.
+    expect(events[0].sourceColor).toBeUndefined();
   });
 
   // Google's 24-color picker (June 2026) marks every color beyond the original
@@ -186,6 +219,7 @@ describe('fetchCalendarEvents', () => {
     const { events } = await fetchCalendarEvents(['cal1'], '2026-01-01', '2026-01-31');
     expect(mockCalendarsGet).toHaveBeenCalledWith({ calendarId: 'cal1' });
     expect(events[0].calendarColor).toBe('#ad1457');
+    expect(events[0].sourceColor).toBe('#b39ddb');
   });
 
   it('prefers the label color over the legacy colorId palette', async () => {
@@ -437,7 +471,7 @@ describe('fetchCalendarEvents', () => {
       await fetchCalendarEvents(['cal1'], '2026-01-01', '2026-01-31');
 
       expect(mockEventsList.mock.calls[0][0].fields).toBe(
-        'items(id,summary,start,end,location,description,colorId,eventLabelId,attendees(self,responseStatus)),nextPageToken',
+        'items(id,etag,recurringEventId,summary,start,end,location,description,colorId,eventLabelId,attendees(self,responseStatus)),nextPageToken',
       );
     });
 
@@ -505,6 +539,13 @@ describe('fetchCalendarEvents', () => {
 
     afterEach(() => {
       vi.useRealTimers();
+    });
+
+    it("calls a calendar Google's list does not name by its owner's address or plainly, never by its id", async () => {
+      mockEventsList.mockImplementation(async (params: { calendarId: string }) => ({ data: { items: [{ ...event, id: params.calendarId }] } }));
+      const { events } = await fetchCalendarEvents(['sam.rivera@gmail.com', 'c_abc123@group.calendar.google.com'], '2026-01-01', '2026-01-31');
+
+      expect([...new Set(events.map((event) => event.sourceName))].sort()).toEqual(['Google Calendar', 'sam.rivera']);
     });
 
     it('reuses the calendar list, palette and label colors within the hour', async () => {
@@ -577,5 +618,57 @@ describe('fetchCalendarEvents', () => {
       expect(first.events[0].calendarColor).toBe('#4285f4');
       expect(second.events[0].calendarColor).toBe('#ff0000');
     });
+  });
+});
+
+describe('googleCalendarLabels', () => {
+  const FAMILY = 'family@group.calendar.google.com';
+  const WORK = 'work@group.calendar.google.com';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearGoogleCalendarCache();
+    setupColors();
+  });
+
+  it('names, colours and marks what this account may write', async () => {
+    setupAuth();
+    setupCalendarList([
+      { id: FAMILY, summary: 'Family', backgroundColor: '#10b981', accessRole: 'owner' },
+      { id: WORK, summary: 'Work', backgroundColor: '#4073ff', accessRole: 'reader' },
+    ]);
+    expect([...(await googleCalendarLabels([FAMILY, WORK]))]).toEqual([
+      [FAMILY, { name: 'Family', color: '#10b981', writable: true }],
+      [WORK, { name: 'Work', color: '#4073ff', writable: false }],
+    ]);
+  });
+
+  it('answers with the last known names when Google cannot be asked, across a new access token', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    setupAuth('ya29.first');
+    setupCalendarList([{ id: FAMILY, summary: 'Family', backgroundColor: '#10b981', accessRole: 'owner' }]);
+    await googleCalendarLabels([FAMILY]);
+
+    // An hour on: the token was refreshed, so the hourly cache misses, and Google is down.
+    setupAuth('ya29.second');
+    mockCalendarListList.mockRejectedValue(new Error('getaddrinfo ENOTFOUND www.googleapis.com'));
+    const during = await googleCalendarLabels([FAMILY, WORK]);
+    // The calendar seen before is still offered; one never seen is left out, not made up.
+    expect([...during]).toEqual([[FAMILY, { name: 'Family', color: '#10b981', writable: true }]]);
+    // And again on the next poll: a failed read is not what gets remembered.
+    expect((await googleCalendarLabels([FAMILY])).get(FAMILY)?.name).toBe('Family');
+
+    // Back up, with the calendar renamed in the meantime.
+    setupCalendarList([{ id: FAMILY, summary: 'The Smiths', backgroundColor: '#10b981', accessRole: 'owner' }]);
+    expect((await googleCalendarLabels([FAMILY])).get(FAMILY)?.name).toBe('The Smiths');
+    warn.mockRestore();
+  });
+
+  it('answers nothing when Google is down and no calendar was ever read', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    setupAuth();
+    mockCalendarListList.mockRejectedValue(new Error('socket hang up'));
+    expect((await googleCalendarLabels([FAMILY])).size).toBe(0);
+    warn.mockRestore();
   });
 });

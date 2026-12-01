@@ -40,7 +40,8 @@ export type ProxyDenialReason =
   | 'domain_not_allowed'
   | 'ssrf_blocked'
   | 'redirect_domain_not_allowed'
-  | 'redirect_ssrf_blocked';
+  | 'redirect_ssrf_blocked'
+  | 'redirect_insecure_with_keys';
 
 type AuditEvent =
   | { action: 'login_success'; ip: string }
@@ -63,7 +64,20 @@ type AuditEvent =
   | { action: 'ip_allowlist_change'; ip: string; entryCount: number }
   | { action: 'credential_backup_export'; encrypted: boolean; sections: number }
   | { action: 'credential_backup_denied'; ip: string }
-  | { action: 'credential_backup_restore'; sections: number; skipped: string[] };
+  | { action: 'credential_backup_restore'; sections: number; skipped: string[] }
+  | { action: 'auto_backup'; result: 'ok' | 'failed'; reason: 'schedule' | 'manual'; file?: string; keys?: boolean; pictures?: number; code?: string }
+  | { action: 'auto_backup_offsite'; result: 'ok' | 'failed'; code?: string }
+  | { action: 'auto_backup_pulled'; ip: string; file: string }
+  | { action: 'auto_backup_pull_denied'; ip: string }
+  | { action: 'auto_backup_link'; change: 'created' | 'removed' }
+  | { action: 'auto_backup_destination'; change: 'set' | 'removed' }
+  | { action: 'auto_backup_password'; change: 'set' | 'removed' }
+  | { action: 'auto_backup_removed'; file: string }
+  | { action: 'grown_up_code_set' }
+  | { action: 'grown_up_code_removed' }
+  | { action: 'grown_up_code_wrong'; ip: string }
+  | { action: 'grown_up_code_lock_cleared' }
+  | { action: 'wall_let_in' | 'wall_removed' | 'wall_kept'; ip: string };
 
 type AuditEntry = AuditEvent & { ts: string }; // ISO 8601
 

@@ -17,7 +17,7 @@ import {
   type MealieShoppingItem,
   type MealieShoppingListRaw,
 } from './mealie-shopping-map';
-import type { ShoppingList, ShoppingListSummary } from './shopping-list';
+import { shoppingAddPlan, type ShoppingList, type ShoppingListSummary } from './shopping-list';
 
 /**
  * The household's Mealie shopping lists, read and ticked by the hub for the
@@ -214,8 +214,13 @@ export async function requireMealieShoppingList(listId: string): Promise<void> {
  * Mealie's update replaces the whole item. One carrying only the tick blanks
  * the note, so a typed "Paper towels" would read "1" afterwards (checked on
  * Mealie 3.29); the item is read and sent back whole.
+ *
+ * `onList` holds the tick to one list, for a caller that may only touch the
+ * list the family shops from (a wall): an item Mealie places on another list,
+ * or on none it names, is left alone and reads as gone, the same answer as an
+ * item that is not there.
  */
-export async function setMealieShoppingItemChecked(itemId: string, checked: boolean): Promise<boolean> {
+export async function setMealieShoppingItemChecked(itemId: string, checked: boolean, { onList }: { onList?: string } = {}): Promise<boolean> {
   const cfg = await requireMealieConfig();
   const path = `/api/households/shopping/items/${encodeURIComponent(itemId)}`;
   let item: MealieShoppingItem & Record<string, unknown>;
@@ -230,6 +235,7 @@ export async function setMealieShoppingItemChecked(itemId: string, checked: bool
       throw err;
     }
     if (!item || typeof item.id !== 'string') throw new MealieShoppingGoneError();
+    if (onList !== undefined && item.shoppingListId !== onList) throw new MealieShoppingGoneError();
     if (!!item.checked === checked) return false;
     await mealieJson(path, { method: 'PUT', json: { ...item, checked } }, cfg);
     return true;
@@ -239,17 +245,45 @@ export async function setMealieShoppingItemChecked(itemId: string, checked: bool
 }
 
 /**
+ * What a typed add did. `added`: `item` is the new line, for Undo. `merged`:
+ * Mealie folded the words into a line it counts as the same one, so `item`
+ * is null. `already` and `putBack`, decided before Mealie is asked
+ * by the rule every list keeps (`shoppingAddPlan`): the words name a line
+ * still to get, so nothing changed, or one ticked off, now back on the list.
+ */
+export interface MealieShoppingAdd {
+  outcome: 'added' | 'merged' | 'already' | 'putBack';
+  item: string | null;
+}
+
+/**
  * Put a typed item on a list, the way Mealie's own box does: the words as
  * the note with quantity 0, which Mealie shows as just the words. It goes at
- * the end of the list. Answers the new item's id, or null when Mealie merged
- * the words into an item already on the list.
+ * the end of the list. Words already on the list, whatever their capitals and
+ * accents, are not added twice: a line still to get is left as it is, and a
+ * ticked one is put back, keeping its own spelling.
  */
-export async function addMealieShoppingItem(listId: string, text: string): Promise<string | null> {
+export async function addMealieShoppingItem(listId: string, text: string): Promise<MealieShoppingAdd> {
   const cfg = await requireMealieConfig();
-  // Asked first: Mealie answers an item for a list it no longer has with a
-  // bare 500, which reads as Mealie being broken.
-  const list = await findList(cfg, listId);
-  if (!list) throw new MealieShoppingGoneError('list');
+  // Asked of Mealie, not the hub's copy: what is on the list right now
+  // decides whether the words are new, and Mealie answers an item for a list
+  // it no longer has with a bare 500, which reads as Mealie being broken.
+  const list = await readList(cfg, listId);
+  if (!list) {
+    clearMealieShoppingCache();
+    throw new MealieShoppingGoneError('list');
+  }
+  const plan = shoppingAddPlan(mapMealieShoppingList(list), text);
+  if (plan.kind === 'already') return { outcome: 'already', item: plan.item.id };
+  if (plan.kind === 'putBack') {
+    try {
+      const changed = await setMealieShoppingItemChecked(plan.item.id, false, { onList: listId });
+      return { outcome: changed ? 'putBack' : 'already', item: plan.item.id };
+    } catch (err) {
+      // Cleared in Mealie a moment ago: the words go on as new.
+      if (!(err instanceof MealieShoppingGoneError)) throw err;
+    }
+  }
   const position = Math.max(-1, ...(list.listItems ?? []).map((i) => i.position ?? 0)) + 1;
   let answer: { createdItems?: { id?: unknown }[] } | undefined;
   try {
@@ -258,7 +292,7 @@ export async function addMealieShoppingItem(listId: string, text: string): Promi
       json: { shoppingListId: listId, note: text, quantity: 0, checked: false, position },
     }, cfg);
   } catch (err) {
-    // The copy said the list was there; it may be seconds old.
+    // The list was there a moment ago; it may have gone since.
     if (!(await readShopping(cfg, true).then((r) => r.lists.some((l) => l.id === listId), () => true))) {
       clearMealieShoppingCache();
       throw new MealieShoppingGoneError('list');
@@ -267,9 +301,28 @@ export async function addMealieShoppingItem(listId: string, text: string): Promi
   } finally {
     clearMealieShoppingCache();
   }
-  // Mealie merges words already on the list into that item instead of making one.
+  // Mealie folds words it counts as a line already there into that line instead of making one.
   const made = answer?.createdItems?.[0]?.id;
-  return typeof made === 'string' ? made : null;
+  return typeof made === 'string' ? { outcome: 'added', item: made } : { outcome: 'merged', item: null };
+}
+
+/**
+ * Put a recipe's ingredients on a list, as Mealie's own "Add to list" does:
+ * one batch, every ingredient, merged into lines already there. Mealie keeps
+ * which recipe each line is for, so the list still says so.
+ */
+export async function addMealieRecipeToShopping(listId: string, recipeId: string): Promise<void> {
+  const cfg = await requireMealieConfig();
+  // Asked first, as for a typed item: Mealie answers a list it no longer has with a bare 500.
+  if (!(await findList(cfg, listId))) throw new MealieShoppingGoneError('list');
+  try {
+    await mealieJson(`/api/households/shopping/lists/${encodeURIComponent(listId)}/recipe/${encodeURIComponent(recipeId)}`, {
+      method: 'POST',
+      json: { recipeIncrementQuantity: 1 },
+    }, cfg);
+  } finally {
+    clearMealieShoppingCache();
+  }
 }
 
 /** Take an item off its list, for Undo right after adding it. Already gone counts as done. */

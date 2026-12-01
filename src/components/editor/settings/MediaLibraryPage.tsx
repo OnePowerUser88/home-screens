@@ -5,13 +5,18 @@ import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import { FolderPlus, Monitor, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { editorFetch, isSessionExpired } from '@/lib/editor-fetch';
-import { refusalText } from '@/lib/hub-request';
+import { refusalSentence } from '@/lib/hub-request';
 import {
   createLibraryFolder,
-  deleteLibraryFile,
+  deleteLibraryFiles,
   deleteLibraryFolder,
+  invalidateLibraryReads,
   moveLibraryFiles,
-  renameLibraryFolder, invalidateLibraryReads } from '@/lib/library-client';
+  pairLiveClips,
+  renameLibraryFolder,
+  uploadLibraryFiles,
+} from '@/lib/library-client';
+import { buildLibraryDeleteConfirm } from '@/lib/delete-confirmations';
 import { useConfirmStore } from '@/stores/confirm-store';
 import { useEditorStore } from '@/stores/editor-store';
 import Button from '@/components/ui/Button';
@@ -21,11 +26,15 @@ import { MEDIA_SORTERS, type MediaInventory, type MediaInventoryItem, type Media
 import { isRotatingBackgroundUse, removalBlocksByFile, rewriteMediaRefs, type MediaUse, type MediaUseKind } from '@/lib/media-usage';
 import { TILE_THUMBNAIL_WIDTH, extensionOf, fileNameOf, folderOf, serveUrlFor, typeTagOf } from '@/lib/media-paths';
 import { formatBytes } from '@/lib/format-bytes';
-import { mediaKindOf } from '@/lib/media-formats';
-import { isUnplayableVideo } from '@/lib/video-codec';
+import { LIBRARY_PICKER_ACCEPT, picturesWithClips, unpairedLiveClips } from '@/lib/media-formats';
 import MediaViewer, { UsedByEntry, type UsedByLine } from './MediaViewer';
 import { GooglePhotosImportSheet, ICloudImportSheet } from './MediaImportPanels';
 import { logger } from '@/lib/logger';
+import { CHECKBOX_CLASS, SETTINGS_INPUT_SM_CLASS } from '@/components/ui/input-classes';
+import FieldHint from '@/components/ui/FieldHint';
+import Notice from '@/components/ui/Notice';
+import { LoadingLine } from '@/components/ui/Spinner';
+import { uploadFailureText } from '@/lib/library-client';
 
 const log = logger('media-library');
 
@@ -89,7 +98,6 @@ const CHECKER_STYLE = {
  *  empty string is the menu's resting state. */
 const TOP_LEVEL_OPTION = '__top__';
 
-const INPUT_CLASS = 'rounded-lg border border-hs-border-strong bg-hs-input px-2.5 py-1.5 text-xs text-hs-text-body';
 
 interface Outcome {
   ok: boolean;
@@ -98,6 +106,8 @@ interface Outcome {
 
 export default function MediaLibraryPage() {
   const t = useTranslate('editor');
+  // The hub's reasons for refusing a move or a folder change, shared with the phone.
+  const tCore = useTranslate('core');
   const router = useRouter();
   const [inventory, setInventory] = useState<MediaInventory | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -154,7 +164,7 @@ export default function MediaLibraryPage() {
   }, [refresh]);
 
   const loading = inventory === null && !loadFailed;
-  const items = inventory?.items ?? [];
+  const items = useMemo(() => inventory?.items ?? [], [inventory]);
   const uses = useMemo(() => inventory?.usage ?? {}, [inventory]);
   const directories = inventory?.directories ?? [];
   const missing = inventory?.missing ?? [];
@@ -179,6 +189,18 @@ export default function MediaLibraryPage() {
     return usesOf(path).map((use) => ({ label: usageLabel(t, use, lock.includes(use)), use }));
   };
   const currentFolder = folder === 'all' || folder === '' ? null : folder;
+  // iPhone exports in the folder on view (every folder, in All) still waiting
+  // to be paired with their pictures: IMG_1.MOV beside IMG_1.JPG.
+  const pairable = useMemo(() => {
+    const byFolder = new Map<string, string[]>();
+    for (const item of items) {
+      const f = folderOf(item.path);
+      if (folder !== 'all' && f !== folder) continue;
+      byFolder.set(f, [...(byFolder.get(f) ?? []), fileNameOf(item.path)]);
+    }
+    return [...byFolder].map(([f, names]) => ({ folder: f, renames: unpairedLiveClips(names) })).filter((p) => p.renames.length > 0);
+  }, [items, folder]);
+  const pairCount = pairable.reduce((n, p) => n + p.renames.length, 0);
   const allVisibleSelected = visible.length > 0 && visible.every((item) => selected.has(item.path));
 
   /** Checkbox click: shift extends from the last plain click across the
@@ -272,30 +294,16 @@ export default function MediaLibraryPage() {
     setUploadError(null);
     clearOutcome();
     try {
-      // A video the wall cannot play would upload fine and then show as a
-      // black slide, so it stays behind with the reason and the rest go.
-      const unplayable: string[] = [];
-      const sending: File[] = [];
-      for (const file of files) {
-        const video = file.type.startsWith('video/') || mediaKindOf(file.name) === 'video';
-        if (video && await isUnplayableVideo(file)) unplayable.push(file.name);
-        else sending.push(file);
-      }
+      // A video the wall cannot play stays behind with the reason and the rest go.
+      const { uploaded, unplayable, errors } = await uploadLibraryFiles(files, uploadDir);
       setWontPlay(unplayable);
-      if (sending.length === 0) return;
-      const formData = new FormData();
-      for (const file of sending) formData.append('file', file);
-      if (uploadDir) formData.append('directory', uploadDir);
-      const res = await editorFetch('/api/backgrounds', { method: 'POST', body: formData, timeoutMs: null });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        setUploadError(
-          data.error ?? t('settings.mediaPage.uploadFailedWithStatus', { status: res.status }),
-        );
-        return;
+      // Every file that did not go, each named: three refused pictures are three lines, not one.
+      if (errors.length > 0) {
+        setUploadError(errors.map((e) => uploadFailureText(e, tCore, tCore('errors.uploadFailedFor', { name: e.file }))).join(' '));
       }
-      // Kept open while it says why a video stayed behind.
-      if (unplayable.length === 0) setUploadOpen(false);
+      if (uploaded.length === 0) return;
+      // Kept open while it says why a file stayed behind.
+      if (unplayable.length === 0 && errors.length === 0) setUploadOpen(false);
       // Back to the unfiltered view so freshly uploaded files are on screen
       // instead of hidden behind a filter that predates them.
       setFolder('all');
@@ -305,7 +313,7 @@ export default function MediaLibraryPage() {
       await finish(null);
     } catch (err) {
       if (!isSessionExpired(err)) {
-        setUploadError(err instanceof Error ? err.message : t('settings.mediaPage.uploadFailed'));
+        setUploadError(tCore('errors.uploadFailed'));
       }
     } finally {
       setBusy(false);
@@ -319,20 +327,15 @@ export default function MediaLibraryPage() {
     setBusy(true);
     clearOutcome();
     const name = fileNameOf(path);
-    const formData = new FormData();
-    formData.append('replace', path);
-    formData.append('file', file);
     try {
       // Same rule as an upload: a video the wall cannot play never replaces one it can.
-      const video = file.type.startsWith('video/') || mediaKindOf(file.name) === 'video';
-      if (video && await isUnplayableVideo(file)) {
+      const { uploaded, unplayable, errors: [error] } = await uploadLibraryFiles([file], '', { replacePath: path });
+      if (unplayable.length > 0) {
         setOutcome({ ok: false, text: t('settings.mediaPage.wontPlay', { name: file.name }) });
         return;
       }
-      const res = await editorFetch('/api/backgrounds', { method: 'POST', body: formData, timeoutMs: null });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        setOutcome({ ok: false, text: data.error ?? t('settings.mediaPage.replaceFailed', { file: name }) });
+      if (uploaded.length === 0) {
+        setOutcome({ ok: false, text: error ? uploadFailureText(error, tCore, t('settings.mediaPage.replaceFailed', { file: name })) : t('settings.mediaPage.replaceFailed', { file: name }) });
         return;
       }
       await finish({ ok: true, text: t('settings.mediaPage.replaced', { file: name }) });
@@ -351,7 +354,7 @@ export default function MediaLibraryPage() {
     replaceTargetRef.current = path;
     const input = replaceInputRef.current;
     if (!input) return;
-    input.accept = itemKind === 'video' ? 'video/mp4,video/webm,video/quicktime' : 'image/*';
+    input.accept = itemKind === 'video' ? LIBRARY_PICKER_ACCEPT.video : LIBRARY_PICKER_ACCEPT.image;
     input.click();
   };
 
@@ -359,32 +362,23 @@ export default function MediaLibraryPage() {
    *  and the per-tile buttons land here. */
   const deleteFiles = async (paths: string[]) => {
     if (paths.length === 0 || busy) return;
-    const confirmed = await useConfirmStore.getState().confirm({
-      title: t('settings.mediaPage.deleteTitle', { count: paths.length }),
-      message: t('settings.mediaPage.deleteMessage', { count: paths.length }),
-      confirmLabel: t('settings.mediaPage.deleteConfirm'),
-      variant: 'danger',
-    });
+    const clips = picturesWithClips(paths, items.map((item) => item.path));
+    const confirmed = await useConfirmStore.getState().confirm(buildLibraryDeleteConfirm(paths.map(fileNameOf), t, tCore, clips));
     if (!confirmed) return;
     setBusy(true);
     clearOutcome();
-    const refusedNow: KeptFile[] = [];
+    let refusedNow: KeptFile[] = [];
     let failedNow = 0;
-    let deletedAny = false;
-    for (const path of paths) {
-      try {
-        const result = await deleteLibraryFile(path);
-        // 409: a screen depends on it, or it is the last picture a slideshow
-        // still has once the ones before it in this batch are gone.
-        if (result.ok) deletedAny = true;
-        else if (result.status === 409) refusedNow.push(keptFile(t, path, result.usage));
-        else failedNow += 1;
-      } catch (err) {
-        log.debug('Failed to delete background:', err);
-        if (!isSessionExpired(err)) failedNow += 1;
-      }
+    try {
+      // A refusal: a screen depends on the file, or it is the last picture a
+      // slideshow still has once the ones before it in this batch are gone.
+      const result = await deleteLibraryFiles(paths);
+      refusedNow = result.kept.map((kept) => keptFile(t, kept.path, kept.usage));
+      failedNow = result.failed;
+    } catch (err) {
+      // An expired session is already on its way to the login page.
+      log.debug('Failed to delete background:', err);
     }
-    if (deletedAny) invalidateLibraryReads();
     setSelected(new Set());
     setRefused(refusedNow);
     setDeleteFailed(failedNow);
@@ -395,14 +389,47 @@ export default function MediaLibraryPage() {
     setBusy(false);
   };
 
+  /** Pair every waiting iPhone export on view with its picture, folder by folder. */
+  const pairLivePhotos = async () => {
+    if (busy || pairable.length === 0) return;
+    setBusy(true);
+    clearOutcome();
+    try {
+      let paired = 0;
+      let rewritten = 0;
+      for (const { folder: f } of pairable) {
+        const result = await pairLiveClips(f);
+        if (!result.ok || !result.data) {
+          setOutcome({ ok: false, text: refusalSentence(result, tCore) ?? t('settings.mediaPage.pairFailed') });
+          await refresh();
+          return;
+        }
+        paired += result.data.paired.length;
+        rewritten += result.data.rewritten;
+        const byFrom = new Map(result.data.paired.map((m) => [m.from, m.to]));
+        adoptConfigChange(result.data, (p) => byFrom.get(p) ?? null, () => null);
+      }
+      const refsText = rewritten > 0 ? ` ${t('settings.mediaPage.placesUpdated', { count: rewritten })}` : '';
+      await finish({ ok: true, text: t('settings.mediaPage.paired', { count: paired }) + refsText });
+    } catch (err) {
+      if (!isSessionExpired(err)) setOutcome({ ok: false, text: t('settings.mediaPage.pairFailed') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   /** Move the selection into a folder; the server rewrites every reference. */
   const moveSelected = async (directory: string) => {
     const paths = [...selected];
     if (paths.length === 0 || busy) return;
+    // A Live Photo's clip goes with its picture, and the question says so.
+    const clips = picturesWithClips(paths, items.map((item) => item.path));
+    const moveMessage = t('settings.mediaPage.moveMessage', { count: paths.length });
     const confirmed = await useConfirmStore.getState().confirm({
       title: t('settings.mediaPage.moveTitle', { count: paths.length }),
-      message: t('settings.mediaPage.moveMessage', { count: paths.length }),
+      message: clips > 0 ? `${moveMessage} ${t('settings.mediaPage.clipsGoToo', { count: clips })}` : moveMessage,
       confirmLabel: t('settings.mediaPage.moveConfirm'),
+      variant: 'primary',
     });
     if (!confirmed) return;
     setBusy(true);
@@ -410,13 +437,15 @@ export default function MediaLibraryPage() {
     try {
       const result = await moveLibraryFiles(paths, directory);
       if (!result.ok || !result.data) {
-        setOutcome({ ok: false, text: refusalText(result, t, 'settings.mediaPage.moveFailed') });
+        setOutcome({ ok: false, text: refusalSentence(result, tCore) ?? t('settings.mediaPage.moveFailed') });
         return;
       }
       setSelected(new Set());
       const byFrom = new Map(result.data.moved.map((m) => [m.from, m.to]));
       adoptConfigChange(result.data, (p) => byFrom.get(p) ?? null, () => null);
-      const movedText = t('settings.mediaPage.moved', { count: result.data.moved.length });
+      // Counted as the family chose them: a clip that went with its picture is not one more file.
+      const chosen = new Set(paths);
+      const movedText = t('settings.mediaPage.moved', { count: result.data.moved.filter((m) => chosen.has(m.from)).length });
       const refsText = result.data.rewritten > 0
         ? ` ${t('settings.mediaPage.placesUpdated', { count: result.data.rewritten })}`
         : '';
@@ -442,7 +471,7 @@ export default function MediaLibraryPage() {
         // as a tree; at the top level (or All) it goes at the top level.
         const result = await createLibraryFolder(name, currentFolder ?? undefined);
         if (!result.ok || !result.data) {
-          setOutcome({ ok: false, text: refusalText(result, t, 'settings.mediaPage.createFolderFailed') });
+          setOutcome({ ok: false, text: refusalSentence(result, tCore) ?? t('settings.mediaPage.createFolderFailed') });
           return;
         }
         setFolderForm(null);
@@ -451,7 +480,7 @@ export default function MediaLibraryPage() {
       } else if (currentFolder) {
         const result = await renameLibraryFolder(currentFolder, name);
         if (!result.ok || !result.data) {
-          setOutcome({ ok: false, text: refusalText(result, t, 'settings.mediaPage.renameFolderFailed') });
+          setOutcome({ ok: false, text: refusalSentence(result, tCore) ?? t('settings.mediaPage.renameFolderFailed') });
           return;
         }
         setFolderForm(null);
@@ -491,7 +520,7 @@ export default function MediaLibraryPage() {
     try {
       const result = await deleteLibraryFolder(currentFolder);
       if (!result.ok) {
-        setOutcome({ ok: false, text: refusalText(result, t, 'settings.mediaPage.deleteFolderFailed') });
+        setOutcome({ ok: false, text: refusalSentence(result, tCore) ?? t('settings.mediaPage.deleteFolderFailed') });
         return;
       }
       setFolder('all');
@@ -552,7 +581,7 @@ export default function MediaLibraryPage() {
           aria-pressed={importPanel === 'icloud'}
           data-testid="media-icloud-button"
         >
-          {t('photoSources.import.icloudTitle')}
+          {tCore('imports.icloudTitle')}
         </Button>
         <Button
           size="sm"
@@ -579,7 +608,7 @@ export default function MediaLibraryPage() {
           disabled={selected.size === 0 || busy}
           aria-label={t('settings.mediaPage.moveTo')}
           data-testid="media-move-select"
-          className={clsx(INPUT_CLASS, 'disabled:opacity-50')}
+          className={clsx(SETTINGS_INPUT_SM_CLASS, 'disabled:opacity-50')}
         >
           <option value="">{t('settings.mediaPage.moveTo')}</option>
           <option value={TOP_LEVEL_OPTION}>{t('settings.mediaPage.topLevel')}</option>
@@ -620,12 +649,8 @@ export default function MediaLibraryPage() {
       )}
 
       {missing.length > 0 && (
-        <div
-          className="mb-4 rounded-[10px] border border-hs-warning/40 bg-hs-warning/10 px-3 py-2.5 text-xs"
-          data-testid="media-missing"
-        >
-          <div className="mb-1 font-semibold text-hs-warning">{t('settings.mediaPage.missingHeading')}</div>
-          <div className="flex flex-col gap-0.5 text-hs-text-muted">
+        <Notice tone="warning" className="mb-4" testId="media-missing" title={t('settings.mediaPage.missingHeading')}>
+          <div className="mt-1 flex flex-col gap-0.5 text-hs-text-muted">
             {missing.flatMap((entry) => entry.uses.map((use, i) => (
               <UsedByEntry
                 key={`${entry.kind}:${entry.path}:${i}`}
@@ -642,7 +667,7 @@ export default function MediaLibraryPage() {
               />
             )))}
           </div>
-        </div>
+        </Notice>
       )}
 
       {importPanel === 'icloud' && (
@@ -686,7 +711,7 @@ export default function MediaLibraryPage() {
               value={uploadDir}
               onChange={(e) => setUploadDir(e.target.value)}
               data-upload-directory=""
-              className={INPUT_CLASS}
+              className={SETTINGS_INPUT_SM_CLASS}
             >
               <option value="">{t('settings.mediaPage.topLevel')}</option>
               {directories.map((d) => (
@@ -698,7 +723,7 @@ export default function MediaLibraryPage() {
             ref={fileInputRef}
             type="file"
             multiple
-            accept="image/*,video/mp4,video/webm,video/quicktime"
+            accept={LIBRARY_PICKER_ACCEPT.both}
             onChange={(e) => void uploadFiles(e.target.files)}
             data-file-input=""
             className="hidden"
@@ -707,7 +732,7 @@ export default function MediaLibraryPage() {
             <p className="text-xs text-hs-danger" data-testid="media-upload-error">{uploadError}</p>
           )}
           {wontPlay.length > 0 && (
-            <ul className="flex flex-col gap-1 text-xs text-hs-warning" data-testid="media-upload-wont-play">
+            <ul className="flex flex-col gap-1 text-xs text-hs-warning-ink" data-testid="media-upload-wont-play">
               {wontPlay.map((name) => (
                 <li key={name}>{t('settings.mediaPage.wontPlay', { name })}</li>
               ))}
@@ -825,7 +850,7 @@ export default function MediaLibraryPage() {
             aria-label={t('settings.mediaPage.folderName')}
             autoFocus
             data-testid="media-folder-name"
-            className={INPUT_CLASS}
+            className={SETTINGS_INPUT_SM_CLASS}
           />
           <Button type="submit" variant="primary" size="sm" disabled={busy || !folderForm.name.trim()} data-testid="media-folder-submit">
             {t(folderForm.mode === 'create' ? 'settings.mediaPage.create' : 'settings.mediaPage.save')}
@@ -844,7 +869,7 @@ export default function MediaLibraryPage() {
           placeholder={t('settings.mediaPage.search')}
           aria-label={t('settings.mediaPage.search')}
           data-testid="media-search"
-          className={clsx(INPUT_CLASS, 'w-[200px]')}
+          className={clsx(SETTINGS_INPUT_SM_CLASS, 'w-[200px]')}
         />
         <label className="flex items-center gap-1.5 text-xs text-hs-text-muted">
           {t('settings.mediaPage.sort')}
@@ -852,7 +877,7 @@ export default function MediaLibraryPage() {
             value={sort}
             onChange={(e) => setSort(e.target.value as MediaSortKey)}
             data-testid="media-sort"
-            className={INPUT_CLASS}
+            className={SETTINGS_INPUT_SM_CLASS}
           >
             <option value="name">{t('settings.mediaPage.sortName')}</option>
             <option value="newest">{t('settings.mediaPage.sortNewest')}</option>
@@ -881,14 +906,14 @@ export default function MediaLibraryPage() {
       </div>
 
       {storageLine && (
-        <p className="mb-4 text-[11px] text-hs-text-faint" data-testid="media-storage">{storageLine}</p>
+        <FieldHint className="mb-4" data-testid="media-storage">{storageLine}</FieldHint>
       )}
 
       {(refused.length > 0 || deleteFailed > 0 || outcome) && (
         <div className="mb-3 flex flex-col gap-1" data-testid="media-refused">
           {refused.map((kept) => (
             // Keeping a slideshow's last picture is the rule working, not a failure.
-            <p key={kept.path} className={clsx('text-xs', kept.slideshow ? 'text-hs-warning' : 'text-hs-danger')}>
+            <p key={kept.path} className={clsx('text-xs', kept.slideshow ? 'text-hs-warning-ink' : 'text-hs-danger')}>
               {kept.slideshow
                 ? t('settings.mediaPage.keptLast', { file: kept.file, name: kept.slideshow })
                 : t('settings.mediaPage.refused', { file: kept.file })}
@@ -909,6 +934,22 @@ export default function MediaLibraryPage() {
             </p>
           )}
         </div>
+      )}
+
+      {pairCount > 0 && (
+        <Notice
+          tone="info"
+          className="mb-4"
+          testId="media-pair-live"
+          title={t('settings.mediaPage.pairTitle', { count: pairCount })}
+          action={(
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void pairLivePhotos()} data-testid="media-pair-live-button">
+              {t('settings.mediaPage.pairButton')}
+            </Button>
+          )}
+        >
+          {t('settings.mediaPage.pairBody', { count: pairCount, name: pairable[0].renames[0].from, more: pairCount - 1 })}
+        </Notice>
       )}
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5">
@@ -1002,7 +1043,7 @@ export default function MediaLibraryPage() {
                 title={isUsed ? usedByTitle : undefined}
                 onClick={(e) => toggle(item.path, e)}
                 onChange={() => { /* handled on click so the shift key is available */ }}
-                className="absolute left-[7px] top-[7px] h-4 w-4 cursor-pointer accent-[var(--hs-accent)]"
+                className={`${CHECKBOX_CLASS} absolute left-[7px] top-[7px]`}
               />
               {!isLocked && (
                 <button
@@ -1026,7 +1067,7 @@ export default function MediaLibraryPage() {
                     <span
                       data-in-use=""
                       title={usedByTitle}
-                      className={clsx(BADGE_CLASS, 'border-amber-400/55 text-amber-400')}
+                      className={clsx(BADGE_CLASS, 'border-hs-warning/55 text-hs-warning-ink')}
                     >
                       {t('settings.mediaPage.inUse')}
                     </span>
@@ -1034,7 +1075,7 @@ export default function MediaLibraryPage() {
                     <span
                       data-slideshow=""
                       title={usedByTitle}
-                      className={clsx(BADGE_CLASS, 'border-green-400/55 text-green-400')}
+                      className={clsx(BADGE_CLASS, 'border-hs-success/55 text-hs-success')}
                     >
                       <Monitor className="h-[11px] w-[11px]" aria-hidden="true" />
                       {t('settings.mediaPage.inSlideshow')}
@@ -1080,9 +1121,7 @@ export default function MediaLibraryPage() {
       </div>
 
       {loading && (
-        <p className="text-sm text-hs-text-faint" data-testid="media-loading">
-          {t('settings.mediaPage.loading')}
-        </p>
+        <LoadingLine label={t('settings.mediaPage.loading')} testId="media-loading" />
       )}
 
       {!loading && !loadFailed && visible.length === 0 && (

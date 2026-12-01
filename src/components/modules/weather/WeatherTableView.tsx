@@ -11,7 +11,9 @@ import { useTZClock } from '@/hooks/useTZClock';
 import { localISODate } from '@/lib/timezone';
 import { WeatherEmptyState } from './WeatherEmptyState';
 import { getLocalizedConditionLabel } from './condition-label';
+import { formatPrecipAmount } from '@/lib/weather/condition-sentences';
 import type { WeatherViewProps } from './types';
+import { ModuleTitleRow } from '../shared/ModuleTitleRow';
 
 export default function WeatherTableView({ config, forecast, units, timezone, scaledFontSize }: WeatherViewProps) {
   const formattingLocale = useFormattingLocale();
@@ -27,9 +29,7 @@ export default function WeatherTableView({ config, forecast, units, timezone, sc
 
   return (
     <div className="w-full h-full flex flex-col" style={{ fontSize: `${scaledFontSize}px` }}>
-      {config.showTitle !== false && (
-        <h2 className="font-semibold mb-3 shrink-0" style={{ fontSize: '1.125em', opacity: TEXT_OPACITY.heading }}>{t('weather.forecast')}</h2>
-      )}
+      {config.showTitle !== false && <ModuleTitleRow title={t('weather.forecast')} />}
       {days.length === 0 ? (
         <WeatherEmptyState message={t('weather.noForecastData')} />
       ) : (
@@ -49,7 +49,7 @@ export default function WeatherTableView({ config, forecast, units, timezone, sc
             const Icon = getWeatherIcon(day.icon, config.iconSet);
             return (
               <div key={i} className="flex items-center gap-3" style={{ fontSize: '0.85em' }}>
-                <span className="w-[3.5em]" style={{ fontSize: '0.9em', opacity: TEXT_OPACITY.secondary }}>{dayLabel(day.date, todayISO, formattingLocale, dayLabels)}</span>
+                <span className="w-[3.5em]" style={{ fontSize: '0.9em', opacity: TEXT_OPACITY.secondary }}>{dayLabel(day.date, todayISO, formattingLocale, dayLabels, config.showRelativeDayLabels !== false)}</span>
                 <Icon size="1.4em" strokeWidth={1.5} className="shrink-0" aria-label={getLocalizedConditionLabel(day.icon, tWeather)} role="img" />
                 {showHighLow && (
                   <div className="flex gap-1 w-[5em] justify-center">
@@ -59,7 +59,7 @@ export default function WeatherTableView({ config, forecast, units, timezone, sc
                 )}
                 <WeatherStat icon={CloudRain} value={day.precipProbability} unit="%" visible={config.showPrecipitation !== false} />
                 {config.showPrecipAmount && day.precipAmount != null && day.precipAmount > 0 && (
-                  <span style={{ fontSize: '0.7em', opacity: TEXT_OPACITY.tertiary }}>{day.precipAmount.toFixed(1)}&quot;</span>
+                  <span className="whitespace-nowrap" style={{ fontSize: '0.7em', opacity: TEXT_OPACITY.tertiary }} data-testid="weather-precip-amount">{formatPrecipAmount(day.precipAmount, units, formattingLocale)}</span>
                 )}
                 <WeatherStat icon={Droplets} value={day.humidity} unit="%" visible={config.showHumidity} />
                 <WeatherStat icon={Wind} value={day.windSpeed} unit={` ${windUnit}`} visible={config.showWind} />

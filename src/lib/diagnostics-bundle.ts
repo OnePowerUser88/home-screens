@@ -5,6 +5,7 @@
  * for gathering the input (reading config, journalctl, plugins, etc.).
  */
 
+import type { StorageKind } from './storage-destination';
 import { ZipArchive } from 'archiver';
 import { Readable } from 'stream';
 import type { ScreenConfiguration } from '@/types/config';
@@ -13,6 +14,7 @@ import type { HardwareStats, BrowserStats, ConsoleLogEntry } from '@/lib/hardwar
 import type { UpdateChannel } from '@/lib/semver';
 import type { BuildInfo } from '@/lib/build-info';
 import type { AutoUpdateState } from '@/lib/auto-update-policy';
+import type { AutoBackupState } from './auto-backup-state';
 import type { FailedUpdate } from '@/lib/upgrade-failed-state';
 
 export interface BundleMeta {
@@ -25,6 +27,8 @@ export interface BundleMeta {
   build: BuildInfo | null;
   generatedAt: string;
   node: string;
+  /** The time zone data release Node carries ("2026e"); null when it says none. */
+  timeZoneData: string | null;
   platform: string;
   /**
    * Non-empty when one or more inputs were truncated by a per-input cap
@@ -59,8 +63,13 @@ export interface BundleInput {
   journalctlText: string;
   plugins: BundlePlugin[];
   telemetryRecent: unknown;
-  /** The last automatic update run and the last update that was undone. */
-  updates: { autoUpdate: AutoUpdateState | null; failedUpdate: FailedUpdate | null };
+  /** The last automatic update run, the last update that was undone, the automatic backup record, and the kind of storage folder backups go to. */
+  updates: {
+    autoUpdate: AutoUpdateState | null;
+    failedUpdate: FailedUpdate | null;
+    autoBackup?: AutoBackupState | null;
+    autoBackupDestination?: StorageKind | null;
+  };
   errorsSummary: string;
 }
 
@@ -71,7 +80,7 @@ function renderReadme(input: BundleInput): string {
 Generated: ${input.meta.generatedAt}
 Version:   ${input.meta.version} (${input.meta.buildChannel} build, updates from the ${input.meta.updateChannel} channel)
 Build:     ${input.meta.build ? `${input.meta.build.sha.slice(0, 12)} at ${input.meta.build.builtAt}` : 'no build-info.json (git checkout or pre-stamp tarball)'}
-Platform:  ${input.meta.platform} (node ${input.meta.node})
+Platform:  ${input.meta.platform} (node ${input.meta.node}${input.meta.timeZoneData ? `, time zone data ${input.meta.timeZoneData}` : ''})
 
 ## Contents
 
@@ -83,7 +92,7 @@ Platform:  ${input.meta.platform} (node ${input.meta.node})
 - \`logs/journalctl-home-screens.log\` — last 500 systemd journal lines
 - \`plugins.json\` — installed plugin manifests
 - \`telemetry-recent.json\` — recent anonymous telemetry
-- \`updates.json\` — last automatic update run, and the last update that was undone
+- \`updates.json\` — last automatic update run, the last update that was undone, the automatic backup record, and the kind of storage folder it sends to (never its address or sign-in)
 - \`errors-summary.txt\` — ERROR/WARN grep of journalctl
 
 Displays included:

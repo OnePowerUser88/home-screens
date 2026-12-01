@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import type { ConfigVariant } from './types';
-import { has, count, lacks, matches, notMatches, dayAt, localIso, localDate } from './shared';
+import { has, count, lacks, matches, notMatches, dayAt, localIso } from './shared';
+import { localDate } from '../dates';
 import { dayGridFontSize } from '@/lib/day-grid-type';
 
 /**
@@ -157,6 +158,12 @@ const PEOPLE_EVENTS = [
 const PEOPLE_ROSTER = [
   { id: 'p1', name: 'Alpha Person', color: '#db2777' },
   { id: 'p2', name: 'Beta Person', color: '#059669' },
+  { id: 'p3', name: 'Quiet Person', color: '#2563eb' },
+];
+/** The same roster with Alpha and Alma sharing a first letter: a tag that stands alone must grow until the two differ. */
+const COLLIDING_ROSTER = [
+  { id: 'p1', name: 'Alpha Person', color: '#db2777' },
+  { id: 'p2', name: 'Alma Person', color: '#059669' },
   { id: 'p3', name: 'Quiet Person', color: '#2563eb' },
 ];
 const PEOPLE_GROUPS = [{ id: 'g-kids', name: 'Kids', memberIds: ['p1'] }];
@@ -767,8 +774,28 @@ export const FULLSCREEN_CALENDAR_VARIANTS: ConfigVariant[] = [
     // The week-number column adds one empty header cell ahead of the 7 weekday
     // headers (7 → 8).
     type: 'fullscreen-calendar', name: 'month-week-numbers', kind: 'networked', stubKey: 'calendar',
-    config: { view: 'month-grid', monthShowWeekNumbers: true },
+    config: { view: 'month-grid', showWeekNumbers: true },
     expect: count('[role="columnheader"]', 8),
+  },
+  {
+    // Start times are off unless chosen; on, each timed pill leads with one.
+    type: 'fullscreen-calendar', name: 'month-show-times', kind: 'networked', stubKey: 'calendar', stubBody: MONTH_MANY,
+    config: { view: 'month-grid', gridShowTimes: true },
+    expect: async (mod) => {
+      await expect(mod.locator('[data-event-id="mm1"] [data-pill-time]')).toHaveText('9a');
+      await expect(mod.locator('[data-event-id="mm3"] [data-pill-time]')).toHaveText('1p');
+    },
+  },
+  {
+    type: 'fullscreen-calendar', name: 'month-show-times-off', kind: 'networked', stubKey: 'calendar', stubBody: MONTH_MANY,
+    config: { view: 'month-grid', gridShowTimes: false },
+    expect: count('[data-pill-time]', 0),
+  },
+  {
+    // In a view that draws one week the number goes in the title.
+    type: 'fullscreen-calendar', name: 'week-list-week-number', kind: 'networked', stubKey: 'calendar',
+    config: { view: 'week-list', showWeekNumbers: true },
+    expect: async (mod) => { await expect(mod.locator('.fsc-header-title')).toHaveText(/^Week \d{1,2} · /); },
   },
   {
     // Cap of 1 with three same-day events forces a "+2 more" overflow row.
@@ -799,8 +826,19 @@ export const FULLSCREEN_CALENDAR_VARIANTS: ConfigVariant[] = [
     // The default event carries location "123 Main St"; hiding locations drops
     // it while the event title stays.
     type: 'fullscreen-calendar', name: 'day-show-location-off', kind: 'networked', stubKey: 'calendar',
-    config: { view: 'day-timeline', dayShowLocation: false },
+    config: { view: 'day-timeline', showLocation: false },
     expect: async (mod) => { await has('Dentist Appointment')(mod); await expect(mod).not.toContainText('123 Main St'); },
+  },
+  {
+    // The one switch reaches the list views too.
+    type: 'fullscreen-calendar', name: 'agenda-show-location-off', kind: 'networked', stubKey: 'calendar',
+    config: { view: 'agenda', showLocation: false },
+    expect: async (mod) => { await has('Dentist Appointment')(mod); await expect(mod).not.toContainText('123 Main St'); },
+  },
+  {
+    type: 'fullscreen-calendar', name: 'agenda-show-location', kind: 'networked', stubKey: 'calendar',
+    config: { view: 'agenda', showLocation: true },
+    expect: has('123 Main St'),
   },
   {
     type: 'fullscreen-calendar', name: 'day-show-description', kind: 'networked', stubKey: 'calendar', stubBody: DAY_DESC,
@@ -1263,12 +1301,14 @@ export const FULLSCREEN_CALENDAR_VARIANTS: ConfigVariant[] = [
   // nothing; 'src-shared' belongs to nobody. Kids = Alpha only, so a group
   // filter proves the roster expansion and not just a member id.
   {
+    // Two first names that start alike: each tag grows past the shared
+    // letters, so the two people never read the same.
     type: 'fullscreen-calendar', name: 'name-tags', kind: 'networked', stubKey: 'calendar',
-    stubBody: PEOPLE_EVENTS, familyMembers: PEOPLE_ROSTER, familyGroups: PEOPLE_GROUPS, settings: PEOPLE_SETTINGS,
+    stubBody: PEOPLE_EVENTS, familyMembers: COLLIDING_ROSTER, familyGroups: PEOPLE_GROUPS, settings: PEOPLE_SETTINGS,
     config: { view: 'agenda', showNameTags: true },
     expect: async (mod) => {
-      await expect(mod.locator('[data-event-marker="tag"][data-name-tag="p1"]')).toHaveText('AP');
-      await expect(mod.locator('[data-event-marker="tag"][data-name-tag="p2"]')).toHaveText('BP');
+      await expect(mod.locator('[data-event-marker="tag"][data-name-tag="p1"]')).toHaveText('Alp');
+      await expect(mod.locator('[data-event-marker="tag"][data-name-tag="p2"]')).toHaveText('Alm');
       await expect(mod.locator('[data-event-id="ps3"] [data-event-marker="tag"]')).toHaveCount(0);
     },
   },
@@ -1279,7 +1319,8 @@ export const FULLSCREEN_CALENDAR_VARIANTS: ConfigVariant[] = [
     expect: async (mod) => {
       const key = mod.locator('[role="list"][aria-label="Calendar sources"]');
       await expect(key.locator('[data-legend-kind="group"]')).toContainText('Kids');
-      await expect(key.locator('[data-legend-kind="group"]')).toContainText('AP');
+      // Alpha's one-letter dot, then the group's name.
+      await expect(key.locator('[data-legend-kind="group"]')).toHaveText('AKids');
       await expect(key.locator('[data-legend-kind="person"]')).toContainText('Beta Person');
       await expect(key.locator('[data-legend-kind="everyone"]')).toContainText('Everyone');
       await expect(key).not.toContainText('Alpha Person');
@@ -1300,7 +1341,8 @@ export const FULLSCREEN_CALENDAR_VARIANTS: ConfigVariant[] = [
     stubBody: PEOPLE_EVENTS, familyMembers: PEOPLE_ROSTER, familyGroups: PEOPLE_GROUPS, settings: PEOPLE_SETTINGS,
     config: { viewMode: 'agenda', showNameTags: true },
     expect: async (mod) => {
-      await expect(mod.locator('[data-event-marker="tag"][data-name-tag="p1"]')).toHaveText('AP');
+      // A first letter nobody else on the roster shares is the whole tag.
+      await expect(mod.locator('[data-event-marker="tag"][data-name-tag="p1"]')).toHaveText('A');
       await expect(mod.locator('[data-event-id="ps3"] [data-event-marker="tag"]')).toHaveCount(0);
     },
   },

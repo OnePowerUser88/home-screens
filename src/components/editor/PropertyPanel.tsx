@@ -1,5 +1,7 @@
 'use client';
 
+import { NOTES_HEADING_VIEWS } from '@/lib/notes-rules';
+import { MEAL_PLANNER_VIEWS_WITHOUT_TITLE } from '@/lib/meal-view-options';
 import { useEffect, useRef, useState } from 'react';
 
 import { useEditorStore } from '@/stores/editor-store';
@@ -36,16 +38,21 @@ import type { BuiltinModuleType, ModuleInstance, Screen } from '@/types/config';
 import { usePluginStore } from '@/stores/plugin-store';
 import { getModuleDefinition, resolveModuleDescription, resolveModuleLabel, styleReachesModule, ownedStyleFields } from '@/lib/module-registry';
 import { buildModuleDeleteConfirm } from '@/lib/delete-confirmations';
+import { layoutLockOf, type LayoutLock } from '@/lib/layout-lock';
+import Notice from '@/components/ui/Notice';
+import StatusPill from '@/components/ui/StatusPill';
 import { moduleDocsUrl } from '@/lib/module-docs';
 import { useFormattingLocale, useTranslate, type TranslateFn } from '@/i18n';
 import PluginConfigRenderer from './PluginConfigRenderer';
 import ModuleErrorBoundary from '@/components/ModuleErrorBoundary';
 import PluginSettingsSections from './PluginSettingsSections';
-import { MousePointerClick, ChevronLeft, HelpCircle, Monitor, PanelRight, PanelRightClose, Sliders } from 'lucide-react';
+import { MousePointerClick, ChevronLeft, HelpCircle, Lock, Monitor, PanelRight, PanelRightClose, Sliders } from 'lucide-react';
 import AccordionSection from './AccordionSection';
 import { PANEL_SECTION_CONDITIONS } from './panel-section-reveal';
 import FontFamilyPicker from '@/components/ui/FontFamilyPicker';
 import LabeledField from '@/components/ui/LabeledField';
+import SegmentedControl from '@/components/ui/SegmentedControl';
+import { canOpenWithCard, openWith } from '@/lib/open-button';
 import { resolveTitleFontSize, displayTextPercent, moduleBaseFontSize, textSizeDefinitionFor, TEXT_SCALE_MIN, TEXT_SCALE_MAX } from '@/lib/module-style';
 
 import {
@@ -94,11 +101,13 @@ import {
   FullscreenWeatherConfigSection,
   WordOfDayConfigSection,
   DisplayControlConfigSection,
+  QuickTimerConfigSection,
   TimetableConfigSection,
 } from '@/components/editor/config-sections';
 
 // Shared input classes — single source of truth lives in ui/input-classes.ts
 import { INPUT_CLASS, NESTED_INPUT_CLASS } from '@/components/ui/input-classes';
+import FieldHint from '@/components/ui/FieldHint';
 export { INPUT_CLASS, NESTED_INPUT_CLASS };
 
 /**
@@ -109,13 +118,14 @@ export { INPUT_CLASS, NESTED_INPUT_CLASS };
  * it made 1300. An empty box changes nothing; leaving it puts the module's
  * value back.
  */
-function GeometryField({ label, value, onCommit }: { label: string; value: number; onCommit: (next: number) => void }) {
+function GeometryField({ label, value, onCommit, locked = false }: { label: string; value: number; onCommit: (next: number) => void; locked?: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <label className="flex flex-col gap-0.5">
-      <span className="text-xs text-hs-text-muted">{label}</span>
+      <span className={`text-xs ${locked ? 'text-hs-text-faint' : 'text-hs-text-muted'}`}>{label}</span>
       <input
         type="number"
+        disabled={locked}
         value={draft ?? value}
         onFocus={(e) => setDraft(e.target.value)}
         onChange={(e) => {
@@ -125,16 +135,45 @@ function GeometryField({ label, value, onCommit }: { label: string; value: numbe
           if (text.trim() !== '' && Number.isFinite(next)) onCommit(next);
         }}
         onBlur={() => setDraft(null)}
-        className={INPUT_CLASS}
+        className={`${INPUT_CLASS} disabled:border-dashed disabled:bg-transparent disabled:text-hs-text-faint`}
       />
     </label>
   );
 }
 
-function PositionSection({ mod, screenId, t }: { mod: ModuleInstance; screenId: string; t: TranslateFn }) {
-  const { moveModule, resizeModule } = useEditorStore();
+function PositionSection({ mod, screenId, lock, t }: { mod: ModuleInstance; screenId: string; lock: LayoutLock | null; t: TranslateFn }) {
+  const { moveModule, resizeModule, updateModule, updateScreen } = useEditorStore();
+  const locked = lock !== null;
   return (
     <>
+      {/* The screen's lock holds everything on it, so the module's own switch
+          would do nothing: say which lock it is and offer that one. */}
+      {lock === 'screen' ? (
+        <Notice
+          tone="info"
+          size="sm"
+          icon={Lock}
+          title={t('canvas.lock.screenNoticeTitle')}
+          testId="position-layout-locked"
+          className="mb-2.5"
+          action={(
+            <Button size="sm" onClick={() => updateScreen(screenId, { layoutLocked: undefined })}>
+              {t('canvas.lock.unlockLayout')}
+            </Button>
+          )}
+        >
+          {t('canvas.lock.screenNoticeBody')}
+        </Notice>
+      ) : (
+        <div className="mb-2.5" data-testid="module-lock-toggle">
+          <Toggle
+            label={t('canvas.lock.lockModule')}
+            checked={!!mod.locked}
+            onChange={(on) => updateModule(screenId, mod.id, { locked: on ? true : undefined })}
+            description={t(mod.locked ? 'canvas.lock.moduleHintOn' : 'canvas.lock.moduleHintOff')}
+          />
+        </div>
+      )}
       <PropertyGroup title={t('propertyPanel.sections.position')} accent={1}>
         <div className="grid grid-cols-2 gap-2">
           {(['x', 'y'] as const).map((key) => (
@@ -142,6 +181,7 @@ function PositionSection({ mod, screenId, t }: { mod: ModuleInstance; screenId: 
               key={key}
               label={t(`propertyPanel.fields.${key}`)}
               value={mod.position[key]}
+              locked={locked}
               onCommit={(next) => moveModule(screenId, mod.id, { ...mod.position, [key]: next })}
             />
           ))}
@@ -154,6 +194,7 @@ function PositionSection({ mod, screenId, t }: { mod: ModuleInstance; screenId: 
               key={key}
               label={t(`propertyPanel.fields.${key}`)}
               value={mod.size[key]}
+              locked={locked}
               onCommit={(next) => resizeModule(screenId, mod.id, { ...mod.size, [key]: next })}
             />
           ))}
@@ -210,10 +251,15 @@ function deriveTitleMode(mod: ModuleInstance, hasOwnTitle: boolean): TitleMode {
 // per-section Toggles this control replaced each gated on exactly these
 // views, so the picker must too, or "The module's own title" becomes an
 // option that silently does nothing.
-const VIEWS_WITHOUT_OWN_TITLE: Partial<Record<BuiltinModuleType, string[]>> = {
-  weather: ['current', 'combined', 'compact', 'precipitation', 'alerts'],
+const VIEWS_WITHOUT_OWN_TITLE: Partial<Record<BuiltinModuleType, string[] | ((view: string) => boolean)>> = {
+  weather: ['current', 'combined', 'compact', 'precipitation', 'alerts', 'sun'],
   news: ['ticker', 'compact'],
-  'meal-planner': ['week', 'next-meal', 'compact', 'list'],
+  // From the table the meal planner's own panel hides its switches by.
+  'meal-planner': MEAL_PLANNER_VIEWS_WITHOUT_TITLE,
+  // The board is headed by its lists' names, not by a title.
+  todo: ['board'],
+  // From the list the wall draws its headings by.
+  notes: (view) => !NOTES_HEADING_VIEWS.has(view),
 };
 
 function moduleHasOwnTitleForView(mod: ModuleInstance, hasOwnTitle: boolean): boolean {
@@ -221,7 +267,8 @@ function moduleHasOwnTitleForView(mod: ModuleInstance, hasOwnTitle: boolean): bo
   const unsupportedViews = VIEWS_WITHOUT_OWN_TITLE[mod.type as BuiltinModuleType];
   if (!unsupportedViews) return true;
   const view = (mod.config as { view?: string }).view;
-  return view === undefined || !unsupportedViews.includes(view);
+  if (view === undefined) return true;
+  return typeof unsupportedViews === 'function' ? !unsupportedViews(view) : !unsupportedViews.includes(view);
 }
 
 function TitleControl({ mod, screenId, t }: { mod: ModuleInstance; screenId: string; t: TranslateFn }) {
@@ -407,10 +454,9 @@ function StyleSection({ mod, screenId, t }: { mod: ModuleInstance; screenId: str
               // 100 is stored as absent. The pixel field goes back to the base
               // in the same edit, so the percent is the one number that matters.
               onChange={(v) => set({ textScale: v === 100 ? undefined : v, fontSize: basePx })}
+              hint={t('propertyPanel.fields.textScaleHint')}
+              hintTestId="font-size-hint"
             />
-            <p data-testid="font-size-hint" className="text-[11px] text-hs-text-dim mt-1">
-              {t('propertyPanel.fields.textScaleHint')}
-            </p>
           </div>
           {!isPlugin && (
             <div
@@ -499,6 +545,7 @@ export const CONFIG_SECTIONS: Record<BuiltinModuleType, ConfigSectionFC> = {
   'fullscreen-news': FullscreenNewsConfigSection,
   'fullscreen-weather': FullscreenWeatherConfigSection,
   'display-control': DisplayControlConfigSection,
+  'quick-timer': QuickTimerConfigSection,
 };
 
 /**
@@ -669,8 +716,9 @@ export default function PropertyPanel({
   const showStyleControls = styleReachesModule(moduleDef);
   const { atFront, atBack } = stackExtremes(currentScreen.modules, selectedModule.id);
   const moduleLabel = resolveModuleLabel(selectedModule.type, t);
+  const moduleLock = layoutLockOf(currentScreen, selectedModule);
   // The full-screen planner's one-line description names its week; its
-  // Recipe Book view is a different thing and says so.
+  // Recipe book view is a different thing and says so.
   const moduleDescription = selectedModule.type === 'fullscreen-meal-planner' && selectedModule.config.view === 'recipes'
     ? t('registry.viewDescriptions.fullscreen-meal-planner.recipes')
     : resolveModuleDescription(selectedModule.type, t);
@@ -715,6 +763,13 @@ export default function PropertyPanel({
           )}
           {/* Why this module is or isn't on the wall right now, in the one
               place with room for the reason. */}
+          {moduleLock && (
+            <div className="mb-2" data-testid="panel-lock-chip">
+              <StatusPill tone="neutral" icon={Lock}>
+                {t(moduleLock === 'screen' ? 'canvas.lock.layoutLocked' : 'canvas.lock.locked')}
+              </StatusPill>
+            </div>
+          )}
           <div className="mb-3 empty:mb-0">
             <ModuleStatusChips
               mod={selectedModule}
@@ -725,13 +780,13 @@ export default function PropertyPanel({
             />
           </div>
           {isPlugin && !loadedPlugin && (
-            <p className="text-xs text-hs-warning mb-2">{t('propertyPanel.pluginNotLoaded')}</p>
+            <p className="text-xs text-hs-warning-ink mb-2">{t('propertyPanel.pluginNotLoaded')}</p>
           )}
         </div>
 
         {!moduleDef?.fillsCanvas && (
           <AccordionSection title={t('propertyPanel.sections.positionAndSize')} defaultOpen={false}>
-            <PositionSection mod={selectedModule} screenId={selectedScreenId} t={t} />
+            <PositionSection mod={selectedModule} screenId={selectedScreenId} lock={moduleLock} t={t} />
           </AccordionSection>
         )}
         {showStyleControls && (
@@ -853,7 +908,6 @@ export default function PropertyPanel({
             setTimeout(() => revealPanelSection(PANEL_SECTION_SCREEN_SETTINGS), 60);
           };
           const actionClass = 'text-[11px] font-medium px-2.5 py-1 rounded-md text-hs-accent-hover bg-hs-accent-soft border border-hs-accent/35 hover:bg-hs-accent/20 transition-colors';
-          const helpClass = 'text-[11px] text-hs-text-faint leading-relaxed';
           return (
             <AccordionSection id={PANEL_SECTION_OPEN_BUTTON} title={t('propertyPanel.openButton.sectionTitle')} defaultOpen={!!selectedModule.openButtonScreen} badge={badge}>
               <div className="space-y-2">
@@ -880,11 +934,12 @@ export default function PropertyPanel({
                     setOrphaned(stranded && previous ? { moduleId: selectedModule.id, screenId: previous.id, name: previous.name } : null);
                     setTwinAdded(null);
                     updateModule(selectedScreenId, selectedModule.id, {
-                      // Omit the field entirely for "Nothing" so configs stay clean.
+                      // Omit the fields entirely for "Nothing" so configs stay clean.
                       openButtonScreen: next,
+                      ...(next ? {} : { openWith: undefined }),
                     });
                   }}
-                  className="w-full px-2 py-1.5 text-sm bg-hs-input border border-hs-border-strong rounded text-hs-text-body"
+                  className={INPUT_CLASS}
                 >
                   <option value="">{t('propertyPanel.openButton.none')}</option>
                   {bothGroups ? (
@@ -900,12 +955,33 @@ export default function PropertyPanel({
                     [...openedGroup, ...rotatingGroup].map((screen) => <option key={screen.id} value={screen.id}>{optionLabel(screen)}</option>)
                   )}
                 </select>
-                <p id={`module-open-button-help-${selectedModule.id}`} className={helpClass}>
-                  {t('propertyPanel.openButton.help')}
-                </p>
+                {target && (
+                  <div className="space-y-1 pt-1" data-field-id="openWith">
+                    <LabeledField label={t('propertyPanel.openButton.openWith')} as="div">
+                      <SegmentedControl
+                        label={t('propertyPanel.openButton.openWith')}
+                        value={openWith(selectedModule)}
+                        onChange={(v) => updateModule(selectedScreenId, selectedModule.id, { openWith: v === 'card' ? 'card' : undefined })}
+                        options={[
+                          { value: 'button', label: t('propertyPanel.openButton.openWithButton') },
+                          { value: 'card', label: t('propertyPanel.openButton.openWithCard') },
+                        ]}
+                        disabled={!canOpenWithCard(selectedModule.type)}
+                      />
+                    </LabeledField>
+                    {!canOpenWithCard(selectedModule.type) && (
+                      <FieldHint data-testid="open-with-takes-taps">{t('propertyPanel.openButton.openWithTakesTaps')}</FieldHint>
+                    )}
+                  </div>
+                )}
+                <FieldHint id={`module-open-button-help-${selectedModule.id}`}>
+                  {target && openWith(selectedModule) === 'card'
+                    ? t('propertyPanel.openButton.openWithCardHelp', { name: target.name })
+                    : t('propertyPanel.openButton.help')}
+                </FieldHint>
                 {orphaned?.moduleId === selectedModule.id && orphaned.screenId !== target?.id && (
                   <div className="space-y-1.5" data-testid="open-button-orphaned">
-                    <p className="text-xs text-hs-warning">{t('propertyPanel.openButton.orphaned', { name: orphaned.name })}</p>
+                    <p className="text-xs text-hs-warning-ink">{t('propertyPanel.openButton.orphaned', { name: orphaned.name })}</p>
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
@@ -943,7 +1019,7 @@ export default function PropertyPanel({
                     >
                       {t('propertyPanel.openButton.addTwinScreen', { name: twinName })}
                     </button>
-                    <p className={helpClass}>{t('propertyPanel.openButton.addTwinHelp', { name: twinName })}</p>
+                    <FieldHint>{t('propertyPanel.openButton.addTwinHelp', { name: twinName })}</FieldHint>
                   </div>
                 )}
                 {added && target && (
@@ -952,19 +1028,19 @@ export default function PropertyPanel({
                   </p>
                 )}
                 {contents && target && (
-                  <p className="text-xs text-hs-text-muted" data-testid="open-button-target-holds">
+                  <FieldHint data-testid="open-button-target-holds">
                     {t('propertyPanel.openButton.holds', { what: contents })}
-                  </p>
+                  </FieldHint>
                 )}
                 {targetTheme && target && (
-                  <p className="text-xs text-hs-text-muted flex items-center gap-2" data-testid="open-button-target-theme">
+                  <FieldHint className="flex items-center gap-2" data-testid="open-button-target-theme">
                     <span aria-hidden className="inline-block h-3.5 w-3.5 rounded-full border border-hs-border-strong" style={{ background: `linear-gradient(135deg, ${targetTheme.bg} 50%, ${targetTheme.text} 50%)` }} />
                     <span>{t('propertyPanel.openButton.theme', { theme: targetThemeName })}</span>
-                  </p>
+                  </FieldHint>
                 )}
                 {tapOff && target && (
                   <div className="space-y-1.5" data-testid="open-button-tap-off">
-                    <p className="text-xs text-hs-warning">{t('propertyPanel.openButton.tapOff')}</p>
+                    <FieldHint tone="warning">{t('propertyPanel.openButton.tapOff')}</FieldHint>
                     <button
                       type="button"
                       className={actionClass}
@@ -976,18 +1052,18 @@ export default function PropertyPanel({
                 )}
                 {targetOff && target && (
                   <div className="space-y-1.5" data-testid="open-button-target-off">
-                    <p className="text-xs text-hs-warning">{t('propertyPanel.openButton.targetOff')}</p>
+                    <FieldHint tone="warning">{t('propertyPanel.openButton.targetOff')}</FieldHint>
                     <button type="button" className={actionClass} onClick={() => updateScreen(target.id, { enabled: undefined })}>
                       {t('propertyPanel.openButton.switchOn')}
                     </button>
                   </div>
                 )}
                 {(gatedBySchedule || gatedByConditions) && target && config && (
-                  <p className="text-xs text-hs-text-muted" data-testid="open-button-gated">
+                  <FieldHint data-testid="open-button-gated">
                     {gatedBySchedule
                       ? t('propertyPanel.openButton.onlyWhen', { when: describeSchedule(target.schedule, t, formattingLocale, config.settings.timeFormat).short })
                       : t('propertyPanel.openButton.onlyConditions')}
-                  </p>
+                  </FieldHint>
                 )}
                 {target && opened && (
                   <div className="pt-1 space-y-3">
@@ -1011,11 +1087,11 @@ export default function PropertyPanel({
                 )}
                 {target && !opened && (
                   <div className="pt-1 space-y-2" data-testid="open-button-in-rotation-hint">
-                    <p className={helpClass}>
+                    <FieldHint>
                       {turnSeconds > 0
                         ? t('propertyPanel.openButton.inRotationHint', { name: target.name, seconds: turnSeconds, home: currentScreen.name })
                         : t('propertyPanel.openButton.inRotationStaysHint', { name: target.name, home: currentScreen.name })}
-                    </p>
+                    </FieldHint>
                     {/* The screen's rotation choice, flipped from here so the
                         whole setup lives in one section; the screen's own
                         Rotation group mirrors it. */}
@@ -1038,53 +1114,39 @@ export default function PropertyPanel({
 
         <AccordionSection title={t('propertyPanel.sections.visibility')} defaultOpen={false}>
           <PropertyGroup title={t('propertyPanel.sections.settings')} accent={3}>
-            <label htmlFor={`module-enabled-toggle-${selectedModule.id}`} className="flex items-start gap-2 cursor-pointer text-sm">
-              <input
-                id={`module-enabled-toggle-${selectedModule.id}`}
-                type="checkbox"
-                className="mt-0.5"
-                checked={selectedModule.enabled !== false}
-                aria-describedby={`module-enabled-help-${selectedModule.id}`}
-                onChange={(e) =>
-                  updateModule(selectedScreenId, selectedModule.id, {
-                    // Omit the field entirely when re-enabling so configs stay clean.
-                    enabled: e.target.checked ? undefined : false,
-                  })
-                }
-              />
-              <span className="block">{t('propertyPanel.visibility.enabledLabel')}</span>
-            </label>
-            <p id={`module-enabled-help-${selectedModule.id}`} className="text-xs text-hs-text-dim mt-1 ml-6">
-              {t('propertyPanel.visibility.enabledHelp')}
-            </p>
+            <Toggle
+              id={`module-enabled-toggle-${selectedModule.id}`}
+              label={t('propertyPanel.visibility.enabledLabel')}
+              checked={selectedModule.enabled !== false}
+              onChange={(on) =>
+                updateModule(selectedScreenId, selectedModule.id, {
+                  // Omit the field entirely when re-enabling so configs stay clean.
+                  enabled: on ? undefined : false,
+                })
+              }
+              description={t('propertyPanel.visibility.enabledHelp')}
+            />
             {/* Drawn once above the rotating canvas, so it cannot also be a
                 hidden background copy: the two switches are exclusive. Turning
                 one on clears the other, and a switch hides only while the
                 other is on and its own flag is off, so a config carrying both
                 (hand-edited) still shows both and either can be cleared. */}
             {(selectedModule.backgroundProvider !== true || selectedModule.showOnEveryScreen === true) && (
-              <>
-                <label htmlFor={`module-every-screen-toggle-${selectedModule.id}`} className="flex items-start gap-2 cursor-pointer text-sm mt-3">
-                  <input
-                    id={`module-every-screen-toggle-${selectedModule.id}`}
-                    type="checkbox"
-                    className="mt-0.5"
-                    checked={selectedModule.showOnEveryScreen === true}
-                    aria-describedby={`module-every-screen-help-${selectedModule.id}`}
-                    onChange={(e) =>
-                      updateModule(selectedScreenId, selectedModule.id, {
-                        // Omit the field entirely when off so configs stay clean.
-                        showOnEveryScreen: e.target.checked ? true : undefined,
-                        ...(e.target.checked ? { backgroundProvider: undefined } : {}),
-                      })
-                    }
-                  />
-                  <span className="block">{t('propertyPanel.visibility.everyScreenLabel')}</span>
-                </label>
-                <p id={`module-every-screen-help-${selectedModule.id}`} className="text-xs text-hs-text-dim mt-1 ml-6">
-                  {t('propertyPanel.visibility.everyScreenHelp')}
-                </p>
-              </>
+              <div className="mt-3">
+                <Toggle
+                  id={`module-every-screen-toggle-${selectedModule.id}`}
+                  label={t('propertyPanel.visibility.everyScreenLabel')}
+                  checked={selectedModule.showOnEveryScreen === true}
+                  onChange={(on) =>
+                    updateModule(selectedScreenId, selectedModule.id, {
+                      // Omit the field entirely when off so configs stay clean.
+                      showOnEveryScreen: on ? true : undefined,
+                      ...(on ? { backgroundProvider: undefined } : {}),
+                    })
+                  }
+                  description={t('propertyPanel.visibility.everyScreenHelp')}
+                />
+              </div>
             )}
             {(() => {
               // Plugins that export a stateProvider publish automatically —
@@ -1102,33 +1164,26 @@ export default function PropertyPanel({
                 if (!isStateProducerType(selectedModule.type)) return null;
               }
               return (
-                <>
-                  <label htmlFor={`module-bg-provider-toggle-${selectedModule.id}`} className="flex items-start gap-2 cursor-pointer text-sm mt-3">
-                    <input
-                      id={`module-bg-provider-toggle-${selectedModule.id}`}
-                      type="checkbox"
-                      className="mt-0.5"
-                      checked={isFlagged}
-                      aria-describedby={`module-bg-provider-help-${selectedModule.id}`}
-                      onChange={(e) =>
-                        updateModule(selectedScreenId, selectedModule.id, {
-                          // Omit the field entirely when off so configs stay clean.
-                          backgroundProvider: e.target.checked ? true : undefined,
-                          ...(e.target.checked ? { showOnEveryScreen: undefined } : {}),
-                        })
-                      }
-                    />
-                    <span className="block">{t('propertyPanel.visibility.backgroundProviderLabel')}</span>
-                  </label>
-                  <p id={`module-bg-provider-help-${selectedModule.id}`} className="text-xs text-hs-text-dim mt-1 ml-6">
-                    {t('propertyPanel.visibility.backgroundProviderHelp')}
-                  </p>
+                <div className="mt-3">
+                  <Toggle
+                    id={`module-bg-provider-toggle-${selectedModule.id}`}
+                    label={t('propertyPanel.visibility.backgroundProviderLabel')}
+                    checked={isFlagged}
+                    onChange={(on) =>
+                      updateModule(selectedScreenId, selectedModule.id, {
+                        // Omit the field entirely when off so configs stay clean.
+                        backgroundProvider: on ? true : undefined,
+                        ...(on ? { showOnEveryScreen: undefined } : {}),
+                      })
+                    }
+                    description={t('propertyPanel.visibility.backgroundProviderHelp')}
+                  />
                   {hasStateProvider && isFlagged && (
-                    <p className="text-xs text-hs-warning mt-1 ml-6">
+                    <p className="text-xs text-hs-warning-ink mt-1">
                       {t('propertyPanel.visibility.backgroundProviderObsoleteHint')}
                     </p>
                   )}
-                </>
+                </div>
               );
             })()}
           </PropertyGroup>
@@ -1156,11 +1211,12 @@ export default function PropertyPanel({
             >
               {t('propertyPanel.actions.sendToBack')}
             </Button>
-            <Button onClick={() => duplicateModule(selectedScreenId, selectedModule.id)}>
+            <Button disabled={moduleLock === 'screen'} onClick={() => duplicateModule(selectedScreenId, selectedModule.id)}>
               {t('propertyPanel.actions.duplicate')}
             </Button>
             <Button
               variant="danger"
+              disabled={moduleLock !== null}
               onClick={async () => {
                 if (await useConfirmStore.getState().confirm(
                   buildModuleDeleteConfirm(moduleLabel, t, tCore),
@@ -1172,6 +1228,9 @@ export default function PropertyPanel({
               {t('propertyPanel.actions.delete')}
             </Button>
           </div>
+          {moduleLock && (
+            <FieldHint className="text-right" data-testid="unlock-to-delete">{t('canvas.lock.unlockToDelete')}</FieldHint>
+          )}
         </div>
 
       </div>

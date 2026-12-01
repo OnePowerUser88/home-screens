@@ -17,11 +17,14 @@ import { useLayoutFileImport } from '@/hooks/useLayoutFileImport';
 import LayoutImportModal from '@/components/editor/LayoutImportModal';
 import TemplateFlow from '@/components/editor/TemplateFlow';
 import BackupPasswordModal from '@/components/editor/settings/BackupPasswordModal';
+import AutoBackupSection, { type AutoCopyRestore } from '@/components/editor/settings/AutoBackupSection';
+import { SettingsPanel, SettingsPanelPart } from '@/components/editor/settings/shared/SettingsPanel';
 import { useFormattingLocale, useTranslate } from '@/i18n';
-import { isEncryptedEnvelope } from '@/lib/backup-credentials-types';
+import { BACKUP_REMINDER_DEFAULTS, resolveBackupReminder } from '@/lib/backup-reminder';
+import { lacksCustomIcons, summarizeBundle } from '@/lib/backup-summary';
 import type { CredentialApplyResult } from '@/lib/backup-credentials-types';
 import { attachCustomIcons, fetchCustomIconBackupSummary, getIncludeCustomIcons, setIncludeCustomIcons } from '@/lib/custom-icon-backup';
-import { collectCustomIconIds, formatIconBytes } from '@/lib/custom-icons';
+import { formatIconBytes } from '@/lib/custom-icons';
 import {
   fetchPictureBackupSummary,
   getPictureBackupChoice,
@@ -32,10 +35,14 @@ import {
   type PictureBackupChoice,
   type PictureBackupSummary,
 } from '@/lib/picture-backup';
-import { settingsHref } from '@/lib/settings-route';
+import { settingsHref, settingsPlaceText } from '@/lib/settings-route';
 import { refreshCustomIcons } from '@/hooks/useCustomIcons';
 import { householdTimeFormat } from '@/lib/clock-time';
 import { describeConfigBackup, LAST_STABLE_BACKUP } from '@/lib/config-backup-label';
+import { CHECKBOX_CLASS, SETTINGS_INPUT_SM_CLASS } from '@/components/ui/input-classes';
+import FieldHint from '@/components/ui/FieldHint';
+import Notice from '@/components/ui/Notice';
+import { HubUnreachableError, refusalSentence } from '@/lib/hub-request';
 
 interface DataSectionProps {
   onSettingsImported: () => void;
@@ -72,15 +79,25 @@ interface RestoreStatus {
   kind: RestoreStatusKind;
 }
 
-/** The hub refused a restore; `reason` is its own explanation, when it gave one. */
+/**
+ * The hub refused a restore. `sentence` is a coded refusal said in the
+ * household's language, the whole story on its own ("That file isn't a
+ * Home Screens backup."); `reason` is an uncoded explanation, when it gave one.
+ */
 class RestoreRefused extends Error {
-  constructor(message: string, readonly reason: string | null) {
+  constructor(message: string, readonly reason: string | null, readonly sentence: string | null = null) {
     super(message);
   }
 }
 
-/** "Could not restore that backup.", followed by why when the hub said. */
-function restoreFailureText(err: unknown, summary: string): string {
+/**
+ * The hub's own sentence when it has one; "Couldn't reach Home Screens" when
+ * it could not be reached; else "Couldn't restore that backup. Try again.",
+ * followed by why when the hub said.
+ */
+function restoreFailureText(err: unknown, summary: string, unreachable: string): string {
+  if (err instanceof HubUnreachableError) return unreachable;
+  if (err instanceof RestoreRefused && err.sentence) return err.sentence;
   return err instanceof RestoreRefused && err.reason ? `${summary}\n\n${err.reason}` : summary;
 }
 
@@ -172,6 +189,8 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
   // holds the parsed bundle between the file read and a successful unlock.
   const [pendingRestore, setPendingRestore] = useState<Record<string, unknown> | null>(null);
   const [restorePasswordError, setRestorePasswordError] = useState<string | null>(null);
+  /** The pending restore is an automatic backup and the hub holds the password it was locked with. */
+  const [pendingHasSavedPassword, setPendingHasSavedPassword] = useState(false);
 
   // The credential export refuses to run without an editor password: a
   // password-less install has no way to tell the owner from anyone else on the
@@ -221,6 +240,7 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
         ? t('settings.dataPage.configBackups.restoreDialog.message', { what, when })
         : t('settings.dataPage.configBackups.restoreDialog.messageNoDate', { what }),
       confirmLabel: t('settings.dataPage.configBackups.restoreDialog.confirm'),
+      variant: 'danger',
     });
     if (!ok) return;
     setRestoreStatus({
@@ -241,7 +261,7 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
       } else {
         const data = await res.json();
         setRestoreStatus({
-          message: t('settings.dataPage.configBackups.restoreStatus.error', { error: data.error }),
+          message: refusalSentence(data, tCore) ?? t('settings.dataPage.configBackups.restoreStatus.failed'),
           kind: 'error',
         });
       }
@@ -251,14 +271,10 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
         kind: 'error',
       });
     }
-  }, [t]);
+  }, [t, tCore]);
 
   const handleReminderChange = useCallback((updates: Partial<BackupReminderSettings>) => {
-    const current: BackupReminderSettings = {
-      enabled: reminder?.enabled ?? false,
-      intervalDays: reminder?.intervalDays ?? 7,
-      ...updates,
-    };
+    const current: BackupReminderSettings = { ...resolveBackupReminder(reminder), ...updates };
     updateSettings({ backupReminder: current });
     saveConfig();
   }, [reminder, updateSettings, saveConfig]);
@@ -279,6 +295,7 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
         const proceed = await useConfirmStore.getState().confirm({
           message: t('settings.dataPage.alerts.iconsExportFailed'),
           confirmLabel: t('settings.dataPage.alerts.credentialsExportFailedConfirm'),
+          variant: 'primary',
         });
         if (!proceed) return;
       }
@@ -299,6 +316,7 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
             title: t('settings.dataPage.alerts.credentialsExportFailedTitle'),
             message: t('settings.dataPage.alerts.credentialsExportFailed'),
             confirmLabel: t('settings.dataPage.alerts.credentialsExportFailedConfirm'),
+            variant: 'primary',
           });
           if (!proceed) return;
         }
@@ -362,7 +380,7 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
     if (result.missingIcons) notices.push(tCore('customIcons.backup.missing'));
     if (result.missingPictures) notices.push(tCore('pictureBackup.restoreMissing'));
     if (credentials?.skipped.includes('auth.ipRestrictAccess')) {
-      notices.push(t('settings.dataPage.restore.ipRulesNotRestored'));
+      notices.push(t('settings.dataPage.restore.ipRulesNotRestored', { place: settingsPlaceText(tCore, 'security') }));
     }
     if (credentials?.skipped.includes('auth')) {
       notices.push(t('settings.dataPage.restore.loginNotRestored'));
@@ -431,7 +449,7 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
         if (res.status === 400 && isCredentialErrorCode(data?.code)) return data.code;
         // The hub says which file and which entry it could not accept, and
         // what to do about it: that goes to the person, not just "failed".
-        throw new RestoreRefused(`HTTP ${res.status}`, typeof data?.error === 'string' ? data.error : null);
+        throw new RestoreRefused(`HTTP ${res.status}`, typeof data?.error === 'string' ? data.error : null, refusalSentence(data, tCore));
       }
       result = await res.json();
       void refreshCustomIcons();
@@ -450,7 +468,7 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
       useConfirmStore.getState().alert(t('settings.dataPage.restore.reloadFailed'));
     }
     return null;
-  }, [finishRestore, t]);
+  }, [finishRestore, t, tCore]);
 
   const handleBackupRestore = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -470,22 +488,23 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
       try {
         const staged = await stageZipBackup(file, editorFetch);
         bundle = { _archive: staged.id };
-        lacksIcons = staged.usesCustomIcons && !staged.hasCustomIcons;
+        lacksIcons = lacksCustomIcons(staged);
         hasCredentials = staged.hasCredentials;
         credentialsEncrypted = staged.credentialsEncrypted;
         if (staged.pictures.count > 0) {
           const ok = await useConfirmStore.getState().confirm({
             message: tCore('pictureBackup.restoreConfirm', { count: staged.pictures.count, size: formatIconBytes(staged.pictures.bytes, formattingLocale) }),
             confirmLabel: tCore('pictureBackup.restoreConfirmButton'),
+            variant: 'danger',
           });
           if (!ok) return;
         }
       } catch (err) {
         if (isSessionExpired(err)) return;
-        useConfirmStore.getState().alert(restoreFailureText(
-          new RestoreRefused('upload', err instanceof Error ? err.message : null),
-          t('settings.dataPage.alerts.invalidBackupFile'),
-        ));
+        // The hub's coded answer (not a backup, no room), a hub out of reach, or the usual words.
+        useConfirmStore.getState().alert(err instanceof HubUnreachableError
+          ? tCore('refusals.unreachable')
+          : refusalSentence(err, tCore) ?? t('settings.dataPage.alerts.restoreBackupFailed'));
         return;
       } finally {
         setBackupBusy(false);
@@ -498,12 +517,13 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
         bundle = JSON.parse(await file.text());
         if (!bundle || typeof bundle !== 'object') throw new Error('not an object');
       } catch {
-        useConfirmStore.getState().alert(t('settings.dataPage.alerts.invalidBackupFile'));
+        useConfirmStore.getState().alert(tCore('refusals.backup.notABackup'));
         return;
       }
-      lacksIcons = bundle.customIcons === undefined && collectCustomIconIds(bundle).size > 0;
-      hasCredentials = bundle.credentials !== undefined;
-      credentialsEncrypted = hasCredentials && isEncryptedEnvelope(bundle.credentials);
+      const summary = summarizeBundle(bundle, null);
+      lacksIcons = lacksCustomIcons(summary);
+      hasCredentials = summary.hasCredentials;
+      credentialsEncrypted = summary.credentialsEncrypted;
     }
 
     // A backup made with its pictures left out, from a household that used
@@ -511,7 +531,8 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
     if (lacksIcons) {
       const ok = await useConfirmStore.getState().confirm({
         message: tCore('customIcons.backup.restoreNoIcons'),
-        confirmLabel: t('settings.dataPage.restoreConfirm.confirm'),
+        confirmLabel: t('settings.dataPage.restore.restoreAnyway'),
+        variant: 'danger',
       });
       if (!ok) return;
     }
@@ -519,6 +540,7 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
     if (hasCredentials) {
       if (credentialsEncrypted) {
         setRestorePasswordError(null);
+        setPendingHasSavedPassword(false);
         setPendingRestore(bundle);
         return;
       }
@@ -539,6 +561,7 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
       // message and nothing changed.
       if (code === 'passphrase_required') {
         setRestorePasswordError(null);
+        setPendingHasSavedPassword(false);
         setPendingRestore(bundle);
         return;
       }
@@ -547,16 +570,21 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
       }
     } catch (err) {
       if (isSessionExpired(err)) return;
-      useConfirmStore.getState().alert(restoreFailureText(err, t('settings.dataPage.alerts.restoreBackupFailed')));
+      useConfirmStore.getState().alert(restoreFailureText(err, t('settings.dataPage.alerts.restoreBackupFailed'), tCore('refusals.unreachable')));
     }
   }, [formattingLocale, postBackupAndReload, t, tCore]);
 
-  const handleRestorePassword = useCallback(async (password: string) => {
+  const handleRestorePassword = useCallback(async (password: string | { saved: true }) => {
     if (!pendingRestore) return;
+    const useSaved = typeof password !== 'string';
     try {
-      const code = await postBackupAndReload(pendingRestore, password);
+      const code = useSaved
+        ? await postBackupAndReload({ ...pendingRestore, _useSavedPassword: true })
+        : await postBackupAndReload(pendingRestore, password);
       if (code === 'bad_passphrase' || code === 'passphrase_required') {
-        setRestorePasswordError(t('settings.dataPage.restore.wrongPassword'));
+        setRestorePasswordError(useSaved
+          ? t('settings.dataPage.restore.savedPasswordWrong')
+          : t('settings.dataPage.restore.wrongPassword'));
         return;
       }
       if (code === 'invalid_credentials') {
@@ -567,341 +595,367 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
     } catch (err) {
       setPendingRestore(null);
       if (isSessionExpired(err)) return;
-      useConfirmStore.getState().alert(restoreFailureText(err, t('settings.dataPage.alerts.restoreBackupFailed')));
+      useConfirmStore.getState().alert(restoreFailureText(err, t('settings.dataPage.alerts.restoreBackupFailed'), tCore('refusals.unreachable')));
     }
-  }, [pendingRestore, postBackupAndReload, t]);
+  }, [pendingRestore, postBackupAndReload, t, tCore]);
 
   // The escape hatch that keeps a forgotten password from costing the whole
   // restore: drop the credential section and restore everything else.
   const handleRestoreWithoutKeys = useCallback(async () => {
     if (!pendingRestore) return;
-    // A staged zip's bundle is on the hub, which drops the section itself.
+    // A staged zip's or a kept copy's bundle is on the hub, which drops the section itself.
     const { credentials: _dropped, ...withoutCredentials } = pendingRestore;
-    if (pendingRestore._archive !== undefined) withoutCredentials._withoutKeys = true;
+    if (pendingRestore._archive !== undefined || pendingRestore._auto !== undefined) withoutCredentials._withoutKeys = true;
     setPendingRestore(null);
     try {
       await postBackupAndReload(withoutCredentials);
     } catch (err) {
       if (isSessionExpired(err)) return;
-      useConfirmStore.getState().alert(restoreFailureText(err, t('settings.dataPage.alerts.restoreBackupFailed')));
+      useConfirmStore.getState().alert(restoreFailureText(err, t('settings.dataPage.alerts.restoreBackupFailed'), tCore('refusals.unreachable')));
     }
-  }, [pendingRestore, postBackupAndReload, t]);
+  }, [pendingRestore, postBackupAndReload, t, tCore]);
+
+  /**
+   * Restore an automatic backup kept on the hub. It is already confirmed
+   * (with its date and pictures) where it was picked; from here it runs the
+   * same prompts and the same post as a file from the computer, with the
+   * copy's name in place of the file.
+   */
+  const handleRestoreAutoCopy = useCallback(async ({ copy, summary, hasSavedPassword }: AutoCopyRestore) => {
+    const bundle: Record<string, unknown> = { _auto: copy.name };
+    if (summary.usesCustomIcons && !summary.hasCustomIcons) {
+      const ok = await useConfirmStore.getState().confirm({
+        message: tCore('customIcons.backup.restoreNoIcons'),
+        confirmLabel: t('settings.dataPage.restore.restoreAnyway'),
+        variant: 'danger',
+      });
+      if (!ok) return;
+    }
+    if (summary.hasCredentials && summary.credentialsEncrypted) {
+      setRestorePasswordError(null);
+      setPendingHasSavedPassword(hasSavedPassword);
+      setPendingRestore(bundle);
+      return;
+    }
+    try {
+      const code = await postBackupAndReload(bundle);
+      if (code === 'passphrase_required') {
+        setRestorePasswordError(null);
+        setPendingHasSavedPassword(hasSavedPassword);
+        setPendingRestore(bundle);
+        return;
+      }
+      if (code) useConfirmStore.getState().alert(t('settings.dataPage.restore.damagedKeys'));
+    } catch (err) {
+      if (isSessionExpired(err)) return;
+      useConfirmStore.getState().alert(restoreFailureText(err, t('settings.dataPage.alerts.restoreBackupFailed'), tCore('refusals.unreachable')));
+    }
+  }, [postBackupAndReload, t, tCore]);
 
   return (
     <>
-      <div className="space-y-6">
-        {/* Full Backup */}
-        <section>
-          <h3 className="text-sm font-medium text-hs-text-secondary mb-3 uppercase tracking-wider">
-            {t('settings.dataPage.fullBackup.heading')}
-          </h3>
-          <p className="text-xs text-hs-text-faint mb-3">
-            {t('settings.dataPage.fullBackup.description')}
-          </p>
-
-          <div className="space-y-2 mb-3">
-            {iconSummary && iconSummary.count > 0 && (
-              <label className="flex items-start gap-2.5 cursor-pointer" data-field-id="data.fullBackupIncludeIcons">
+      <div className="space-y-4">
+        {/* Save or restore a file: the backup made by hand, and the reminder to make one */}
+        <SettingsPanel title={t('settings.dataPage.groups.file.title')} description={t('settings.dataPage.fullBackup.description')}>
+          <SettingsPanelPart>
+            <div className="space-y-2 mb-3">
+              {iconSummary && iconSummary.count > 0 && (
+                <label className="flex items-start gap-2.5 cursor-pointer" data-field-id="data.fullBackupIncludeIcons">
+                  <input
+                    type="checkbox"
+                    checked={includeIcons}
+                    onChange={(e) => {
+                      setIncludeIcons(e.target.checked);
+                      setIncludeCustomIcons(e.target.checked);
+                    }}
+                    className={`${CHECKBOX_CLASS} mt-0.5`}
+                  />
+                  <span>
+                    <span className="block text-xs text-hs-text-body">
+                      {tCore('customIcons.backup.includeWithSize', { size: formatIconBytes(iconSummary.bytes) })}
+                    </span>
+                    <span className="block text-xs text-hs-text-faint">{tCore('customIcons.backup.help')}</span>
+                  </span>
+                </label>
+              )}
+              {pictureSummary && pictureSummary.all.count > 0 && (
+                <fieldset className="space-y-1.5 pt-1" data-field-id="data.fullBackupPictures">
+                  <legend className="text-xs text-hs-text-body mb-1">{tCore('pictureBackup.heading')}</legend>
+                  {(['off', 'used', 'all'] as const).map((choice) => {
+                    const count = choice === 'off' ? null : pictureSummary[choice];
+                    return (
+                      <label key={choice} className="flex items-start gap-2.5 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="backup-pictures"
+                          value={choice}
+                          checked={pictureChoice === choice}
+                          onChange={() => choosePictures(choice)}
+                          className={`${CHECKBOX_CLASS} mt-0.5`}
+                        />
+                        <span className="block text-xs text-hs-text-body">
+                          {tCore(`pictureBackup.${choice}`)}
+                          {count && (
+                            <span className="text-hs-text-faint">
+                              {' '}({tCore('pictureBackup.files', { count: count.count })}, {formatIconBytes(count.bytes, formattingLocale)})
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                  <FieldHint className="pl-6">{tCore('pictureBackup.help')}</FieldHint>
+                  {pictureSummary.missing > 0 && (
+                    <p className="text-xs text-hs-warning-ink pl-6">
+                      {tCore('pictureBackup.missingNow', { count: pictureSummary.missing })}{' '}
+                      <a href={settingsHref({ kind: 'defaults', page: 'media' })} className="underline">{tCore('pictureBackup.openLibrary')}</a>
+                    </p>
+                  )}
+                </fieldset>
+              )}
+              <label
+                className={`flex items-start gap-2.5 ${
+                  authEnabled === false ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                }`}
+                data-field-id="data.fullBackupIncludeCredentials"
+              >
                 <input
                   type="checkbox"
-                  checked={includeIcons}
+                  checked={includeCredentials}
+                  disabled={authEnabled === false}
                   onChange={(e) => {
-                    setIncludeIcons(e.target.checked);
-                    setIncludeCustomIcons(e.target.checked);
+                    setIncludeCredentials(e.target.checked);
+                    if (!e.target.checked) setProtectCredentials(false);
                   }}
-                  className="accent-hs-accent mt-0.5"
+                  className={`${CHECKBOX_CLASS} mt-0.5`}
                 />
                 <span>
                   <span className="block text-xs text-hs-text-body">
-                    {tCore('customIcons.backup.includeWithSize', { size: formatIconBytes(iconSummary.bytes) })}
+                    {t('settings.dataPage.fullBackup.includeCredentialsLabel')}
                   </span>
-                  <span className="block text-xs text-hs-text-faint">{tCore('customIcons.backup.help')}</span>
+                  <span className="block text-xs text-hs-text-faint">
+                    {authEnabled === false
+                      ? t('settings.dataPage.fullBackup.needsEditorPassword')
+                      : t('settings.dataPage.fullBackup.includeCredentialsHelp')}
+                  </span>
                 </span>
               </label>
+
+              {includeCredentials && (
+                <div className="ml-6 space-y-2">
+                  <label
+                    className="flex items-start gap-2.5 cursor-pointer"
+                    data-field-id="data.fullBackupProtectCredentials"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={protectCredentials}
+                      onChange={(e) => setProtectCredentials(e.target.checked)}
+                      className={`${CHECKBOX_CLASS} mt-0.5`}
+                    />
+                    <span className="text-xs text-hs-text-body">
+                      {t('settings.dataPage.fullBackup.protectLabel')}
+                    </span>
+                  </label>
+                  {!protectCredentials && (
+                    <Notice tone="warning" role="status">
+                      {t('settings.dataPage.fullBackup.plaintextWarning')}
+                    </Notice>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Button
+                variant="primary"
+                onClick={handleBackupExport}
+                disabled={backupBusy}
+                data-field-id="data.fullBackupExport"
+              >
+                {backupBusy ? t('settings.dataPage.fullBackup.working') : t('settings.dataPage.fullBackup.backupButton')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={handleRestoreClick}
+                disabled={backupBusy}
+                data-field-id="data.fullBackupRestore"
+              >
+                {t('settings.dataPage.fullBackup.restoreButton')}
+              </Button>
+            </div>
+
+            {backupSaved && (
+              <p className="mt-2 text-xs text-hs-success" aria-live="polite">
+                {t('settings.dataPage.fullBackup.savedTo', { filename: backupSaved })}
+              </p>
             )}
-            {pictureSummary && pictureSummary.all.count > 0 && (
-              <fieldset className="space-y-1.5 pt-1" data-field-id="data.fullBackupPictures">
-                <legend className="text-xs text-hs-text-body mb-1">{tCore('pictureBackup.heading')}</legend>
-                {(['off', 'used', 'all'] as const).map((choice) => {
-                  const count = choice === 'off' ? null : pictureSummary[choice];
+            {restoreFinished && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-hs-success" aria-live="polite" data-testid="restore-finished">
+                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                {t('settings.dataPage.restore.finished')}
+              </p>
+            )}
+          </SettingsPanelPart>
+
+          <SettingsPanelPart heading={t('settings.dataPage.backupReminder.heading')}>
+            <FieldHint className="mb-3">
+              {t('settings.dataPage.backupReminder.description')}
+            </FieldHint>
+            <div className="space-y-3" data-field-id="data.backupReminderEnabled">
+              <Toggle
+                label={t('settings.dataPage.backupReminder.enableLabel')}
+                checked={reminder?.enabled ?? false}
+                onChange={(enabled) => handleReminderChange({ enabled })}
+              />
+              {reminder?.enabled && (
+                <label className="flex items-center justify-between gap-2" data-field-id="data.backupReminderInterval">
+                  <span className="text-xs text-hs-text-muted">{t('settings.dataPage.backupReminder.remindAfterLabel')}</span>
+                  <select
+                    value={reminder.intervalDays ?? BACKUP_REMINDER_DEFAULTS.intervalDays}
+                    onChange={(e) => handleReminderChange({ intervalDays: Number(e.target.value) })}
+                    className={SETTINGS_INPUT_SM_CLASS}
+                  >
+                    {intervalOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <FieldHint>
+                {lastBackupDate
+                  ? t('settings.dataPage.backupReminder.lastBackup', {
+                      date: formatDateInTZ(new Date(lastBackupDate), timezone, { dateStyle: 'medium' }, formattingLocale),
+                    })
+                  : t('settings.dataPage.backupReminder.noBackups')}
+              </FieldHint>
+            </div>
+          </SettingsPanelPart>
+        </SettingsPanel>
+
+        <AutoBackupSection
+          pictureSummary={pictureSummary}
+          restoreBusy={backupBusy}
+          onRestoreCopy={handleRestoreAutoCopy}
+        />
+
+        {/* Undo an update: the snapshots the upgrade pipeline takes before each update */}
+        <SettingsPanel
+          title={t('settings.dataPage.groups.update.title')}
+          description={t('settings.dataPage.configBackups.description')}
+          data-field-id="data.configBackups"
+        >
+          <div>
+            {configBackups.length === 0 ? (
+              <FieldHint>
+                {t('settings.dataPage.configBackups.empty')}
+              </FieldHint>
+            ) : (
+              <div className="space-y-2 max-h-96 overflow-y-auto">
+                {configBackups.map((b) => {
+                  const what = backupLabel(b.name);
+                  const when = backupWrittenAt(b.modified);
+                  const size = t('settings.dataPage.configBackups.sizeKb', {
+                    size: (b.size / 1024).toLocaleString(formattingLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+                  });
                   return (
-                    <label key={choice} className="flex items-start gap-2.5 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="backup-pictures"
-                        value={choice}
-                        checked={pictureChoice === choice}
-                        onChange={() => choosePictures(choice)}
-                        className="accent-hs-accent mt-0.5"
-                      />
-                      <span className="block text-xs text-hs-text-body">
-                        {tCore(`pictureBackup.${choice}`)}
-                        {count && (
-                          <span className="text-hs-text-faint">
-                            {' '}({tCore('pictureBackup.files', { count: count.count })}, {formatIconBytes(count.bytes, formattingLocale)})
-                          </span>
-                        )}
-                      </span>
-                    </label>
+                    <div
+                      key={b.name}
+                      data-testid="config-backup-row"
+                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 bg-hs-card border border-hs-border"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-hs-text-primary">
+                          {what}
+                          {/* The copy pinned before the first early access or
+                              test build. The rotation never removes it, and it
+                              is the one a normal release is guaranteed to read. */}
+                          {b.name === LAST_STABLE_BACKUP && (
+                            <span className="ml-1.5 rounded-full border border-hs-border-strong px-1.5 text-[10.5px] text-hs-text-muted align-[1px]">
+                              {t('settings.dataPage.configBackups.keptBadge')}
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-xs text-hs-text-muted">
+                          {when ? `${when} \u00b7 ${size}` : size}
+                        </p>
+                        <p className="text-[11px] text-hs-text-faint font-mono truncate mt-0.5">{b.name}</p>
+                      </div>
+                      <div className="flex items-center gap-3.5 shrink-0">
+                        <a
+                          href={`/api/system/backups?download=${encodeURIComponent(b.name)}`}
+                          download={b.name}
+                          className="text-xs text-hs-text-muted hover:text-hs-accent-hover transition-colors"
+                        >
+                          {t('settings.dataPage.configBackups.download')}
+                        </a>
+                        <button
+                          onClick={() => handleRestoreConfigBackup(b.name, what, when)}
+                          className="text-xs text-hs-text-muted hover:text-hs-accent-hover transition-colors"
+                        >
+                          {t('settings.dataPage.configBackups.restore')}
+                        </button>
+                      </div>
+                    </div>
                   );
                 })}
-                <p className="text-xs text-hs-text-faint pl-6">{tCore('pictureBackup.help')}</p>
-                {pictureSummary.missing > 0 && (
-                  <p className="text-xs text-hs-warning pl-6">
-                    {tCore('pictureBackup.missingNow', { count: pictureSummary.missing })}{' '}
-                    <a href={settingsHref({ kind: 'defaults', page: 'media' })} className="underline">{tCore('pictureBackup.openLibrary')}</a>
-                  </p>
-                )}
-              </fieldset>
-            )}
-            <label
-              className={`flex items-start gap-2.5 ${
-                authEnabled === false ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-              }`}
-              data-field-id="data.fullBackupIncludeCredentials"
-            >
-              <input
-                type="checkbox"
-                checked={includeCredentials}
-                disabled={authEnabled === false}
-                onChange={(e) => {
-                  setIncludeCredentials(e.target.checked);
-                  if (!e.target.checked) setProtectCredentials(false);
-                }}
-                className="accent-hs-accent mt-0.5"
-              />
-              <span>
-                <span className="block text-xs text-hs-text-body">
-                  {t('settings.dataPage.fullBackup.includeCredentialsLabel')}
-                </span>
-                <span className="block text-xs text-hs-text-faint">
-                  {authEnabled === false
-                    ? t('settings.dataPage.fullBackup.needsEditorPassword')
-                    : t('settings.dataPage.fullBackup.includeCredentialsHelp')}
-                </span>
-              </span>
-            </label>
-
-            {includeCredentials && (
-              <div className="ml-6 space-y-2">
-                <label
-                  className="flex items-start gap-2.5 cursor-pointer"
-                  data-field-id="data.fullBackupProtectCredentials"
-                >
-                  <input
-                    type="checkbox"
-                    checked={protectCredentials}
-                    onChange={(e) => setProtectCredentials(e.target.checked)}
-                    className="accent-hs-accent mt-0.5"
-                  />
-                  <span className="text-xs text-hs-text-body">
-                    {t('settings.dataPage.fullBackup.protectLabel')}
-                  </span>
-                </label>
-                {!protectCredentials && (
-                  <p
-                    className="text-xs text-hs-warning border border-hs-warning/40 bg-hs-warning/10 rounded-md px-2.5 py-2"
-                    role="status"
-                  >
-                    {t('settings.dataPage.fullBackup.plaintextWarning')}
-                  </p>
-                )}
               </div>
             )}
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Button
-              variant="primary"
-              onClick={handleBackupExport}
-              disabled={backupBusy}
-              data-field-id="data.fullBackupExport"
-            >
-              {backupBusy ? t('settings.dataPage.fullBackup.working') : t('settings.dataPage.fullBackup.backupButton')}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={handleRestoreClick}
-              disabled={backupBusy}
-              data-field-id="data.fullBackupRestore"
-            >
-              {t('settings.dataPage.fullBackup.restoreButton')}
-            </Button>
-          </div>
-
-          {backupSaved && (
-            <p className="mt-2 text-xs text-hs-success" aria-live="polite">
-              {t('settings.dataPage.fullBackup.savedTo', { filename: backupSaved })}
-            </p>
-          )}
-          {restoreFinished && (
-            <p className="mt-2 flex items-center gap-1.5 text-xs text-hs-success" aria-live="polite" data-testid="restore-finished">
-              <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              {t('settings.dataPage.restore.finished')}
-            </p>
-          )}
-        </section>
-
-        {/* Config Backups — automatic snapshots from the upgrade pipeline */}
-        <section data-field-id="data.configBackups">
-          <h3 className="text-sm font-medium text-hs-text-secondary mb-3 uppercase tracking-wider">
-            {t('settings.dataPage.configBackups.heading')}
-          </h3>
-          <p className="text-xs text-hs-text-faint mb-3">
-            {t('settings.dataPage.configBackups.description')}
-          </p>
-          {configBackups.length === 0 ? (
-            <p className="text-xs text-hs-text-faint">
-              {t('settings.dataPage.configBackups.empty')}
-            </p>
-          ) : (
-            <div className="space-y-2 max-h-96 overflow-y-auto">
-              {configBackups.map((b) => {
-                const what = backupLabel(b.name);
-                const when = backupWrittenAt(b.modified);
-                const size = t('settings.dataPage.configBackups.sizeKb', {
-                  size: (b.size / 1024).toLocaleString(formattingLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
-                });
-                return (
-                  <div
-                    key={b.name}
-                    data-testid="config-backup-row"
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 bg-hs-card border border-hs-border"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm text-hs-text-primary">
-                        {what}
-                        {/* The copy pinned before the first early access or
-                            test build. The rotation never removes it, and it
-                            is the one a normal release is guaranteed to read. */}
-                        {b.name === LAST_STABLE_BACKUP && (
-                          <span className="ml-1.5 rounded-full border border-hs-border-strong px-1.5 text-[10.5px] text-hs-text-muted align-[1px]">
-                            {t('settings.dataPage.configBackups.keptBadge')}
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-xs text-hs-text-muted">
-                        {when ? `${when} \u00b7 ${size}` : size}
-                      </p>
-                      <p className="text-[11px] text-hs-text-faint font-mono truncate mt-0.5">{b.name}</p>
-                    </div>
-                    <div className="flex items-center gap-3.5 shrink-0">
-                      <a
-                        href={`/api/system/backups?download=${encodeURIComponent(b.name)}`}
-                        download={b.name}
-                        className="text-xs text-hs-text-muted hover:text-hs-accent-hover transition-colors"
-                      >
-                        {t('settings.dataPage.configBackups.download')}
-                      </a>
-                      <button
-                        onClick={() => handleRestoreConfigBackup(b.name, what, when)}
-                        className="text-xs text-hs-text-muted hover:text-hs-accent-hover transition-colors"
-                      >
-                        {t('settings.dataPage.configBackups.restore')}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          {restoreStatus && (
-            <p
-              className={`text-xs mt-2 ${
-                restoreStatus.kind === 'error'
-                  ? 'text-hs-danger'
-                  : restoreStatus.kind === 'progress'
-                    ? 'text-hs-text-faint'
-                    : 'text-hs-success'
-              }`}
-              aria-live="polite"
-              role={restoreStatus.kind === 'error' ? 'alert' : undefined}
-            >
-              {restoreStatus.message}
-            </p>
-          )}
-        </section>
-
-        {/* Backup Reminder */}
-        <section>
-          <h3 className="text-sm font-medium text-hs-text-secondary mb-3 uppercase tracking-wider">
-            {t('settings.dataPage.backupReminder.heading')}
-          </h3>
-          <p className="text-xs text-hs-text-faint mb-3">
-            {t('settings.dataPage.backupReminder.description')}
-          </p>
-          <div className="space-y-3" data-field-id="data.backupReminderEnabled">
-            <Toggle
-              label={t('settings.dataPage.backupReminder.enableLabel')}
-              checked={reminder?.enabled ?? false}
-              onChange={(enabled) => handleReminderChange({ enabled })}
-            />
-            {reminder?.enabled && (
-              <label className="flex items-center justify-between gap-2" data-field-id="data.backupReminderInterval">
-                <span className="text-xs text-hs-text-muted">{t('settings.dataPage.backupReminder.remindAfterLabel')}</span>
-                <select
-                  value={reminder.intervalDays ?? 7}
-                  onChange={(e) => handleReminderChange({ intervalDays: Number(e.target.value) })}
-                  className="bg-hs-card border border-hs-border-strong rounded-md text-xs text-hs-text-body px-2 py-1"
-                >
-                  {intervalOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-              </label>
+            {restoreStatus && (
+              <p
+                className={`text-xs mt-2 ${
+                  restoreStatus.kind === 'error'
+                    ? 'text-hs-danger'
+                    : restoreStatus.kind === 'progress'
+                      ? 'text-hs-text-faint'
+                      : 'text-hs-success'
+                }`}
+                aria-live="polite"
+                role={restoreStatus.kind === 'error' ? 'alert' : undefined}
+              >
+                {restoreStatus.message}
+              </p>
             )}
-            <p className="text-xs text-hs-text-faint">
-              {lastBackupDate
-                ? t('settings.dataPage.backupReminder.lastBackup', {
-                    date: formatDateInTZ(new Date(lastBackupDate), timezone, { dateStyle: 'medium' }, formattingLocale),
-                  })
-                : t('settings.dataPage.backupReminder.noBackups')}
-            </p>
           </div>
-        </section>
+        </SettingsPanel>
 
-        {/* Share Layout */}
-        <section>
-          <h3 className="text-sm font-medium text-hs-text-secondary mb-3 uppercase tracking-wider">
-            {t('settings.dataPage.shareLayout.heading')}
-          </h3>
-          <p className="text-xs text-hs-text-faint mb-3">
-            {t('settings.dataPage.shareLayout.description')}
-          </p>
-          <div className="flex items-center gap-3">
+        {/* Layouts and templates: the screens' look, without the family's data */}
+        <SettingsPanel title={t('settings.dataPage.groups.layouts.title')} description={t('settings.dataPage.groups.layouts.description')}>
+          <SettingsPanelPart heading={t('settings.dataPage.shareLayout.heading')}>
+            <FieldHint className="mb-3">
+              {t('settings.dataPage.shareLayout.description')}
+            </FieldHint>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="secondary"
+                onClick={() => setShowExportModal(true)}
+                data-field-id="data.shareLayoutExport"
+              >
+                {t('settings.dataPage.shareLayout.exportButton')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={openFilePicker}
+                data-field-id="data.shareLayoutImport"
+              >
+                {t('settings.dataPage.shareLayout.importButton')}
+              </Button>
+            </div>
+          </SettingsPanelPart>
+
+          <SettingsPanelPart heading={t('settings.dataPage.templates.heading')}>
+            <FieldHint className="mb-3">
+              {t('settings.dataPage.templates.description')}
+            </FieldHint>
             <Button
               variant="secondary"
-              onClick={() => setShowExportModal(true)}
-              data-field-id="data.shareLayoutExport"
+              onClick={() => setShowTemplatePicker(true)}
+              data-field-id="data.templatesBrowse"
             >
-              {t('settings.dataPage.shareLayout.exportButton')}
+              {t('settings.dataPage.templates.browseButton')}
             </Button>
-            <Button
-              variant="secondary"
-              onClick={openFilePicker}
-              data-field-id="data.shareLayoutImport"
-            >
-              {t('settings.dataPage.shareLayout.importButton')}
-            </Button>
-          </div>
-        </section>
-
-        {/* Templates */}
-        <section>
-          <h3 className="text-sm font-medium text-hs-text-secondary mb-3 uppercase tracking-wider">
-            {t('settings.dataPage.templates.heading')}
-          </h3>
-          <p className="text-xs text-hs-text-faint mb-3">
-            {t('settings.dataPage.templates.description')}
-          </p>
-          <Button
-            variant="secondary"
-            onClick={() => setShowTemplatePicker(true)}
-            data-field-id="data.templatesBrowse"
-          >
-            {t('settings.dataPage.templates.browseButton')}
-          </Button>
-        </section>
+          </SettingsPanelPart>
+        </SettingsPanel>
       </div>
 
       {/* Hidden file inputs — separate for layout import and full restore */}
@@ -952,6 +1006,7 @@ export default function DataSection({ onSettingsImported }: DataSectionProps) {
           mode="enter"
           busy={backupBusy}
           error={restorePasswordError}
+          onUseSaved={pendingRestore._auto !== undefined && pendingHasSavedPassword ? () => void handleRestorePassword({ saved: true }) : undefined}
           onSubmit={handleRestorePassword}
           onSkip={handleRestoreWithoutKeys}
           onClose={() => setPendingRestore(null)}

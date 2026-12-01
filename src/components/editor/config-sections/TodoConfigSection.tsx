@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRefetchOnClose } from '@/hooks/useRefetchOnClose';
+import { useState } from 'react';
 import Button from '@/components/ui/Button';
-import AccentColorPicker from '@/components/ui/AccentColorPicker';
 import LabeledInput from '@/components/ui/LabeledInput';
 import LabeledSelect from '@/components/ui/LabeledSelect';
 import Toggle from '@/components/ui/Toggle';
@@ -13,14 +13,20 @@ import { INPUT_CLASS } from '@/components/ui/input-classes';
 import { useModuleConfig } from '@/hooks/useModuleConfig';
 import { useEditorData } from '@/hooks/useEditorData';
 import { editorFetch, isSessionExpired } from '@/lib/editor-fetch';
-import { HubUnreachableError, refusalText } from '@/lib/hub-request';
+import { refusalText } from '@/lib/hub-request';
 import { todoListsUrl } from '@/lib/fetch-keys';
 import { createListRequest, sendTodoWrite } from '@/lib/todo-client';
 import { useTranslate } from '@/i18n';
 import { TODO_LIMITS, type TodoList } from '@/types/todos';
 import type { ModuleInstance, TodoConfig, TodoView, TodoCompletedPlacement } from '@/types/config';
+import ColorPicker from '@/components/ui/ColorPicker';
 
 const DEFAULT_ACCENT = '#3b82f6';
+
+// Which views read which switch (see TodoModule). The panel offers only the
+// controls the chosen view honours.
+const READS_ROW_DETAILS: ReadonlySet<TodoView> = new Set(['list', 'board']);
+const READS_INTERACTIVE: ReadonlySet<TodoView> = new Set(['list', 'board', 'compact']);
 
 export function TodoConfigSection({ mod, screenId }: { mod: ModuleInstance; screenId: string }) {
   const { config: c, set } = useModuleConfig<Partial<TodoConfig>>(mod, screenId);
@@ -54,11 +60,7 @@ export function TodoConfigSection({ mod, screenId }: { mod: ModuleInstance; scre
   // The modal writes to the store directly, so the picker's names and the
   // "which list is selected" lookup are refreshed once it closes. The hook
   // already loads on mount; skipping the first run keeps mount at one request.
-  const didMount = useRef(false);
-  useEffect(() => {
-    if (!didMount.current) { didMount.current = true; return; }
-    if (!showModal) refetch();
-  }, [showModal, refetch]);
+  useRefetchOnClose(showModal, refetch);
 
   const createList = async () => {
     const name = newName.trim();
@@ -68,14 +70,14 @@ export function TodoConfigSection({ mod, screenId }: { mod: ModuleInstance; scre
     try {
       // The route names the list it made. Diffing the lists instead would
       // pick up one a phone created meanwhile.
-      const { created } = await sendTodoWrite(editorFetch, createListRequest(name), t('common.saveError'));
+      const { created } = await sendTodoWrite(editorFetch, createListRequest(name), tCore('refusals.saveFailed'));
       refetch();
       if (created) set({ listId: created.id });
       setNewName('');
       setCreating(false);
     } catch (e) {
       if (isSessionExpired(e)) return;
-      setCreateError(e instanceof HubUnreachableError ? t('common.hubUnreachable') : refusalText(e, tCore, 'refusals.lists.failed'));
+      setCreateError(refusalText(e, tCore, 'refusals.failed', 'refusals.hubUnreachable'));
     } finally {
       setBusy(false);
     }
@@ -112,15 +114,18 @@ export function TodoConfigSection({ mod, screenId }: { mod: ModuleInstance; scre
       )}
 
       <div className="flex items-center gap-1.5">
-        <Button
-          size="sm"
-          variant="primary"
-          className="flex-1"
-          disabled={!selected}
-          onClick={() => setShowModal(true)}
-        >
-          {t('configSections.todo.editItems')}
-        </Button>
+        {/* The board has no one list of its own to edit; its lists are edited from the cards and the phone. */}
+        {view !== 'board' && (
+          <Button
+            size="sm"
+            variant="primary"
+            className="flex-1"
+            disabled={!selected}
+            onClick={() => setShowModal(true)}
+          >
+            {t('configSections.todo.editItems')}
+          </Button>
+        )}
         <Button size="sm" className="flex-1" disabled={creating} onClick={() => setCreating(true)}>
           {t('configSections.todo.newList')}
         </Button>
@@ -156,18 +161,19 @@ export function TodoConfigSection({ mod, screenId }: { mod: ModuleInstance; scre
         </div>
       )}
 
-      <LabeledInput
-        label={t('configSections.todo.title')}
-        value={c.title ?? ''}
-        placeholder={selected?.name ?? t('configSections.todo.defaultTitle')}
-        onChange={(v) => set({ title: v })}
-      />
-      <Toggle
-        label={t('configSections.todo.showTitle')}
-        checked={c.showTitle ?? true}
-        onChange={(v) => set({ showTitle: v })}
-      />
-      <AccentColorPicker
+      {/* Whether the heading shows is the Title picker's choice at the top of
+          the panel; this box only names it. The board is headed by its lists. */}
+      {view !== 'board' && c.showTitle !== false && !mod.style.title?.trim() && (
+        <LabeledInput
+          label={t('configSections.todo.title')}
+          value={c.title ?? ''}
+          placeholder={selected?.name ?? t('configSections.todo.defaultTitle')}
+          onChange={(v) => set({ title: v })}
+        />
+      )}
+      <ColorPicker
+        label={t('accentColorPicker.label')}
+        swatches="accent-or-none"
         value={c.accentColor ?? DEFAULT_ACCENT}
         onChange={(v) => set({ accentColor: v })}
       />
@@ -177,21 +183,40 @@ export function TodoConfigSection({ mod, screenId }: { mod: ModuleInstance; scre
         onChange={(v) => set({ completedPlacement: v })}
         options={PLACEMENTS}
       />
-      <Toggle
-        label={t('configSections.todo.showDueDates')}
-        checked={c.showDueDates ?? true}
-        onChange={(v) => set({ showDueDates: v })}
-      />
-      <Toggle
-        label={t('configSections.todo.showAssignees')}
-        checked={c.showAssignees ?? true}
-        onChange={(v) => set({ showAssignees: v })}
-      />
-      <Toggle
-        label={t('configSections.todo.interactive')}
-        checked={!!c.interactive}
-        onChange={(v) => set({ interactive: v })}
-      />
+      {/* Only the views that draw rows with a box show a due date or who it is for. */}
+      {READS_ROW_DETAILS.has(view) && (
+        <>
+          <Toggle
+            label={t('configSections.todo.showDueDates')}
+            checked={c.showDueDates ?? true}
+            onChange={(v) => set({ showDueDates: v })}
+          />
+          <Toggle
+            label={t('configSections.todo.showAssignees')}
+            checked={c.showAssignees ?? true}
+            onChange={(v) => set({ showAssignees: v })}
+          />
+        </>
+      )}
+      {/* List and Board take ticks; Compact scrolls under a finger. */}
+      {READS_INTERACTIVE.has(view) && (
+        <Toggle
+          label={t('configSections.tapOnWall')}
+          checked={!!c.interactive}
+          onChange={(v) => set({ interactive: v })}
+        />
+      )}
+      {/* The Add row needs taps; the same views draw it (todoCardAdds). */}
+      {READS_INTERACTIVE.has(view) && c.interactive && (
+        <>
+          <Toggle
+            label={t('configSections.todo.wallAdd')}
+            checked={!!c.wallAdd}
+            onChange={(v) => set({ wallAdd: v })}
+            description={t('configSections.todo.wallAddHelp')}
+          />
+        </>
+      )}
 
       {/* Lists are family data: items get typed and ticked on /remote too. */}
       <PhoneSurfaceLinks context="lists" />

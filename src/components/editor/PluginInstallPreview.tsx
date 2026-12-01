@@ -3,6 +3,8 @@
 import { AlertTriangle, CheckCircle, ExternalLink, Shield } from 'lucide-react';
 import type { PluginPermission, PluginSecretDeclaration } from '@/types/plugins';
 import { useTranslate, type TranslateFn } from '@/i18n';
+import { useCopyFlash } from '@/hooks/useCopyFlash';
+import Notice from '@/components/ui/Notice';
 
 const PERMISSION_KEYS: Record<PluginPermission, string> = {
   network: 'settings.pluginInstallPreview.permissions.network',
@@ -68,7 +70,9 @@ export default function PluginInstallPreview({
   sha256,
 }: PluginInstallPreviewProps) {
   const t = useTranslate('editor');
+  const tCore = useTranslate('core');
   const repoUrl = resolveRepoUrl(repo);
+  const { copied, copy } = useCopyFlash();
   return (
     <div className="space-y-3">
       <div className="p-3 rounded-lg bg-hs-hover border border-hs-border-strong">
@@ -103,31 +107,15 @@ export default function PluginInstallPreview({
       </div>
 
       {external && (
-        <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-950/30 border border-amber-800/50">
-          <AlertTriangle className="w-4 h-4 text-hs-warning shrink-0 mt-0.5" />
-          <div>
-            <div className="text-xs font-medium text-hs-warning">
-              {t('settings.pluginInstallPreview.external.heading')}
-            </div>
-            <p className="text-[11px] text-hs-warning/80 mt-0.5">
-              {t('settings.pluginInstallPreview.external.message')}
-            </p>
-          </div>
-        </div>
+        <Notice tone="warning" icon={AlertTriangle} title={t('settings.pluginInstallPreview.external.heading')}>
+          {t('settings.pluginInstallPreview.external.message')}
+        </Notice>
       )}
 
       {!external && verified === false && (
-        <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-950/30 border border-amber-800/50">
-          <AlertTriangle className="w-4 h-4 text-hs-warning shrink-0 mt-0.5" />
-          <div>
-            <div className="text-xs font-medium text-hs-warning">
-              {t('settings.pluginInstallPreview.unverified.heading')}
-            </div>
-            <p className="text-[11px] text-hs-warning/80 mt-0.5">
-              {t('settings.pluginInstallPreview.unverified.message')}
-            </p>
-          </div>
-        </div>
+        <Notice tone="warning" icon={AlertTriangle} title={t('settings.pluginInstallPreview.unverified.heading')}>
+          {t('settings.pluginInstallPreview.unverified.message')}
+        </Notice>
       )}
 
       {permissions && permissions.length > 0 && (
@@ -160,7 +148,7 @@ export default function PluginInstallPreview({
                 <span className="w-1 h-1 rounded-full bg-hs-text-faint" />
                 {s.label}
                 {s.required && (
-                  <span className="text-[10px] text-hs-warning">
+                  <span className="text-[10px] text-hs-warning-ink">
                     {t('settings.pluginInstallPreview.secretRequired')}
                   </span>
                 )}
@@ -188,11 +176,13 @@ export default function PluginInstallPreview({
             <code className="flex-1 text-[10px] text-hs-text-muted break-all font-mono">{sha256}</code>
             <button
               type="button"
-              onClick={() => navigator.clipboard.writeText(sha256)}
+              onClick={() => void copy(sha256)}
               className="text-[11px] text-hs-accent-hover hover:underline shrink-0"
               aria-label={t('settings.pluginInstallPreview.sha256CopyAriaLabel')}
             >
-              {t('settings.pluginInstallPreview.sha256CopyButton')}
+              {copied
+                ? tCore('status.copied')
+                : t('settings.pluginInstallPreview.sha256CopyButton')}
             </button>
           </div>
         </div>

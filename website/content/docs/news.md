@@ -41,7 +41,7 @@ If you run your own reader (FreshRSS, Miniflux, Tiny Tiny RSS), turn on **Home n
 - **Compact** is one line per story: source, headline, time.
 - **Cards** is a photo grid. Choose one to three columns; the module fits as many rows as the tile allows and pages through the rest.
 
-**Full-Screen News** has two views of its own: **Story** shows one story at a time with its photo filling the top of the screen and the same photo blurred behind everything, and **Front page** lays out a lead story plus the next five like a newspaper. Both follow the same feed list and filters as the tile.
+**Full-Screen News** has two views of its own: **Story** shows one story at a time with its photo filling the top of the screen and the same photo blurred behind everything, and **Front page** lays out a lead story plus the next five like a newspaper. Both follow the same feed list and filters as the tile. The front page is headed with its feed's name when it follows one feed and with "News" when it follows several; type your own under **Header text** ("The Miller Times"). Stories under an hour old carry a **Just in** mark, which **Highlight stories that just came in** turns off.
 
 ---
 
@@ -70,10 +70,11 @@ Home Assistant and other scripts can also move the module along: `POST /api/disp
 
 One broken feed never blanks the module: its stories are simply missing and a small line at the bottom names the feeds that didn't answer. Use the feed row's **Check** button to see the reason. The usual ones:
 
-- **Not a feed.** The link is a normal web page. Look for an RSS or Atom link on the site, often in the footer.
-- **Blocked address.** The link points at a private or local address. Turn on **Home network** for that feed if it really is on your network.
-- **Set your location first.** The *Local news* feed needs a location under **Settings > Location & language**.
-- **No response.** The site is down or slow; the module will try again on its next refresh.
+- **That link doesn't look like a news feed.** The link is a normal web page. Look for an RSS or Atom link on the site, often in the footer.
+- **That link can't be used.** Most often the link points at a private or local address. Turn on **Home network** for that feed if it really is on your network.
+- **Set your location in Settings > Location & language first.** The *Local news* feed shows stories about the place you set there, so it needs one first.
+- **Couldn't reach that feed.** The site is down, or the link has a typo in it. Check the link; the module will try again on its next refresh.
+- **That feed took too long to answer.** The site is slow right now; the module will try again on its next refresh.
 
 ---
 

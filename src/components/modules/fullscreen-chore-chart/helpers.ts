@@ -21,14 +21,7 @@ export const TOD_ICONS: Record<ChoreTimeOfDay, typeof Sunrise> = {
   anytime: Clock,
 };
 
-export const TOD_ORDER: ChoreTimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];
-
-export function getCurrentTimeOfDay(hour: number): ChoreTimeOfDay | null {
-  if (hour < 12) return 'morning';
-  if (hour < 17) return 'afternoon';
-  if (hour < 24) return 'evening';
-  return null;
-}
+export { CHORE_TIME_ORDER as TOD_ORDER } from '@/lib/chore-rows';
 
 /**
  * The by-person layout: one section per member with a single-dot row per

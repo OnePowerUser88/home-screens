@@ -3,12 +3,13 @@
 // tab (SharedStateSection): the search+static merge that produces the
 // KeySuggestion rows both surfaces render, plus the producer-grouping and
 // per-category preview math the browse tab layers on top. Lives here rather
-// than in either component so the two surfaces share one exported contract —
+// than in either component so the two surfaces share one exported contract:
 // a structural re-declaration of the suggestion shape would drift silently.
 
 import type { TranslateFn } from '@/i18n';
 import type { ProvidedStateKey } from '@/lib/shared-state-types';
 import type { LoadedPlugin, StateKeyDescriptor } from '@/types/plugins';
+import { parsePluginStateKey } from '@/lib/plugin-state-keys';
 
 /** One row in the merged suggestion list. `section` renders as a group
  *  header ("Home Assistant · Kitchen") above the first row that carries it. */
@@ -50,7 +51,7 @@ export function buildSuggestions(
     if (seen.has(d.key)) continue;
     seen.add(d.key);
     const live = d.currentValue !== undefined
-      ? ` — ${d.currentValue}${d.unit ? ` ${d.unit}` : ''}`
+      ? `: ${d.currentValue}${d.unit ? ` ${d.unit}` : ''}`
       : '';
     out.push({
       key: d.key,
@@ -76,13 +77,11 @@ export function buildSuggestions(
   return out;
 }
 
-const PLUGIN_KEY_RE = /^plugin:([^:]+):/;
-
 /** Friendly producer label from a key's namespace prefix. */
 export function producerLabel(key: string, plugins: Map<string, LoadedPlugin>, t: TranslateFn): string {
-  const match = PLUGIN_KEY_RE.exec(key);
-  if (!match) return t('settings.sharedStatePage.builtInProducer');
-  const pluginId = match[1];
+  const parsed = parsePluginStateKey(key);
+  if (!parsed) return t('settings.sharedStatePage.builtInProducer');
+  const { pluginId } = parsed;
   for (const plugin of plugins.values()) {
     if (plugin.manifest.id.toLowerCase() === pluginId) return plugin.manifest.name;
   }
@@ -120,14 +119,14 @@ export interface AvailableGroup {
  * Rows are bucketed by sub-header (not just left in input order) before
  * flattening: a plugin's own result order commonly interleaves domains (e.g.
  * Home Assistant returning a paired binary_sensor + switch per capability,
- * sorted by feature name) — without bucketing, the render's "print a header
+ * sorted by feature name); without bucketing, the render's "print a header
  * when the sub-head changes from the previous row" check would fire on
  * nearly every row instead of once per group.
  *
  * `requestLimit` is the per-plugin cap the caller actually asked the search
  * layer for (the combobox's default cap, BROWSE_SEARCH_LIMIT for the browse
  * tab). It is passed in rather than read from a constant so cap detection
- * stays honest about which limit produced `searched` — a producer at exactly
+ * stays honest about which limit produced `searched`: a producer at exactly
  * this many raw hits is flagged `truncated`.
  */
 export function buildAvailableGroups(
@@ -142,7 +141,7 @@ export function buildAvailableGroups(
   // (this recomputes per keystroke over up to requestLimit rows per plugin).
   const labelCache = new Map<string, string>();
   const labelFor = (key: string): string => {
-    const ns = PLUGIN_KEY_RE.exec(key)?.[1] ?? '';
+    const ns = parsePluginStateKey(key)?.pluginId ?? '';
     let label = labelCache.get(ns);
     if (label === undefined) {
       label = producerLabel(key, plugins, t);

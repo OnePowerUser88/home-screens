@@ -14,6 +14,7 @@ import {
 import DefaultsPageShell from '@/components/editor/settings/DefaultsPageShell';
 import { useDefaultsPageHeader } from '@/components/editor/settings/useDefaultsPageHeader';
 import CanvasCard from '@/components/editor/settings/screen/CanvasCard';
+import TouchAllCard from '@/components/editor/settings/shared/TouchAllCard';
 import AppearanceCard from '@/components/editor/settings/screen/AppearanceCard';
 import { paginationDotDefaultsInUse } from '@/lib/pagination-dots';
 import SleepFormFields, {
@@ -24,6 +25,8 @@ import AlertFormFields, {
 } from '@/components/editor/settings/display/AlertFormFields';
 import type { DisplayState } from '@/lib/settings-form';
 import { useTranslate, type TranslateFn } from '@/i18n';
+import SettingsTabBar from './shared/SettingsTabBar';
+import FieldHint from '@/components/ui/FieldHint';
 
 /**
  * The Screen page's tab set, mirroring AutomationSection's URL-driven
@@ -57,6 +60,9 @@ function panelLabel(panel: ScreenPanel, t: TranslateFn): string {
  * `?panel=`, pick the tab from the highlight's field-id prefix instead of
  * always landing on `appearance` (where the highlight would silently
  * time out for sleep/alert fields).
+ *
+ * By prefix, not by looking the id up in the search index: a link can name
+ * an anchor the index has no row for, and it still has to open its tab.
  */
 function panelForHighlight(highlight: string | null): ScreenPanel {
   if (highlight?.startsWith('sleep.')) return 'sleep';
@@ -82,6 +88,8 @@ interface ScreenSectionProps {
   onDisplayChange: (updates: Partial<DisplayState>) => void;
   onSleepChange: (updates: Partial<SleepFormValues>) => void;
   onAlertsChange: (updates: Partial<AlertFormValues>) => void;
+  /** The Touch box changed saved settings in the store; the page's own copy of them must be read again. */
+  onTouchApplied: () => void;
 }
 
 /**
@@ -114,6 +122,7 @@ export default function ScreenSection({
   onDisplayChange,
   onSleepChange,
   onAlertsChange,
+  onTouchApplied,
 }: ScreenSectionProps) {
   const t = useTranslate('editor');
   const searchParams = useSearchParams();
@@ -160,7 +169,7 @@ export default function ScreenSection({
             {t('settings.defaultDisplayPage.descriptionPart2')}
           </p>
           {isMultiDisplay && (
-            <p className="text-xs text-hs-text-faint mt-2">
+            <FieldHint className="mt-2">
               {t('settings.defaultDisplayPage.multiDisplayNotePart1')}
               <strong className="text-hs-text-secondary">
                 {t('settings.defaultDisplayPage.multiDisplayNotePerDisplay')}
@@ -168,7 +177,7 @@ export default function ScreenSection({
               {t('settings.defaultDisplayPage.multiDisplayNotePart2')}
               <em>{t('settings.defaultDisplayPage.multiDisplayNotePerDisplaySection')}</em>
               {t('settings.defaultDisplayPage.multiDisplayNotePart3')}
-            </p>
+            </FieldHint>
           )}
         </>
       }
@@ -178,28 +187,20 @@ export default function ScreenSection({
       {/* Tab bar — same visual pattern as AutomationSection and
           PerDisplayPage. The backlink banner above follows the tab: it
           names the overrides of this tab's card and hides otherwise. */}
-      <div className="flex items-center border-b border-hs-border mb-5">
-        {SCREEN_PANELS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            data-testid={`screen-tab-${p}`}
-            onClick={() => navigateToPanel(p)}
-            className={`px-1 py-2.5 mr-6 text-sm transition-colors border-b-2 ${
-              panel === p
-                ? 'text-hs-text-primary border-hs-accent'
-                : 'text-hs-text-faint border-transparent hover:text-hs-text-secondary'
-            }`}
-          >
-            {panelLabel(p, t)}
-          </button>
-        ))}
-      </div>
+      <SettingsTabBar
+        tabs={SCREEN_PANELS}
+        active={panel}
+        onPick={navigateToPanel}
+        label={(p) => panelLabel(p, t)}
+        testIdPrefix="screen-tab"
+      />
 
       {/* Canvas controls — single-display installs only. In multi-display
           mode the global dims are vestigial (every DisplayNode owns its
           own resolution/rotation), so we hide them rather than letting
           the user edit values nothing reads. */}
+      {panel === 'appearance' && <TouchAllCard config={config} onApplied={onTouchApplied} />}
+
       {panel === 'appearance' && !isMultiDisplay && (
         <CanvasCard
           values={displayValues}
@@ -222,9 +223,9 @@ export default function ScreenSection({
           via SLEEP_OVERRIDE_FIELDS. */}
       {panel === 'sleep' && (
         <div>
-          <p className="text-xs text-hs-text-faint mb-3">
+          <FieldHint className="mb-3">
             {t('settings.defaultSleepPage.description')}
-          </p>
+          </FieldHint>
           <div className="rounded-lg border border-hs-border bg-hs-panel/40 p-4">
             <SleepFormFields values={sleepValues} onChange={onSleepChange} />
           </div>
@@ -237,9 +238,9 @@ export default function ScreenSection({
           is a per-display operation on the Overrides subtab. */}
       {panel === 'alerts' && (
         <div>
-          <p className="text-xs text-hs-text-faint mb-3">
+          <FieldHint className="mb-3">
             {t('settings.defaultAlertsPage.description')}
-          </p>
+          </FieldHint>
           <div className="rounded-lg border border-hs-border bg-hs-panel/40 p-4">
             <AlertFormFields values={alertValues} onChange={onAlertsChange} />
           </div>

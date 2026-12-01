@@ -7,6 +7,9 @@ import { useTranslate, type TranslateFn } from '@/i18n';
 import ProfilesSection from './ProfilesSection';
 import RulesSection from './RulesSection';
 import SharedStateSection from './SharedStateSection';
+import SettingsTabBar from './shared/SettingsTabBar';
+import { SETTINGS_INPUT_CLASS } from '@/components/ui/input-classes';
+import FieldHint from '@/components/ui/FieldHint';
 
 /**
  * The "Defaults → Automation" page — merged from the former Profiles,
@@ -78,7 +81,7 @@ export default function AutomationSection({ panel: routePanel }: { panel?: strin
             <select
               value={selectedDisplayId ?? allDisplays[0]?.id ?? ''}
               onChange={(e) => setSelectedDisplay(e.target.value || null)}
-              className="mt-1 block w-full rounded-md bg-hs-panel border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent"
+              className={`mt-1 block w-full ${SETTINGS_INPUT_CLASS}`}
             >
               {allDisplays.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -86,31 +89,21 @@ export default function AutomationSection({ panel: routePanel }: { panel?: strin
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-hs-text-faint mt-1.5">
+            <FieldHint className="mt-1.5">
               {t('settings.automationPage.displayPicker.help')}
-            </p>
+            </FieldHint>
           </label>
         </div>
       )}
 
       {/* Tab bar — same visual pattern as PerDisplayPage's subtab bar. */}
-      <div className="flex items-center border-b border-hs-border mb-5">
-        {AUTOMATION_PANELS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            data-testid={`automation-tab-${p}`}
-            onClick={() => navigateToPanel(p)}
-            className={`px-1 py-2.5 mr-6 text-sm transition-colors border-b-2 ${
-              panel === p
-                ? 'text-hs-text-primary border-hs-accent'
-                : 'text-hs-text-faint border-transparent hover:text-hs-text-secondary'
-            }`}
-          >
-            {panelLabel(p, t)}
-          </button>
-        ))}
-      </div>
+      <SettingsTabBar
+        tabs={AUTOMATION_PANELS}
+        active={panel}
+        onPick={navigateToPanel}
+        label={(p) => panelLabel(p, t)}
+        testIdPrefix="automation-tab"
+      />
 
       {panel === 'profiles' && <ProfilesSection embedded />}
       {panel === 'rules' && <RulesSection embedded />}

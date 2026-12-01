@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { editorFetch } from '@/lib/editor-fetch';
-import Button from '@/components/ui/Button';
-import ModalFrame from '@/components/ui/ModalFrame';
+import ModalFrame, { ModalBody, ModalFooter, ModalHeader, ModalPanel } from '@/components/ui/ModalFrame';
 import { useTranslate } from '@/i18n';
 import type { AuthStatus } from './types';
+import { SETTINGS_INPUT_CLASS } from '@/components/ui/input-classes';
+import FieldHint from '@/components/ui/FieldHint';
+import WallsStayLine from './WallsStayLine';
 
 // Status discriminants — kind drives styling/role explicitly so we never
 // sniff English prefixes from translated messages.
@@ -20,8 +22,8 @@ interface PasswordModalProps {
   onClose: () => void;
   /** Auth status changed as a result of set/disable. */
   onStatusChange: (status: AuthStatus) => void;
-  /** Display token fetched after set, or cleared (null) after disable. */
-  onDisplayTokenChange: (token: string | null) => void;
+  /** Display token read again after a password is set. */
+  onDisplayTokenChange: (token: string) => void;
 }
 
 /**
@@ -33,10 +35,11 @@ export default function PasswordModal({ mode, onClose, onStatusChange, onDisplay
   const t = useTranslate('editor');
   const tCore = useTranslate('core');
   /** What the hub said, in the household's language where it is a mistake we know. */
-  const refusal = (data: { error?: string; code?: string; minLength?: number }, fallback: string) => {
+  const refusal = (data: { code?: string; minLength?: number; retryAfterMinutes?: number }, fallback: string) => {
     if (data.code === 'wrong_password') return tCore('login.errors.wrongPassword');
     if (data.code === 'password_too_short') return t('settings.securityPage.errors.passwordTooShort', { count: data.minLength ?? 8 });
-    return data.error || fallback;
+    if (typeof data.retryAfterMinutes === 'number') return tCore('login.errors.tooManyTries', { count: data.retryAfterMinutes });
+    return fallback;
   };
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -44,6 +47,22 @@ export default function PasswordModal({ mode, onClose, onStatusChange, onDisplay
   const [confirmPassword, setConfirmPassword] = useState('');
   const [modalStatus, setModalStatus] = useState<ModalStatus | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // How many displays are showing right now, for the line that says they
+  // stay let in. Only asked when a first password is being set.
+  const [showingCount, setShowingCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (mode !== 'set') return;
+    let live = true;
+    editorFetch('/api/display/walls')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { showingCount?: number } | null) => {
+        if (live && data && typeof data.showingCount === 'number') setShowingCount(data.showingCount);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [mode]);
 
   async function handleSetPassword() {
     if (newPassword !== confirmPassword) {
@@ -80,7 +99,7 @@ export default function PasswordModal({ mode, onClose, onStatusChange, onDisplay
       setTimeout(onClose, 2000);
     } catch {
       setModalStatus({
-        message: t('common.networkError'),
+        message: tCore('refusals.hubUnreachable'),
         kind: 'error',
       });
     } finally {
@@ -116,7 +135,7 @@ export default function PasswordModal({ mode, onClose, onStatusChange, onDisplay
       setTimeout(onClose, 2000);
     } catch {
       setModalStatus({
-        message: t('common.networkError'),
+        message: tCore('refusals.hubUnreachable'),
         kind: 'error',
       });
     } finally {
@@ -141,11 +160,9 @@ export default function PasswordModal({ mode, onClose, onStatusChange, onDisplay
         });
         return;
       }
+      // The display key stays (Home Assistant holds it), so the panel keeps
+      // showing it, now as the key that is ready for a password.
       onStatusChange({ authEnabled: false, authenticated: false, hasDisplayToken: false });
-      // Clear stale token state so re-enabling doesn't show the old token.
-      // The token panel unmounts when the token goes null, resetting its
-      // reveal/copy/regenerate sub-state with it.
-      onDisplayTokenChange(null);
       setModalStatus({
         message: t('settings.securityPage.success.authDisabled'),
         kind: 'success',
@@ -153,7 +170,7 @@ export default function PasswordModal({ mode, onClose, onStatusChange, onDisplay
       setTimeout(onClose, 2000);
     } catch {
       setModalStatus({
-        message: t('common.networkError'),
+        message: tCore('refusals.hubUnreachable'),
         kind: 'error',
       });
     } finally {
@@ -170,114 +187,117 @@ export default function PasswordModal({ mode, onClose, onStatusChange, onDisplay
       closable={!submitting}
       className="w-full max-w-sm"
     >
-      <div className="bg-hs-panel border border-hs-border-strong rounded-lg p-6 w-full shadow-xl">
-        <h4 id="security-password-title" className="text-sm font-medium text-hs-text-body mb-4">
-          {mode === 'set' && t('settings.securityPage.modal.setTitle')}
-          {mode === 'change' && t('settings.securityPage.modal.changeTitle')}
-          {mode === 'disable' && t('settings.securityPage.modal.disableTitle')}
-        </h4>
+      <ModalPanel>
+        <ModalHeader
+          titleId="security-password-title"
+          title={mode === 'set' ? t('settings.securityPage.modal.setTitle')
+            : mode === 'change' ? t('settings.securityPage.modal.changeTitle')
+              : t('settings.securityPage.modal.disableTitle')}
+          onClose={onClose}
+          closable={!submitting}
+        />
 
-        {/* Say what the password covers before asking for one. Reached from
-            "Ask for a password on the family remote", the dialog has to
-            answer the question that row raised; Security's own page never
-            mentioned the remote at all. */}
-        {mode === 'set' && (
-          <p className="-mt-2 mb-4 text-xs text-hs-text-faint">
-            {t('settings.securityPage.modal.setExplanation')}
-          </p>
-        )}
-
-        <div className="space-y-3">
-          {(mode === 'change' || mode === 'disable') && (
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => { setCurrentPassword(e.target.value); setModalStatus(null); }}
-              placeholder={t('settings.securityPage.modal.currentPasswordPlaceholder')}
-              autoFocus
-              className="w-full rounded-md bg-hs-card border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent"
-            />
-          )}
-
-          {(mode === 'set' || mode === 'change') && (
+        <ModalBody>
+          {/* Say what the password covers before asking for one. Reached from
+              "Ask for a password on the family remote", the dialog has to
+              answer the question that row raised; Security's own page never
+              mentioned the remote at all. */}
+          {mode === 'set' && (
             <>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => { setNewPassword(e.target.value); setModalStatus(null); }}
-                placeholder={t('settings.securityPage.modal.newPasswordPlaceholder')}
-                autoFocus={mode === 'set'}
-                className="w-full rounded-md bg-hs-card border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent"
-              />
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => { setConfirmPassword(e.target.value); setModalStatus(null); }}
-                placeholder={t('settings.securityPage.modal.confirmPasswordPlaceholder')}
-                className="w-full rounded-md bg-hs-card border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent"
-              />
+              <FieldHint className="mb-2">
+                {t('settings.securityPage.modal.setExplanation')}
+              </FieldHint>
+              {/* The one thing a password breaks: anything calling the hub
+                  without signing in. The key is already made and stays. */}
+              <FieldHint className="mb-4" data-testid="set-password-display-key">
+                {t('settings.securityPage.modal.setDisplayKey')}
+              </FieldHint>
             </>
           )}
 
-          {mode === 'disable' && (
-            <p className="text-xs text-hs-text-faint">
-              {t('settings.securityPage.modal.disableWarning')}
-            </p>
-          )}
-
-          {modalStatus && (
-            <p
-              className={`text-xs ${modalStatus.kind === 'success' ? 'text-hs-success' : 'text-hs-danger'}`}
-              aria-live="polite"
-              role={modalStatus.kind === 'error' ? 'alert' : undefined}
-            >
-              {modalStatus.message}
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <Button variant="secondary" size="sm" onClick={onClose} disabled={submitting}>
-              {t('settings.securityPage.modal.cancel')}
-            </Button>
-            {mode === 'set' && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleSetPassword}
-                disabled={!newPassword || !confirmPassword || submitting}
-              >
-                {submitting
-                  ? t('settings.securityPage.modal.setting')
-                  : t('settings.securityPage.modal.setSubmit')}
-              </Button>
+          <div className="space-y-3">
+            {(mode === 'change' || mode === 'disable') && (
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => { setCurrentPassword(e.target.value); setModalStatus(null); }}
+                placeholder={t('settings.securityPage.modal.currentPasswordPlaceholder')}
+                autoFocus
+                className={`w-full ${SETTINGS_INPUT_CLASS}`}
+              />
             )}
-            {mode === 'change' && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleChangePassword}
-                disabled={!currentPassword || !newPassword || !confirmPassword || submitting}
-              >
-                {submitting
-                  ? t('settings.securityPage.modal.changing')
-                  : t('settings.securityPage.modal.changeSubmit')}
-              </Button>
+
+            {(mode === 'set' || mode === 'change') && (
+              <>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => { setNewPassword(e.target.value); setModalStatus(null); }}
+                  placeholder={t('settings.securityPage.modal.newPasswordPlaceholder')}
+                  autoFocus={mode === 'set'}
+                  className={`w-full ${SETTINGS_INPUT_CLASS}`}
+                />
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => { setConfirmPassword(e.target.value); setModalStatus(null); }}
+                  placeholder={t('settings.securityPage.modal.confirmPasswordPlaceholder')}
+                  className={`w-full ${SETTINGS_INPUT_CLASS}`}
+                />
+              </>
             )}
+
             {mode === 'disable' && (
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleDisable}
-                disabled={!currentPassword || submitting}
+              <FieldHint>
+                {t('settings.securityPage.modal.disableWarning')}
+              </FieldHint>
+            )}
+
+            {mode === 'set' && showingCount !== null && showingCount > 0 && (
+              <p className="text-xs text-hs-text-muted border-t border-hs-border pt-3" data-testid="first-password-walls">
+                <span className="font-medium text-hs-text-body">{t('settings.securityPage.modal.wallsStay', { count: showingCount })}</span>{' '}
+                {t('settings.securityPage.modal.wallsOff')}
+              </p>
+            )}
+
+            {mode === 'change' && (
+              <p className="text-xs text-hs-text-muted empty:hidden">
+                <WallsStayLine testId="change-password-walls" />
+              </p>
+            )}
+
+            {modalStatus && (
+              <p
+                className={`text-xs ${modalStatus.kind === 'success' ? 'text-hs-success' : 'text-hs-danger'}`}
+                aria-live="polite"
+                role={modalStatus.kind === 'error' ? 'alert' : undefined}
               >
-                {submitting
-                  ? t('settings.securityPage.modal.disabling')
-                  : t('settings.securityPage.modal.disableSubmit')}
-              </Button>
+                {modalStatus.message}
+              </p>
             )}
           </div>
-        </div>
-      </div>
+        </ModalBody>
+
+        <ModalFooter
+          onCancel={onClose}
+          cancelLabel={t('settings.securityPage.modal.cancel')}
+          cancelDisabled={submitting}
+          primary={mode === 'set' ? {
+            label: submitting ? t('settings.securityPage.modal.setting') : t('settings.securityPage.modal.setSubmit'),
+            onClick: handleSetPassword,
+            disabled: !newPassword || !confirmPassword || submitting,
+          } : mode === 'change' ? {
+            label: submitting ? t('settings.securityPage.modal.changing') : t('settings.securityPage.modal.changeSubmit'),
+            onClick: handleChangePassword,
+            disabled: !currentPassword || !newPassword || !confirmPassword || submitting,
+          } : {
+            label: submitting ? t('settings.securityPage.modal.disabling') : t('settings.securityPage.modal.disableSubmit'),
+            onClick: handleDisable,
+            disabled: !currentPassword || submitting,
+            variant: 'danger',
+          }}
+        />
+      </ModalPanel>
     </ModalFrame>
   );
 }

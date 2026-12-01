@@ -2,7 +2,8 @@ import { addDays, startOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth }
 import { parseEventWallTime } from '@/lib/calendar-utils';
 import { DEFAULT_EVENT_COLOR } from '@/lib/calendar-color';
 import { EVERYONE_COLOR, type EventOwner } from '@/lib/calendar-people';
-import { memberInitials } from '@/lib/family-avatar';
+import { getUniqueInitials, memberInitials } from '@/lib/family-avatar';
+import { calendarRanker } from '@/lib/calendar-order';
 import type { CalendarLegendMode, CalendarPerson } from '@/types/config';
 import type { FamilyGroup } from '@/types/family';
 
@@ -58,7 +59,7 @@ export function viewDayWindow(opts: {
  * the shared fetch window is usually wider than any single view.
  */
 export function eventsInWindow<T extends { start: string; end: string }>(
-  events: T[],
+  events: readonly T[],
   start: Date,
   end: Date,
   timezone?: string,
@@ -82,6 +83,19 @@ export interface LegendAvatar {
   name: string;
 }
 
+/** How many events each calendar has in what a view draws, for the wall's Calendars sheet. */
+export function sourceEventCounts(
+  events: readonly { start: string; end: string; sourceId?: string }[],
+  window: { start: Date; end: Date } | null,
+  timezone?: string,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const ev of window ? eventsInWindow(events, window.start, window.end, timezone) : events) {
+    if (ev.sourceId) counts.set(ev.sourceId, (counts.get(ev.sourceId) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /**
  * A color key row in any mode. `kind: 'source'` is the classic dot row;
  * `person` is one avatar; `group` is a stack of avatars; `everyone` is the
@@ -97,18 +111,19 @@ export type LegendRow =
  * The sources to show in a calendar legend: unique per sourceId, in
  * first-seen event order. Callers pass the events they actually render (after
  * their own source filtering), so a configured source with nothing in the
- * window never appears. The dot takes each source's most common event color,
- * not the first seen — Google applies per-event colorId overrides, and a lone
- * recolored event must not repaint the whole source's dot.
+ * window never appears. The dot takes each source's most common calendar
+ * color (`sourceColor` where an event was given a color of its own), not the
+ * first seen, so a lone recolored event never repaints the whole source's dot.
  */
 export function legendSources(
-  events: { sourceId?: string; sourceName?: string; calendarColor?: string }[],
+  events: { sourceId?: string; sourceName?: string; calendarColor?: string; sourceColor?: string }[],
 ): LegendSource[] {
   const seen = new Map<string, { sourceName: string; colorCounts: Map<string, number> }>();
   for (const ev of events) {
     if (!ev.sourceId || !ev.sourceName) continue;
     const entry = seen.get(ev.sourceId) ?? { sourceName: ev.sourceName, colorCounts: new Map<string, number>() };
-    const color = ev.calendarColor ?? DEFAULT_EVENT_COLOR;
+    // The calendar's colour where an event carries one of its own.
+    const color = ev.sourceColor ?? ev.calendarColor ?? DEFAULT_EVENT_COLOR;
     entry.colorCounts.set(color, (entry.colorCounts.get(color) ?? 0) + 1);
     seen.set(ev.sourceId, entry);
   }
@@ -143,8 +158,11 @@ export function peopleLegendRows(
   everyoneLabel: string,
 ): LegendRow[] {
   const owners = new Map<string, EventOwner>();
+  // The same letters as the name tags: a group's stack has no names beside it.
+  const initials = getUniqueInitials(people);
+  const lettersOf = (p: CalendarPerson) => initials.get(p.id) ?? memberInitials(p.name);
   for (const person of people) {
-    const owner: EventOwner = { id: person.id, name: person.name, color: person.color, initials: memberInitials(person.name, { max: 2 }) };
+    const owner: EventOwner = { id: person.id, name: person.name, color: person.color, initials: lettersOf(person) };
     for (const sourceId of person.sourceIds) if (!owners.has(sourceId)) owners.set(sourceId, owner);
   }
   const present = new Set<string>();
@@ -155,7 +173,7 @@ export function peopleLegendRows(
     if (owner) present.add(owner.id);
     else { shared = true; if (ev.sourceId) sharedSources.add(ev.sourceId); }
   }
-  const avatarOf = (p: CalendarPerson): LegendAvatar => ({ initials: memberInitials(p.name, { max: 2 }), color: p.color, name: p.name });
+  const avatarOf = (p: CalendarPerson): LegendAvatar => ({ initials: lettersOf(p), color: p.color, name: p.name });
   const rows: LegendRow[] = [];
   const placed = new Set<string>();
   if (mode === 'groups') {
@@ -170,7 +188,7 @@ export function peopleLegendRows(
     if (!present.has(person.id) || placed.has(person.id)) continue;
     rows.push({ kind: 'person', id: person.id, name: person.name, avatar: avatarOf(person), sourceIds: [...person.sourceIds] });
   }
-  if (shared) rows.push({ kind: 'everyone', id: '__everyone__', name: everyoneLabel, avatar: { initials: memberInitials(everyoneLabel, { max: 2 }), color: EVERYONE_COLOR, name: everyoneLabel }, sourceIds: [...sharedSources] });
+  if (shared) rows.push({ kind: 'everyone', id: '__everyone__', name: everyoneLabel, avatar: { initials: memberInitials(everyoneLabel), color: EVERYONE_COLOR, name: everyoneLabel }, sourceIds: [...sharedSources] });
   return rows;
 }
 
@@ -180,17 +198,32 @@ export function peopleLegendRows(
  * back to the classic source rows rather than an empty strip.
  */
 export function buildLegendRows(
-  events: { start: string; end: string; sourceId?: string; sourceName?: string; calendarColor?: string; kind?: string }[],
+  events: { start: string; end: string; sourceId?: string; sourceName?: string; calendarColor?: string; sourceColor?: string; kind?: string }[],
   window: { start: Date; end: Date } | null,
   timezone: string | undefined,
   labels: { holidays: string; everyone: string },
   mode: CalendarLegendMode | undefined,
   people: readonly CalendarPerson[] | undefined,
   groups: readonly Pick<FamilyGroup, 'id' | 'name' | 'memberIds'>[] | undefined,
+  /**
+   * The household's calendar order. The key reads top to bottom in the same
+   * order the cells do, so the legend doubles as a reminder of which calendar
+   * wins a crowded day. Only the source rows can honour it: a person or group
+   * row stands for a roster entry, not a calendar.
+   */
+  order?: readonly string[],
 ): LegendRow[] {
   const scoped = window ? eventsInWindow(events, window.start, window.end, timezone) : events;
   if ((mode === 'people' || mode === 'groups') && people && people.length > 0) {
     return peopleLegendRows(scoped, mode, people, groups ?? [], labels.everyone);
   }
-  return sourceLegendRows(legendSources(scoped).map((s) => (s.sourceId === 'holidays' ? { ...s, sourceName: labels.holidays } : s)));
+  const rows = sourceLegendRows(legendSources(scoped).map((s) => (s.sourceId === 'holidays' ? { ...s, sourceName: labels.holidays } : s)));
+  if (!order?.length) return rows;
+  const rank = calendarRanker(order);
+  // A row can stand for more than one calendar, so it takes the best rank it
+  // holds. Sort is stable, so unranked rows keep first-seen order behind the
+  // ranked ones, exactly as the cells treat them.
+  const best = (row: LegendRow) =>
+    row.sourceIds.length ? Math.min(...row.sourceIds.map(rank)) : Number.MAX_SAFE_INTEGER;
+  return [...rows].sort((a, b) => best(a) - best(b));
 }

@@ -1,6 +1,8 @@
-import type { MealCourseKind, MealSlotType, SavedMeal } from '@/types/config';
+import type { MealCourseKind, MealIngredient, MealSlotType, SavedMeal } from '@/types/config';
 import { parseMealieMealId } from './mealie-map';
-import { formatTagLabel, normalizeTag, type LibraryFilter } from './meal-constants';
+import type { TranslateFn } from '@/i18n/types';
+import { DEFAULT_MEAL_EMOJI, MEAL_TAGS, normalizeTag, type LibraryFilter } from './meal-constants';
+import { ingredientsToSave } from './meal-ingredients';
 import type { MealPickTarget } from './meal-courses';
 
 /**
@@ -37,13 +39,20 @@ export function splitMinutes(total: number): { hours: number; minutes: number } 
   return { hours: Math.floor(whole / 60), minutes: whole % 60 };
 }
 
+const FIXED_TAGS: ReadonlySet<string> = new Set(MEAL_TAGS);
+
 /**
- * A tag as a dish's meta line prints it. The family's own tags are stored
- * lowercase ("kid-friendly") and are dressed up; Mealie's categories and tags
- * are names the family typed and are shown as typed.
+ * A tag as a dish's meta line prints it. One of the fixed tags the meal forms
+ * offer ("kid-friendly") reads in the family's language from `core`
+ * `meal.tags.*`. Any other tag, and every Mealie category and tag, is a name
+ * someone typed and is shown as typed.
+ *
+ * `tCore` reads the `core` dictionary.
  */
-export function mealTagLabel(meal: Pick<SavedMeal, 'id'>, tag: string): string {
-  return isMealieMeal(meal) ? tag : formatTagLabel(tag);
+export function mealTagLabel(meal: Pick<SavedMeal, 'id'>, tag: string, tCore: TranslateFn): string {
+  if (isMealieMeal(meal)) return tag;
+  const fixed = normalizeTag(tag);
+  return FIXED_TAGS.has(fixed) ? tCore(`meal.tags.${fixed}`) : tag;
 }
 
 /**
@@ -62,6 +71,79 @@ export function mealKind(meal: Pick<SavedMeal, 'category'>): NonNullable<SavedMe
  */
 export function kindToSave(picked: NonNullable<SavedMeal['category']>, previous: SavedMeal['category']): SavedMeal['category'] {
   return picked === 'main' && previous === undefined ? undefined : picked;
+}
+
+/**
+ * A saved meal as a form holds it while the family edits it. The phone's form
+ * and the editor's Detail tab keep these in their own state and draw them
+ * their own way; what an absent value shows as, and what is saved, is decided
+ * here once.
+ */
+export interface MealFormFields {
+  name: string;
+  /** Empty for a meal with no picture of its own. */
+  emoji: string;
+  /** Minutes; a cleared number box holds `''` or nothing. */
+  prepTime: number | '' | undefined;
+  cookTime: number | '' | undefined;
+  servings: number | '' | undefined;
+  difficulty: SavedMeal['difficulty'];
+  kind: NonNullable<SavedMeal['category']>;
+  tags: string[];
+  ingredients: MealIngredient[];
+  recipeUrl: string;
+  notes: string;
+  /** The form's own heart. Left out by a form that has none, and the meal keeps the one it had. */
+  favorite?: boolean;
+}
+
+/**
+ * What a form opens with: a saved meal's values, or a new meal's (`null`).
+ * A new meal starts with the plate; a saved meal with no picture stays
+ * without one, so opening and saving it does not give it a picture on the
+ * wall. Tags are read in their stored form ("Batch Cook" is `batch-cook`),
+ * once each, so every form ticks the same chip and saves the same word.
+ */
+export function mealFormFields(meal: SavedMeal | null): Required<MealFormFields> {
+  return {
+    name: meal?.name ?? '',
+    emoji: meal ? meal.emoji ?? '' : DEFAULT_MEAL_EMOJI,
+    prepTime: meal?.prepTime,
+    cookTime: meal?.cookTime,
+    servings: meal?.servings,
+    difficulty: meal?.difficulty,
+    kind: meal ? mealKind(meal) : 'main',
+    tags: [...new Set((meal?.tags ?? []).map(normalizeTag))],
+    ingredients: (meal?.ingredients ?? []).map((row) => ({ ...row })),
+    recipeUrl: meal?.recipeUrl ?? '',
+    notes: meal?.notes ?? '',
+    favorite: meal?.isFavorite ?? false,
+  };
+}
+
+/**
+ * The meal a form saves, or null while it has no name: a meal without one is
+ * a blank row in every list and picker. `existing` is the meal being edited
+ * (null for a new one, which gets `newId()`).
+ */
+export function buildSavedMeal(fields: MealFormFields, existing: SavedMeal | null, newId: () => string): SavedMeal | null {
+  const name = fields.name.trim();
+  if (!name) return null;
+  return {
+    id: existing?.id ?? newId(),
+    name,
+    emoji: fields.emoji || undefined,
+    prepTime: Number(fields.prepTime) || undefined,
+    cookTime: Number(fields.cookTime) || undefined,
+    servings: Number(fields.servings) || undefined,
+    difficulty: fields.difficulty,
+    category: kindToSave(fields.kind, existing?.category),
+    tags: fields.tags.length > 0 ? fields.tags : undefined,
+    ingredients: ingredientsToSave(fields.ingredients),
+    recipeUrl: fields.recipeUrl.trim() || undefined,
+    notes: fields.notes.trim() || undefined,
+    isFavorite: fields.favorite === undefined ? existing?.isFavorite : fields.favorite || undefined,
+  };
 }
 
 /**
@@ -189,6 +271,19 @@ function sameCategoryWord(a: string, b: string): boolean {
 function categoryNamed<C extends { name: string }>(category: C, words: readonly string[]): boolean {
   const name = categoryWord(category.name);
   return words.some((w) => sameCategoryWord(name, categoryWord(w)));
+}
+
+/**
+ * The kind of dish a Mealie recipe is, from the household's own category
+ * names, which the hub hands over as the recipe's first tags: one filed
+ * under Side, Dessert or Drink (or the word in the household's language,
+ * `localWords`) is that; anything else, and anything also filed as a main
+ * dish, is a main dish.
+ */
+export function courseKindFromTags(tags: readonly string[] | undefined, localWords: Partial<Record<MealCourseKind, readonly string[]>> = {}): MealCourseKind {
+  const named = (kind: MealCourseKind) => matchCourseCategory((tags ?? []).map((name) => ({ name, slug: name })), kind, localWords[kind] ?? []) !== null;
+  if (named('main')) return 'main';
+  return (['side', 'dessert', 'drink'] as const).find(named) ?? 'main';
 }
 
 /** Names a household might give its Mealie categories of dinners, in the seven languages Home Screens ships. */

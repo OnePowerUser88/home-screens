@@ -1,6 +1,8 @@
+import { isoWeekday, weekDatesContaining } from './iso-date';
 import { localISODate } from './timezone';
 import { formatClockTime } from './clock-time';
 import type { SavedMeal, PlannedMeal, MealSlotType, MealSettings, MealPlanSource, FullscreenTypographySize, TimeFormat, MealCourseKind } from '@/types/config';
+import { formatList } from '@/i18n/formatters';
 import { DEFAULT_LOCALE } from '@/i18n/manifest';
 import { COURSE_KINDS, resolveCourses, type ResolvedCourse } from './meal-courses';
 
@@ -44,6 +46,9 @@ export const TYPOGRAPHY_SIZES: { value: FullscreenTypographySize; label: string;
  */
 const DEFAULT_SLOTS: readonly MealSlotType[] = ['breakfast', 'lunch', 'dinner'];
 
+/** How hard a dish is to make, easiest first: the order both meal forms offer them. */
+export const MEAL_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+
 /** Difficulty level colors (hex) */
 export const DIFFICULTY_COLORS: Record<string, string> = {
   easy:   '#10b981',
@@ -86,14 +91,6 @@ export const FOOD_EMOJIS = [
 /** Normalize a tag to canonical form: 'Batch Cook' → 'batch-cook' */
 export function normalizeTag(tag: string): string {
   return tag.toLowerCase().replace(/\s+/g, '-');
-}
-
-/** Capitalize a tag for display: 'kid-friendly' → 'Kid-Friendly' */
-export function formatTagLabel(tag: string): string {
-  return tag
-    .split('-')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join('-');
 }
 
 /** Capitalize for simple labels: 'produce' → 'Produce' */
@@ -194,8 +191,8 @@ export function getLocalizedDayNames(
  */
 export function formatDayList(dates: readonly string[], locale: string = DEFAULT_LOCALE): string {
   const names = getLocalizedDayNames(locale, 'full');
-  const days = [...new Set(dates)].sort().map((date) => names[dateToDayIndex(date)]);
-  return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(days);
+  const days = [...new Set(dates)].sort().map((date) => names[isoWeekday(date)]);
+  return formatList(days, locale);
 }
 
 const MONTH_NAME_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
@@ -287,11 +284,6 @@ export function fromISODate(s: string): Date {
   return new Date(s + 'T12:00:00');
 }
 
-/** Get the day-of-week index (0=Sun) for an ISO date string */
-export function dateToDayIndex(date: string): number {
-  return new Date(date + 'T12:00:00').getDay();
-}
-
 /** Get the ISO date range (start, end) for the week containing `referenceDate` */
 export function getWeekRange(
   referenceDate: Date,
@@ -312,23 +304,13 @@ export function getWeekDatesForRange(
   start: string,
   weekStartDay: 'sunday' | 'monday' = 'sunday',
 ): string[] {
-  const d = fromISODate(start);
-  // If start isn't already aligned, align it
-  const dow = d.getDay();
-  const offset = weekStartDay === 'monday' ? ((dow + 6) % 7) : dow;
-  d.setDate(d.getDate() - offset);
-  const dates: string[] = [];
-  for (let i = 0; i < 7; i++) {
-    const day = new Date(d);
-    day.setDate(d.getDate() + i);
-    dates.push(toISODate(day));
-  }
-  return dates;
+  // A start that is not already aligned is moved back to its week's first day.
+  return weekDatesContaining(start, weekStartDay);
 }
 
 /**
  * The seven days of the week before `weekDates` (a week's `YYYY-MM-DD` days,
- * in order), for Copy Last Week. Built with the household's `weekStartDay`:
+ * in order), for Copy last week. Built with the household's `weekStartDay`:
  * without it the window was shifted by a day for a Monday-start household.
  */
 export function previousWeekDates(
@@ -605,7 +587,7 @@ export function mealPhases(served: readonly { at: number }[], nowMinutes: number
  * The slot of `date` whose meal is being served at `nowMinutes` (see
  * `mealPhases`), or null between meals. Only planned meals take turns, so an
  * empty lunch never holds "now" and a dinner keeps it until its own window
- * closes. The phone's This Week, the wall's Week and both Today views mark
+ * closes. The phone's This week, the wall's Week and both Today views mark
  * their "now" with this, and `getNextPlannedMeal` leads with the same meal.
  */
 export function currentMealSlot(
@@ -624,7 +606,7 @@ export function currentMealSlot(
 /**
  * Walk forward from now to the first meal that is not over: the one being
  * served, else today's next, then up to a week ahead in serving order.
- * Both the small meal-planner card and the fullscreen Next Meal view resolve
+ * Both the small meal-planner card and the fullscreen Next meal view resolve
  * through this, so the two can never disagree about what's next. Returns
  * null only when nothing is planned in the coming week.
  *
@@ -798,6 +780,10 @@ export function normalizeMealSettings(raw: unknown): MealSettings {
   // Kept with no Mealie connected: refusing it would refuse every other meal
   // setting too, and every surface already says Mealie isn't connected.
   const planSource: MealPlanSource | undefined = r.planSource === 'mealie' ? r.planSource : undefined;
+  // A to-do list id; whether the list still exists is read where it is used.
+  const groceryExtrasListId = typeof r.groceryExtrasListId === 'string' && r.groceryExtrasListId.trim() && r.groceryExtrasListId.length <= 200
+    ? r.groceryExtrasListId
+    : undefined;
 
   return {
     enabledSlots,
@@ -805,6 +791,7 @@ export function normalizeMealSettings(raw: unknown): MealSettings {
     defaultSlotTimes,
     ...(timeFormat ? { timeFormat } : {}),
     ...(planSource ? { planSource } : {}),
+    ...(groceryExtrasListId ? { groceryExtrasListId } : {}),
   };
 }
 
@@ -841,22 +828,23 @@ export function servingTimeView(
 }
 
 /**
- * Format an "HH:MM" 24-hour time string for display.
+ * Format an "HH:MM" 24-hour time string for display in `locale`.
  * Honors the global timeFormat preference. Returns empty string for invalid input.
  *
  * Thin wrapper over the shared clock-time formatter so the meal planner and
  * every other surface that shows a time of day render it identically.
  *
  * Examples:
- *   formatMealTime('18:30', '12h') → '6:30 PM'
- *   formatMealTime('18:30', '24h') → '18:30'
- *   formatMealTime('07:00', '12h') → '7:00 AM'
+ *   formatMealTime('18:30', '12h', 'en-US') → '6:30 PM'
+ *   formatMealTime('18:30', '24h', 'en-US') → '18:30'
+ *   formatMealTime('07:00', '24h', 'da-DK') → '07.00'
  */
 export function formatMealTime(
   time: string | undefined,
   format: TimeFormat,
+  locale: string,
 ): string {
-  return formatClockTime(time, format);
+  return formatClockTime(time, format, locale);
 }
 
 /**

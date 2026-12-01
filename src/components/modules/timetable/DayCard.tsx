@@ -18,14 +18,15 @@ import type { WeekLetter } from '@/types/timetables';
 import { smallPrintPx, type TimetableShed } from '@/lib/timetable-layout';
 import { axisShare, tickLabel, type DayAxis, type FamilyDayBlock, type FamilyDayRow } from '@/lib/timetable-day';
 import { careLineForm, DAY_LINE, nameFitsLine, wordsFit, type ColumnsGeometry, type DayGeometry, type RowsGeometry } from '@/lib/timetable-day-fit';
-import { ink } from '@/lib/constants';
-import { formatClockMinutes, formatClockTime } from '@/lib/clock-time';
+import { ink, NO_VALUE } from '@/lib/constants';
+import { formatClockMinutes, formatClockTime, parseTimeToMinutes } from '@/lib/clock-time';
 import { pickGridTimeColor } from '@/lib/calendar-color';
 import { hyphenateSubjectName, SUBJECT_BREAK_MARKS } from '@/lib/timetable-subjects';
 import { useTranslate } from '@/i18n';
-import { SubjectIcon } from './cells';
+import { SubjectIcon, atLeast } from './cells';
 import type { PersonEntry } from './useTimetablePeople';
-import { memberInitials, memberInk } from '@/lib/family-avatar';
+import { memberInitials } from '@/lib/family-avatar';
+import { MemberBadge } from '../shared/MemberBadge';
 
 export interface DayTokens {
   /** The card's background: what a subject colour is tinted into. */
@@ -35,7 +36,10 @@ export interface DayTokens {
   /** The size the day is drawn at, which every pixel floor below is capped to. */
   base: number;
   timeFormat: TimeFormat;
+  /** The language the words are hyphenated in. */
   locale: string;
+  /** The formatting language times are written in. */
+  formattingLocale: string;
   detail: TimetableDetail;
   /** What the rows have given up: 1 drops the rooms and times, 2 the names. */
   shed: TimetableShed;
@@ -51,11 +55,6 @@ export interface DayPerson {
 }
 
 type CellStyle = CSSProperties & Record<`--${string}`, string | number>;
-
-/** A size in em with a pixel floor, capped at the day's own size. */
-function atLeast(px: number, em: number, base: number): string {
-  return `${smallPrintPx(base, { px, em }).toFixed(2)}px`;
-}
 
 const NOWRAP: CSSProperties = { whiteSpace: 'nowrap' };
 const ELLIPSIS: CSSProperties = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
@@ -175,25 +174,14 @@ function rowGrid(geometry: RowsGeometry, base: number): CSSProperties {
 
 function Avatar({ entry, em = 0.8 }: { entry: PersonEntry; em?: number }) {
   return (
-    <span
+    <MemberBadge
       aria-hidden="true"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: `${1.7 * em}em`,
-        height: `${1.7 * em}em`,
-        flexShrink: 0,
-        borderRadius: '50%',
-        fontSize: `${0.88 * em}em`,
-        fontWeight: 800,
-        lineHeight: 1,
-        background: entry.member.color,
-        color: memberInk(entry.member.color),
-      }}
-    >
-      {memberInitials(entry.member.name)}
-    </span>
+      initials={memberInitials(entry.member.name)}
+      color={entry.member.color}
+      fontSize={`${0.88 * em}em`}
+      size={`${1.7 * em}em`}
+      style={{ fontWeight: 800 }}
+    />
   );
 }
 
@@ -238,7 +226,7 @@ function StartsLine({ row, tokens }: { row: FamilyDayRow; tokens: DayTokens }) {
     <div data-testid="timetable-day-start" style={{ display: 'flex', alignItems: 'baseline', gap: '0.3em', marginTop: '0.08em', ...NOWRAP }}>
       <span style={{ fontSize: small, fontWeight: 600, color: ink(0.62) }}>{t('timetable.startsWord')}</span>
       <b style={{ fontSize: '1.12em', fontWeight: 750, letterSpacing: '-0.01em', ...TABULAR }}>
-        {formatClockTime(row.span.start, tokens.timeFormat)}
+        {formatClockTime(row.span.start, tokens.timeFormat, tokens.formattingLocale)}
       </b>
     </div>
   );
@@ -248,7 +236,7 @@ function StartsLine({ row, tokens }: { row: FamilyDayRow; tokens: DayTokens }) {
 function EndLines({ row, tokens, align, availablePx }: { row: FamilyDayRow; tokens: DayTokens; align: 'start' | 'center'; availablePx?: number }) {
   const t = useTranslate('modules');
   const small = atLeast(15, 0.56, tokens.base);
-  const clock = (time: string) => formatClockTime(time, tokens.timeFormat);
+  const clock = (time: string) => formatClockTime(time, tokens.timeFormat, tokens.formattingLocale);
   // A column foot too narrow for "OGS until 15:00" says "until 15:00": the
   // time is the half that matters, and the band on the clock names the care.
   let careLine: string | null = null;
@@ -261,7 +249,7 @@ function EndLines({ row, tokens, align, availablePx }: { row: FamilyDayRow; toke
     <>
       <span style={{ fontSize: small, fontWeight: 600, color: ink(0.62), ...NOWRAP }}>{t('timetable.endsWord')}</span>
       <b style={{ fontSize: align === 'center' ? '1.05em' : '1.12em', fontWeight: 750, letterSpacing: '-0.01em', ...TABULAR, ...NOWRAP }}>
-        {row.span ? clock(row.span.end) : '–'}
+        {row.span ? clock(row.span.end) : NO_VALUE}
       </b>
       {careLine && (
         <span style={{ fontSize: small, fontWeight: 600, color: ink(0.8), ...TABULAR, ...ELLIPSIS, maxWidth: '100%' }}>
@@ -358,7 +346,7 @@ function LessonBody({ block, tokens, icons, usualCourse, availablePx }: { block:
       )}
       {subs && block.room && <div style={subStyle}>{t('timetable.room', { room: block.room })}</div>}
       {subs && tokens.detail === 'more' && (
-        <div style={subStyle}>{formatClockTime(block.start, tokens.timeFormat)}</div>
+        <div style={subStyle}>{formatClockTime(block.start, tokens.timeFormat, tokens.formattingLocale)}</div>
       )}
       {block.off && (
         <div style={{ fontSize: atLeast(14, 0.5, tokens.base), fontWeight: 700, marginTop: '0.14em', ...NOWRAP }}>
@@ -537,7 +525,7 @@ function Block({
         {block.label}
       </b>
       <span style={{ fontSize: atLeast(15, 0.54, tokens.base), fontWeight: 600, color: ink(0.7), marginTop: '0.1em', ...TABULAR, ...NOWRAP }}>
-        {t('timetable.careUntilShort', { time: formatClockTime(block.end, tokens.timeFormat) })}
+        {t('timetable.careUntilShort', { time: formatClockTime(block.end, tokens.timeFormat, tokens.formattingLocale) })}
       </span>
     </div>
   );
@@ -568,7 +556,7 @@ function Lane({
   const lines = axis.ticks.filter((tick) => tick > axis.startMin && tick < axis.endMin);
   const surviving = row.blocks.filter((b) => b.kind === 'lesson' && !b.off);
   const lastEnd = surviving.length ? share(surviving[surviving.length - 1].endMin) : null;
-  const cut = row.cutAt ? share(parseClock(row.cutAt)) : null;
+  const cut = row.cutAt ? share(parseTimeToMinutes(row.cutAt) ?? NaN) : null;
   // A dotted leader runs from the last lesson to the end of the clock on a day
   // that ends early, so an early finish reads as an early finish and not as a
   // row that ran out of lessons.
@@ -621,7 +609,7 @@ function Lane({
         />
       )}
       {nowMin !== null && (
-        <NowLine nowShare={share(nowMin)} orientation={orientation} time={formatClockMinutes(nowMin, tokens.timeFormat)} />
+        <NowLine nowShare={share(nowMin)} orientation={orientation} time={formatClockMinutes(nowMin, tokens.timeFormat, tokens.formattingLocale)} />
       )}
       {leader && lastEnd !== null && (
         <div
@@ -635,11 +623,6 @@ function Lane({
       )}
     </div>
   );
-}
-
-function parseClock(time: string): number {
-  const [h, m] = time.split(':').map(Number);
-  return h * 60 + m;
 }
 
 /** A day school is shut: the reason, across the whole lane. */
@@ -767,7 +750,7 @@ export function DayHeaderCard({ pill, title, weekLetter, weekNumber, banner, axi
     );
   }
   const g = geometry as RowsGeometry;
-  const nowTime = nowMin === null ? '' : formatClockMinutes(nowMin, tokens.timeFormat);
+  const nowTime = nowMin === null ? '' : formatClockMinutes(nowMin, tokens.timeFormat, tokens.formattingLocale);
   const covered = ticksUnderPill(axis, nowMin, 'rows', g.lanePx, tokens.base, nowTime);
   return (
     <div data-testid="timetable-day-header" style={{ ...rowGrid(g, tokens.base), gridTemplateRows: '56% 44%' }}>
@@ -789,7 +772,7 @@ export function DayHeaderCard({ pill, title, weekLetter, weekNumber, banner, axi
               ...NOWRAP,
             }}
           >
-            {tickLabel(tick, tokens.timeFormat)}
+            {tickLabel(tick, tokens.timeFormat, tokens.formattingLocale)}
           </span>
         ))}
         {nowMin !== null && <NowPill nowShare={axisShare(axis, nowMin)} orientation="rows" tokens={tokens} time={nowTime} />}
@@ -855,7 +838,7 @@ export function DayRowCard({ person, axis, share, geometry, tokens, nowMin = nul
 /** The narrow card on the left in columns, carrying the hour labels. */
 export function DayRulerCard({ axis, geometry, tokens, nowMin = null }: { axis: DayAxis; geometry: DayGeometry; tokens: DayTokens; nowMin?: number | null }) {
   const g = geometry as ColumnsGeometry;
-  const nowTime = nowMin === null ? '' : formatClockMinutes(nowMin, tokens.timeFormat);
+  const nowTime = nowMin === null ? '' : formatClockMinutes(nowMin, tokens.timeFormat, tokens.formattingLocale);
   const covered = ticksUnderPill(axis, nowMin, 'columns', g.lanePx, tokens.base, nowTime);
   return (
     <div data-testid="timetable-day-ruler" style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, fontSize: `${tokens.base.toFixed(2)}px` }}>
@@ -876,7 +859,7 @@ export function DayRulerCard({ axis, geometry, tokens, nowMin = null }: { axis: 
               ...NOWRAP,
             }}
           >
-            {tickLabel(tick, tokens.timeFormat)}
+            {tickLabel(tick, tokens.timeFormat, tokens.formattingLocale)}
           </span>
         ))}
         {nowMin !== null && <NowPill nowShare={axisShare(axis, nowMin)} orientation="columns" tokens={tokens} time={nowTime} />}

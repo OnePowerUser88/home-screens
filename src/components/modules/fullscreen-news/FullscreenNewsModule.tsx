@@ -20,6 +20,7 @@ import {
 } from './news-canvas';
 import StoryView from './StoryView';
 import FrontPageView from './FrontPageView';
+import { FullscreenStateShell, fullscreenStateStyle } from '../shared/FullscreenStateShell';
 
 interface FullscreenNewsModuleProps {
   config: FullscreenNewsConfig;
@@ -49,7 +50,7 @@ export default function FullscreenNewsModule({ config, style, fullscreenTheme, t
   const view = config.view ?? 'story';
   const rotateMs = Math.max(1000, config.rotateIntervalMs ?? 15_000);
 
-  const { items, data, error, failed, allFailed } = useNewsFeeds(config, config.refreshIntervalMs ?? DEFAULT_REFRESH_MS);
+  const { items, data, error, failed, allFailed, newKeys } = useNewsFeeds(config, config.refreshIntervalMs ?? DEFAULT_REFRESH_MS);
 
   // One rotation drives both views: stories one at a time, or front pages
   // six stories at a time.
@@ -71,13 +72,11 @@ export default function FullscreenNewsModule({ config, style, fullscreenTheme, t
   });
 
   const themeGround = { backgroundColor: theme.bg, backgroundImage: theme.bgImage ?? 'none' };
-  const stateStyle = { ...style, textColor: theme.text };
   // Every pre-content state sits on the theme ground at a canvas-relative
-  // base size, so the shared state cards scale with the display.
+  // type size, so the shared state cards scale with the display.
+  const stateStyle = fullscreenStateStyle(style, theme, dims);
   const stateShell = (content: ReactNode) => (
-    <div ref={containerRef} data-fullscreen-news-view={view} className="w-full h-full" style={{ ...themeGround, fontSize: Math.min(dims.w, dims.h) * 0.026 }}>
-      {content}
-    </div>
+    <FullscreenStateShell theme={theme} containerRef={containerRef} data-fullscreen-news-view={view}>{content}</FullscreenStateShell>
   );
 
   // "Nothing configured yet" is answered before the gate, so a module with no
@@ -98,7 +97,7 @@ export default function FullscreenNewsModule({ config, style, fullscreenTheme, t
 
   const scale = buildNewsScale(dims.w, dims.h, getTypoMultiplier(config.typographySize ?? 'medium'));
   const ctx: NewsViewContext = {
-    items, scale, theme, accent, options, t, locale, now, onTap, timezone,
+    items, scale, theme, accent, options, t, locale, now, newKeys, onTap, timezone,
     timeFormat: householdTimeFormat(timeFormat, locale),
     unavailable: failed.map(({ feed }) => feedDisplayLabel(feed, t)),
   };

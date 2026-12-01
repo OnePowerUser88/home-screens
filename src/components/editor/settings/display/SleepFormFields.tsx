@@ -5,6 +5,9 @@ import Toggle from '@/components/ui/Toggle';
 import { useTranslate } from '@/i18n';
 import HomeTimeHint from '@/components/editor/HomeTimeHint';
 import SleepTimelinePreview from './SleepTimelinePreview';
+import { SETTINGS_INPUT_CLASS } from '@/components/ui/input-classes';
+import FieldHint from '@/components/ui/FieldHint';
+import { SettingsSubHeading } from '@/components/editor/settings/shared/SettingsPanel';
 
 export interface SleepFormValues {
   sleepEnabled: boolean;
@@ -38,7 +41,7 @@ interface SleepFormFieldsProps {
 }
 
 const TIME_INPUT_CLASS =
-  'mt-1 block w-full rounded-md bg-hs-card border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent';
+  `mt-1 block w-full ${SETTINGS_INPUT_CLASS}`;
 
 /**
  * The shared form body for sleep / dim schedule / screensaver settings,
@@ -49,9 +52,9 @@ const TIME_INPUT_CLASS =
  * idle dimming ("when nobody's using it"), the two schedules ("every day at
  * set times"), and the shared dimmed appearance ("while dimmed") — with a
  * 24-hour preview bar up top so the resulting day is visible at a glance. The
- * "while dimmed" fields apply to any dimming source, which is why they live
- * in their own section instead of under the idle toggle; when nothing can dim
- * the display the section collapses to an explanatory note.
+ * "while dimmed" fields apply to both the idle and the scheduled dim, which is
+ * why they live in their own section instead of under the idle toggle; when
+ * neither is on the brightness slider gives way to an explanatory note.
  */
 export default function SleepFormFields({ values, onChange, disabled = false }: SleepFormFieldsProps) {
   const t = useTranslate('editor');
@@ -84,7 +87,7 @@ export default function SleepFormFields({ values, onChange, disabled = false }: 
           onChange={(v) => onChange({ sleepEnabled: v })}
         />
       </div>
-      <p className="text-xs text-hs-text-faint">{t('settings.sleepFormFields.enableHelp')}</p>
+      <FieldHint>{t('settings.sleepFormFields.enableHelp')}</FieldHint>
 
       {/* The timeline stays on screen while sleep is off, greyed out. Hiding
           it left the tab as a lone toggle with nothing to judge: the only way
@@ -101,7 +104,7 @@ export default function SleepFormFields({ values, onChange, disabled = false }: 
               dimAfterMinutes={dimAfterMinutes}
             />
           </div>
-          <p className="text-xs text-hs-text-faint">{t('settings.sleepFormFields.disabledHelp')}</p>
+          <FieldHint>{t('settings.sleepFormFields.disabledHelp')}</FieldHint>
         </>
       )}
 
@@ -116,9 +119,9 @@ export default function SleepFormFields({ values, onChange, disabled = false }: 
 
           {/* ── When nobody's using it ─────────────────────────────── */}
           <div className="rounded-lg border border-hs-border-strong p-3.5 space-y-3">
-            <p className="text-[11px] uppercase tracking-wider text-hs-text-faint">
+            <SettingsSubHeading>
               {t('settings.sleepFormFields.idleSectionTitle')}
-            </p>
+            </SettingsSubHeading>
             <div data-field-id="sleep.idleDimEnabled">
               <Toggle
                 label={t('settings.sleepFormFields.idleDimLabel')}
@@ -128,7 +131,7 @@ export default function SleepFormFields({ values, onChange, disabled = false }: 
               />
             </div>
             {!idleDimEnabled && (
-              <p className="text-xs text-hs-text-faint">{t('settings.sleepFormFields.idleDimOffHelp')}</p>
+              <FieldHint>{t('settings.sleepFormFields.idleDimOffHelp')}</FieldHint>
             )}
             {idleDimEnabled && (
               <>
@@ -154,7 +157,7 @@ export default function SleepFormFields({ values, onChange, disabled = false }: 
                   />
                 </div>
                 {sleepAfterMinutes === 0 && (
-                  <p className="text-xs text-hs-text-faint -mt-1">{t('settings.sleepFormFields.sleepAfterHelp')}</p>
+                  <FieldHint className="-mt-1">{t('settings.sleepFormFields.sleepAfterHelp')}</FieldHint>
                 )}
               </>
             )}
@@ -162,9 +165,9 @@ export default function SleepFormFields({ values, onChange, disabled = false }: 
 
           {/* ── Every day at set times ─────────────────────────────── */}
           <div className="rounded-lg border border-hs-border-strong p-3.5 space-y-3">
-            <p className="text-[11px] uppercase tracking-wider text-hs-text-faint">
+            <SettingsSubHeading>
               {t('settings.sleepFormFields.scheduleSectionTitle')}
-            </p>
+            </SettingsSubHeading>
             <div data-field-id="sleep.dimScheduleEnabled">
               <Toggle
                 label={t('settings.sleepFormFields.dimScheduleLabel')}
@@ -228,9 +231,9 @@ export default function SleepFormFields({ values, onChange, disabled = false }: 
                     className={TIME_INPUT_CLASS}
                   />
                 </label>
-                <p className="col-span-2 text-xs text-hs-text-faint">
+                <FieldHint className="col-span-2">
                   {t('settings.sleepFormFields.sleepScheduleHelp')}
-                </p>
+                </FieldHint>
               </div>
             )}
 
@@ -253,26 +256,26 @@ export default function SleepFormFields({ values, onChange, disabled = false }: 
                     disabled={disabled}
                   />
                 </div>
-                <p className="text-xs text-hs-text-faint">
+                <FieldHint>
                   {t('settings.sleepFormFields.wakeHoldHelp')}
-                </p>
+                </FieldHint>
               </div>
             )}
           </div>
 
           {/* ── While dimmed ───────────────────────────────────────── */}
-          {/* The screensaver select stays visible even when nothing here can
-              dim the display: remote brightness (display-control module or
-              /remote) dims through its own brightnessOverride and still shows
-              the screensaver, so its control must remain reachable. Only the
-              brightness slider is truly inert in that state — remote dimming
-              supplies its own level. */}
+          {/* Both fields belong to the idle and scheduled dims only. Remote
+              brightness (the phone, a Display Control slider) dims through its
+              own brightnessOverride, at its own level and with no screensaver
+              (SleepOverlay). So with neither dim on, the brightness slider
+              goes and the note says the screensaver will not show; the select
+              stays, keeping the choice for when a dim is turned on. */}
           <div className="rounded-lg border border-hs-border-strong p-3.5 space-y-3">
-            <p className="text-[11px] uppercase tracking-wider text-hs-text-faint">
+            <SettingsSubHeading>
               {t('settings.sleepFormFields.dimmedSectionTitle')}
-            </p>
+            </SettingsSubHeading>
             {!somethingDims && (
-              <p className="text-xs text-hs-text-faint">{t('settings.sleepFormFields.nothingDimsNote')}</p>
+              <FieldHint>{t('settings.sleepFormFields.nothingDimsNote')}</FieldHint>
             )}
             {somethingDims && (
               <div data-field-id="sleep.dimBrightness">
@@ -293,14 +296,13 @@ export default function SleepFormFields({ values, onChange, disabled = false }: 
                 value={screensaverMode}
                 disabled={disabled}
                 onChange={(e) => onChange({ screensaverMode: e.target.value })}
-                className="mt-1 block w-full rounded-md bg-hs-card border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent disabled:opacity-70"
+                className={`mt-1 block w-full ${SETTINGS_INPUT_CLASS} disabled:opacity-70`}
               >
                 <option value="clock">{t('settings.sleepFormFields.screensaverClock')}</option>
                 <option value="blank">{t('settings.sleepFormFields.screensaverBlank')}</option>
-                <option value="off">{t('settings.sleepFormFields.screensaverOff')}</option>
               </select>
             </label>
-            <p className="text-xs text-hs-text-faint">{t('settings.sleepFormFields.dimmedSectionHelp')}</p>
+            <FieldHint>{t('settings.sleepFormFields.dimmedSectionHelp')}</FieldHint>
           </div>
 
           {/* ── While turned off ───────────────────────────────────── */}
@@ -311,9 +313,9 @@ export default function SleepFormFields({ values, onChange, disabled = false }: 
               it needs the kiosk's power agent and a screen that comes back
               from a signal loss on its own. */}
           <div className="rounded-lg border border-hs-border-strong p-3.5 space-y-3">
-            <p className="text-[11px] uppercase tracking-wider text-hs-text-faint">
+            <SettingsSubHeading>
               {t('settings.sleepFormFields.powerSectionTitle')}
-            </p>
+            </SettingsSubHeading>
             <div data-field-id="sleep.panelPowerOff">
               <Toggle
                 label={t('settings.sleepFormFields.panelPowerOffLabel')}
@@ -322,7 +324,7 @@ export default function SleepFormFields({ values, onChange, disabled = false }: 
                 disabled={disabled}
               />
             </div>
-            <p className="text-xs text-hs-text-faint">{t('settings.sleepFormFields.panelPowerOffHelp')}</p>
+            <FieldHint>{t('settings.sleepFormFields.panelPowerOffHelp')}</FieldHint>
           </div>
         </>
       )}

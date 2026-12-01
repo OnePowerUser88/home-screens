@@ -59,8 +59,8 @@ describe('migrations', () => {
     expect(JSON.stringify(config)).toBe(original);
   });
 
-  it('getLatestSchemaVersion returns 19', () => {
-    expect(getLatestSchemaVersion()).toBe(19);
+  it('getLatestSchemaVersion returns 23', () => {
+    expect(getLatestSchemaVersion()).toBe(23);
   });
 });
 
@@ -295,9 +295,9 @@ describe('migration edge cases: legacy + multi-display registry', () => {
     const { config: result, migrationsRun } = migrateUp(config);
 
     expect(result.version).toBe(getLatestSchemaVersion());
-    expect(result.version).toBe(19);
-    // v2 through v18 run (v1 is the starting point, not re-applied).
-    expect(migrationsRun).toHaveLength(18);
+    expect(result.version).toBe(23);
+    // v2 through v22 run (v1 is the starting point, not re-applied).
+    expect(migrationsRun).toHaveLength(22);
     // Legacy single-display shape is preserved untouched: v2 leaves non-flag
     // modules alone, v3/v4/v5 are pure version bumps, v6 only touches
     // next-view countdowns (this fixture has no modules at all), v7 only
@@ -307,7 +307,8 @@ describe('migration edge cases: legacy + multi-display registry', () => {
     // accent, v10 only touches news modules (this fixture has none), and v11
     // only touches screens on a `/backgrounds/themes/` wall (this one has
     // none), and v12 only rewrites a `dev` update channel (this one has none
-    // set). v14 writes the 12-hour clock the household was already reading.
+    // set). v14 writes the 12-hour clock the household was already reading,
+    // and v22 only rewrites an Off screensaver (this one has none).
     // No display registry is injected: single-display mode stays single-display.
     expect(result.screens).toEqual(config.screens);
     expect(result.settings).toEqual({ ...config.settings, timeFormat: '12h' });
@@ -325,9 +326,9 @@ describe('migration edge cases: legacy + multi-display registry', () => {
 
     const { config: result, migrationsRun } = migrateUp(config);
 
-    expect(result.version).toBe(19);
-    // Only v4 through v18 remain to run from a v3 config.
-    expect(migrationsRun).toHaveLength(16);
+    expect(result.version).toBe(23);
+    // Only v4 through v22 remain to run from a v3 config.
+    expect(migrationsRun).toHaveLength(20);
     // The registry is passed through verbatim. Seeding a sibling `main` is the
     // editor store's addDisplay job (see stores/__tests__/editor-store.test.ts),
     // never a migration's — so a registry without `main` must stay that way.
@@ -797,7 +798,7 @@ describe('migration v11: starter backgrounds moved to /starter-backgrounds/', ()
 
     const { config: result, migrationsRun } = migrateUp(config);
 
-    expect(result.version).toBe(19);
+    expect(result.version).toBe(23);
     expect(migrationsRun).toContainEqual(expect.stringMatching(/^v11: /));
     expect(result.screens[0].backgroundImage).toBe('/starter-backgrounds/plum.svg');
   });
@@ -838,9 +839,9 @@ describe('migration v12: retired dev update channel renamed to rc', () => {
 
     const { config: result, migrationsRun } = migrateUp(config);
 
-    expect(result.version).toBe(19);
+    expect(result.version).toBe(23);
     expect(migrationsRun).toContainEqual(expect.stringMatching(/^v12: /));
-    expect(migrationsRun.at(-1)).toMatch(/^v19: /);
+    expect(migrationsRun.at(-1)).toMatch(/^v23: /);
     expect(result.settings.updateChannel).toBe('rc');
   });
 });
@@ -854,7 +855,7 @@ describe('migration v13: preserve family inputs for the coordinated fold', () =>
     config.settings.calendar = { ...config.settings.calendar, people, personSources };
     const before = structuredClone(config);
     const { config: migrated } = migrateUp(config);
-    expect(migrated.version).toBe(19);
+    expect(migrated.version).toBe(23);
     expect(migrated.settings.calendar.people).toEqual(people);
     expect(migrated.settings.calendar.personSources).toEqual(personSources);
     expect(config).toEqual(before);
@@ -1398,7 +1399,7 @@ describe('migration v18: photo modules and background rotation name their source
   it('is part of the full chain from v1', () => {
     const config = withModule(makeConfig(1), 'photo-slideshow', { source: 'local', directory: 'trips' });
     const { config: result, migrationsRun } = migrateUp(config);
-    expect(migrationsRun.at(-1)).toMatch(/^v19: /);
+    expect(migrationsRun.at(-1)).toMatch(/^v23: /);
     expect(result.screens[0].modules[0].config).toEqual({ photoSource: { kind: 'library', folder: 'trips' } });
   });
 });
@@ -1425,6 +1426,266 @@ describe('migration v19: open buttons and screens that show only when opened', (
     config.screens[0].modules[0].openButtonScreen = 'recipes';
     config.screens.push({ id: 'recipes', name: 'Recipe Book', backgroundImage: '', modules: [], rotation: 'opened', goBackAfterMs: 60_000 });
     const before = structuredClone(config);
-    expect(migrateUp(config).config).toEqual(before);
+    expect(migrateUp(config, 19).config).toEqual(before);
+  });
+});
+
+describe('migration v20: full-screen calendar week numbers and locations become view-neutral', () => {
+  function withCalendar(config: ScreenConfiguration, cfg: unknown, type = 'fullscreen-calendar'): ScreenConfiguration {
+    config.screens[0].modules = [{
+      id: 'cal-1', type, position: { x: 0, y: 0 }, size: { w: 1080, h: 1920 }, zIndex: 1, config: cfg, style: {},
+    } as unknown as ScreenConfiguration['screens'][number]['modules'][number]];
+    return config;
+  }
+  const migrated = (cfg: unknown) => migrateUp(withCalendar(makeConfig(19), cfg), 20).config.screens[0].modules[0].config;
+
+  it('carries each switch for the view that was reading it', () => {
+    expect(migrated({ view: 'month-grid', monthShowWeekNumbers: true, dayShowLocation: true }))
+      .toEqual({ view: 'month-grid', showWeekNumbers: true, showLocation: true });
+    expect(migrated({ view: 'day-timeline', monthShowWeekNumbers: false, dayShowLocation: false }))
+      .toEqual({ view: 'day-timeline', showWeekNumbers: false, showLocation: false });
+    expect(migrated({ view: 'day-timeline', monthShowWeekNumbers: false, dayShowLocation: true }))
+      .toEqual({ view: 'day-timeline', showWeekNumbers: false, showLocation: true });
+  });
+
+  it('leaves every other view drawing what it drew: no week number in its title, locations shown', () => {
+    // Week numbers left on from a Month grid must not appear in a Week list's title.
+    expect(migrated({ view: 'week-list', monthShowWeekNumbers: true, dayShowLocation: true }))
+      .toEqual({ view: 'week-list', showWeekNumbers: false, showLocation: true });
+    // A location hidden on a Day timeline must not vanish from an Agenda, which always drew it.
+    expect(migrated({ view: 'agenda', monthShowWeekNumbers: false, dayShowLocation: false }))
+      .toEqual({ view: 'agenda', showWeekNumbers: false, showLocation: true });
+    expect(migrated({ view: 'up-next', dayShowLocation: false })).toEqual({ view: 'up-next', showWeekNumbers: false, showLocation: true });
+  });
+
+  it('keeps what the wall drew for a Day timeline with no switch saved: no location', () => {
+    expect(migrated({ view: 'day-timeline' })).toEqual({ view: 'day-timeline', showWeekNumbers: false, showLocation: false });
+  });
+
+  it('keeps a calendar already in the new shape, and other modules, as they are', () => {
+    expect(migrated({ view: 'week-list', showWeekNumbers: true, showLocation: false }))
+      .toEqual({ view: 'week-list', showWeekNumbers: true, showLocation: false });
+    const other = withCalendar(makeConfig(19), { viewMode: 'month', showWeekNumbers: true, showLocation: false }, 'calendar');
+    const before = structuredClone(other);
+    expect(migrateUp(other, 20).config).toEqual({ ...before, version: 20 });
+    expect(other).toEqual(before);
+  });
+
+  it("reaches a display's own screens", () => {
+    const config = withCalendar(makeConfig(19), { view: 'month-grid', monthShowWeekNumbers: true, dayShowLocation: true });
+    config.displays = [{ id: 'main', name: 'Main', screens: structuredClone(config.screens) }] as unknown as NonNullable<ScreenConfiguration['displays']>;
+    const { config: result, migrationsRun } = migrateUp(config, 20);
+    expect(migrationsRun).toEqual(['v20: Full-screen calendar week numbers and locations become one switch each for every view']);
+    expect(result.displays![0].screens[0].modules[0].config).toEqual({ view: 'month-grid', showWeekNumbers: true, showLocation: true });
+  });
+});
+
+describe('migration v21: a full-screen news front page of several feeds keeps its heading', () => {
+  function withNews(config: ScreenConfiguration, cfg: unknown, type = 'fullscreen-news'): ScreenConfiguration {
+    config.screens[0].modules = [{
+      id: 'news-1', type, position: { x: 0, y: 0 }, size: { w: 1080, h: 1920 }, zIndex: 1, config: cfg, style: {},
+    } as unknown as ScreenConfiguration['screens'][number]['modules'][number]];
+    return config;
+  }
+  const migrated = (cfg: unknown, type?: string) => migrateUp(withNews(makeConfig(20), cfg, type), 21).config.screens[0].modules[0].config;
+  const BBC = { id: 'a', url: 'https://feeds.bbci.co.uk/news/rss.xml', label: 'BBC News' };
+  const NPR = { id: 'b', url: 'https://feeds.npr.org/1001/rss.xml', label: 'NPR' };
+
+  it("writes the first feed's label down as the title when the page follows several feeds", () => {
+    expect(migrated({ view: 'front-page', feeds: [BBC, NPR] })).toEqual({ view: 'front-page', feeds: [BBC, NPR], title: 'BBC News' });
+    // The Story view draws no masthead, but a later switch to the front page must head it as before.
+    expect(migrated({ view: 'story', feeds: [BBC, NPR] })).toEqual({ view: 'story', feeds: [BBC, NPR], title: 'BBC News' });
+  });
+
+  it('skips a feed with no link when finding the first one, as the masthead did', () => {
+    const blank = { id: 'x', url: '  ', label: 'Draft' };
+    expect(migrated({ feeds: [blank, NPR, BBC] })).toEqual({ feeds: [blank, NPR, BBC], title: 'NPR' });
+  });
+
+  it('leaves a page of one feed alone: its label is still the heading', () => {
+    const before = { view: 'front-page', feeds: [BBC] };
+    expect(migrated(structuredClone(before))).toEqual(before);
+    // One real feed plus an unfinished row is still one feed.
+    const draft = { feeds: [BBC, { id: 'x', url: '' }] };
+    expect(migrated(structuredClone(draft))).toEqual(draft);
+  });
+
+  it('leaves a page alone when its first feed has no label: it read "News" and still does', () => {
+    const before = { feeds: [{ id: 'a', url: 'https://example.com/feed.xml' }, NPR] };
+    expect(migrated(structuredClone(before))).toEqual(before);
+    const blankLabel = { feeds: [{ id: 'a', url: 'https://example.com/feed.xml', label: '  ' }, NPR] };
+    expect(migrated(structuredClone(blankLabel))).toEqual(blankLabel);
+  });
+
+  it('keeps a title that is already there', () => {
+    const before = { feeds: [BBC, NPR], title: 'The Miller Times' };
+    expect(migrated(structuredClone(before))).toEqual(before);
+  });
+
+  it('leaves the news tile and malformed configs alone', () => {
+    const tile = { view: 'list', feeds: [BBC, NPR] };
+    expect(migrated(structuredClone(tile), 'news')).toEqual(tile);
+    expect(migrated(null)).toBeNull();
+    expect(migrated({ feeds: 'nope' })).toEqual({ feeds: 'nope' });
+    expect(migrated({ feeds: [null, 7, BBC, NPR] })).toEqual({ feeds: [null, 7, BBC, NPR], title: 'BBC News' });
+  });
+
+  it("reaches a display's own screens", () => {
+    const config = withNews(makeConfig(20), { feeds: [BBC, NPR] });
+    config.displays = [{ id: 'main', name: 'Main', screens: structuredClone(config.screens) }] as unknown as NonNullable<ScreenConfiguration['displays']>;
+    const { config: result, migrationsRun } = migrateUp(config, 21);
+    expect(migrationsRun).toEqual(['v21: Full-screen news front pages of several feeds keep their heading as a title']);
+    expect(result.displays![0].screens[0].modules[0].config).toEqual({ feeds: [BBC, NPR], title: 'BBC News' });
+  });
+});
+
+describe("migration v22: the screensaver's Off choice becomes Blank", () => {
+  const DESCRIPTION = "v22: The screensaver's Off choice becomes Blank";
+  /** A v21 config with `off` saved on the shared settings and on the kitchen display. */
+  function withOff(): ScreenConfiguration {
+    const config = makeConfig(21);
+    (config.settings as unknown as Record<string, unknown>).screensaver = { mode: 'off' };
+    config.displays = [
+      { id: 'main', name: 'Main', screens: [] },
+      { id: 'kitchen', name: 'Kitchen', screens: [], settings: { rotationIntervalMs: 60000, screensaver: { mode: 'off' } } },
+      { id: 'hall', name: 'Hall', screens: [], settings: { screensaver: { mode: 'clock' } } },
+      { id: 'den', name: 'Den', screens: [], settings: { screensaver: { mode: 'blank' } } },
+    ] as unknown as NonNullable<ScreenConfiguration['displays']>;
+    return config;
+  }
+
+  it('writes a shared Off down as Blank', () => {
+    const config = makeConfig(21);
+    (config.settings as unknown as Record<string, unknown>).screensaver = { mode: 'off' };
+    const { config: result, migrationsRun } = migrateUp(config, 22);
+    expect(result.version).toBe(22);
+    expect(migrationsRun).toEqual([DESCRIPTION]);
+    expect(result.settings).toEqual({ ...config.settings, screensaver: { mode: 'blank' } });
+  });
+
+  it("writes a display's own Off down as Blank, keeping the rest of its settings", () => {
+    const { config: result } = migrateUp(withOff(), 22);
+    expect(result.settings.screensaver).toEqual({ mode: 'blank' });
+    expect(result.displays!.map((d) => d.settings)).toEqual([
+      undefined,
+      { rotationIntervalMs: 60000, screensaver: { mode: 'blank' } },
+      { screensaver: { mode: 'clock' } },
+      { screensaver: { mode: 'blank' } },
+    ]);
+  });
+
+  it('leaves Clock, Blank and an unset screensaver alone', () => {
+    for (const mode of ['clock', 'blank'] as const) {
+      const config = makeConfig(21);
+      config.settings.screensaver = { mode };
+      const before = structuredClone(config);
+      expect(migrateUp(config, 22).config).toEqual({ ...before, version: 22 });
+    }
+    const unset = makeConfig(21);
+    const { config: result } = migrateUp(unset, 22);
+    expect(result).toEqual({ ...unset, version: 22 });
+    expect('screensaver' in result.settings).toBe(false);
+  });
+
+  it('passes malformed displays and screensavers through untouched', () => {
+    const config = makeConfig(21);
+    (config.settings as unknown as Record<string, unknown>).screensaver = 'off';
+    config.displays = [
+      null,
+      { id: 'odd', name: 'Odd', settings: 'nope' },
+      { id: 'bare', name: 'Bare', settings: { screensaver: null } },
+    ] as unknown as NonNullable<ScreenConfiguration['displays']>;
+    const before = structuredClone(config);
+    expect(migrateUp(config, 22).config).toEqual({ ...before, version: 22 });
+  });
+
+  it('changes nothing on a second run', () => {
+    const once = migrateUp(withOff(), 22).config;
+    const twice = migrateUp({ ...structuredClone(once), version: 21 }, 22).config;
+    expect(twice).toEqual(once);
+  });
+
+  it('does not mutate its input', () => {
+    const config = withOff();
+    const before = structuredClone(config);
+    migrateUp(config, 22);
+    expect(config).toEqual(before);
+  });
+
+  it('is part of the full chain from v1', () => {
+    const config = withOff();
+    config.version = 1;
+    const { config: result, migrationsRun } = migrateUp(config, 22);
+    expect(result.version).toBe(22);
+    expect(migrationsRun.at(-1)).toBe(DESCRIPTION);
+    expect(result.settings.screensaver).toEqual({ mode: 'blank' });
+    expect(result.displays![1].settings?.screensaver).toEqual({ mode: 'blank' });
+  });
+});
+
+describe('migration v23: card and screen conditions with no key picked are removed', () => {
+  const DESCRIPTION = 'v23: Card and screen conditions with no key picked are removed';
+  const blank = { kind: 'state', sourceKey: '', equals: '' };
+  const door = { kind: 'state', sourceKey: 'ha.door', equals: 'open' };
+  const clock = (visibility?: unknown) => ({ id: 'c', type: 'clock', position: { x: 0, y: 0 }, size: { w: 1, h: 1 }, config: {}, style: {}, ...(visibility ? { visibility } : {}) });
+  /** A v22 config whose first screen holds one clock, with `visibility` on it. */
+  function withModule(visibility: unknown): ScreenConfiguration {
+    const config = makeConfig(22);
+    (config.screens[0] as unknown as Record<string, unknown>).modules = [clock(visibility)];
+    return config;
+  }
+
+  /** A v22 config with blank rows on a legacy screen, its module, and a display's screen. */
+  function withBlanks(): ScreenConfiguration {
+    const config = withModule({ conditions: [door, { kind: 'or', conditions: [blank] }] });
+    (config.screens[0] as unknown as Record<string, unknown>).visibility = { conditions: [blank], whenUnknown: 'hide' };
+    config.displays = [
+      {
+        id: 'kitchen', name: 'Kitchen',
+        screens: [{ id: 'k1', name: 'K', modules: [clock({ conditions: [{ kind: 'numeric', sourceKey: '' }] })] }],
+      },
+    ] as unknown as NonNullable<ScreenConfiguration['displays']>;
+    return config;
+  }
+
+  it('removes unpicked rows and the groups they leave empty, on every screen and module', () => {
+    const { config: result, migrationsRun } = migrateUp(withBlanks(), 23);
+    expect(result.version).toBe(23);
+    expect(migrationsRun).toEqual([DESCRIPTION]);
+    expect(result.screens[0].visibility).toEqual({ conditions: [], whenUnknown: 'hide' });
+    expect(result.screens[0].modules[0].visibility).toEqual({ conditions: [door] });
+    expect(result.displays![0].screens[0].modules[0].visibility).toEqual({ conditions: [] });
+  });
+
+  it('leaves finished conditions, and configs with none, exactly as they were', () => {
+    const config = withModule({ conditions: [door, { kind: 'not', conditions: [door] }] });
+    const before = structuredClone(config);
+    expect(migrateUp(config, 23).config).toEqual({ ...before, version: 23 });
+  });
+
+  it('passes malformed screens and visibility through untouched', () => {
+    const config = makeConfig(22);
+    config.screens.push(null as unknown as ScreenConfiguration['screens'][number]);
+    (config.screens[0] as unknown as Record<string, unknown>).visibility = { conditions: 'nope' };
+    const before = structuredClone(config);
+    expect(migrateUp(config, 23).config).toEqual({ ...before, version: 23 });
+  });
+
+  it('changes nothing on a second run, and does not mutate its input', () => {
+    const config = withBlanks();
+    const before = structuredClone(config);
+    const once = migrateUp(config, 23).config;
+    expect(config).toEqual(before);
+    const twice = migrateUp({ ...structuredClone(once), version: 22 }, 23).config;
+    expect(twice).toEqual(once);
+  });
+
+  it('is part of the full chain from v1', () => {
+    const config = withBlanks();
+    config.version = 1;
+    const { config: result, migrationsRun } = migrateUp(config);
+    expect(result.version).toBe(23);
+    expect(migrationsRun.at(-1)).toBe(DESCRIPTION);
+    expect(result.screens[0].modules[0].visibility).toEqual({ conditions: [door] });
   });
 });

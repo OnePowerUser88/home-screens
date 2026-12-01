@@ -17,6 +17,7 @@ import { usePhotoShowStore } from '@/stores/photo-show-store';
 import { useRecipeShowStore } from '@/stores/recipe-show-store';
 import TimerOverlay from './TimerOverlay';
 import PhotoShowOverlay from './PhotoShowOverlay';
+import { GrownUpPadLayer } from '@/components/modules/shared/GrownUpPad';
 import RecipeShowOverlay from './RecipeShowOverlay';
 import { settingsTimeFormat } from '@/lib/clock-time';
 import NetworkIndicator from './NetworkIndicator';
@@ -43,6 +44,7 @@ import { resolveScreenDuration } from '@/lib/resolve-screen-duration';
 import { resolveScreenTargetIndex } from '@/lib/resolve-screen-target';
 import { useWallClock } from '@/hooks/useTZClock';
 import { resolveProfile, isScreenInRotation, collectScreenConditionSourceKeys } from '@/lib/schedule';
+import { artModeActive, artModeHidesDots } from '@/lib/screen-hours';
 import { useSharedStateKeys } from '@/hooks/useSharedStateKeys';
 import { DEFAULT_DISPLAY_WIDTH, DEFAULT_DISPLAY_HEIGHT } from '@/lib/constants';
 import { getLocation } from '@/lib/location';
@@ -51,10 +53,10 @@ import { RULE_WAKE_HOLD_MS, WAKE_TAP_GUARD_MS } from '@/hooks/useSleepManager';
 import { usePluginStore } from '@/stores/plugin-store';
 import { pluginEventBus } from '@/lib/plugin-events';
 import { setHostSettings } from '@/lib/plugin-host-settings';
-import { setDisplayToken } from '@/lib/display-fetch';
 import { ModuleSurfaceProvider } from '@/components/modules/module-surface';
 import { RotationProvider, type RotationState } from '@/components/display/rotation-context';
 import { BurnInProtectionProvider } from '@/components/display/burn-in-context';
+import { WallCalendarEntryProvider } from '@/components/display/wall-calendar-entry-context';
 import { toDockScreen } from '@/lib/screen-dock';
 import { installConsoleBuffer } from '@/lib/console-buffer';
 import { showsPaginationDots } from '@/lib/pagination-dots';
@@ -62,6 +64,7 @@ import { DISPLAY_LAYERS } from '@/lib/display-layers';
 import { usePixelShift } from '@/hooks/usePixelShift';
 import { pixelShiftTransform } from '@/lib/pixel-shift';
 import NoTimezoneBanner from '@/components/NoTimezoneBanner';
+import { setWallTouchGate } from '@/lib/wall-touch-gate';
 
 interface ScreenRotatorProps {
   screens: Screen[];
@@ -75,7 +78,6 @@ interface ScreenRotatorProps {
   profiles?: Profile[];
   /** Condition → action rules owned by this display (config.rules in legacy mode). */
   rules?: DisplayRule[];
-  displayToken?: string | null;
   /**
    * Multi-display routing key. When set, the live config hook re-filters
    * each `/api/config` poll for this display, and command/status traffic
@@ -135,10 +137,7 @@ export function placeAfterSetChange(previous: Screen[], previousIndex: number, n
   return 0;
 }
 
-export default function ScreenRotator({ screens: initialScreens, settings: initialSettings, hubTimezone, profiles: initialProfiles, rules: initialRules, displayToken, displayId, initialDisplays, initialScreenId, preview = false, configEtag }: ScreenRotatorProps) {
-  // Set display token before any fetches fire — useLayoutEffect runs before useEffect
-  useLayoutEffect(() => { setDisplayToken(displayToken ?? null); }, [displayToken]);
-
+export default function ScreenRotator({ screens: initialScreens, settings: initialSettings, hubTimezone, profiles: initialProfiles, rules: initialRules, displayId, initialDisplays, initialScreenId, preview = false, configEtag }: ScreenRotatorProps) {
   const { screens: allScreens, settings, timezoneSaved, profiles, rules, displays } = useLiveConfig(initialScreens, initialSettings, hubTimezone, initialProfiles, displayId, initialDisplays, initialRules, configEtag, preview ? 'preview' : 'display');
   const loadPlugins = usePluginStore((s) => s.loadPlugins);
   // Subscribe to plugin count to trigger re-render when plugins finish loading
@@ -147,6 +146,7 @@ export default function ScreenRotator({ screens: initialScreens, settings: initi
   // Burn-in protection: the whole root box steps along a small lattice once
   // a minute. Never in the editor's preview, which must stay pixel-exact.
   const burnInProtection = !preview && settings.pixelShift === true;
+  const wallCalendarEntry = !preview && settings.calendarWallEntry !== false;
   const pixelShift = usePixelShift(burnInProtection);
 
   // A Preview window shows the plugin builds the editor is developing against.
@@ -387,7 +387,7 @@ export default function ScreenRotator({ screens: initialScreens, settings: initi
   // Every screen something may show right now: the switched-on screens, less
   // any that show only when opened whose schedule or conditions say not now.
   // The dock's tiles, the open buttons and the phone's command all read it,
-  // so an evening-only Recipe Book has no door in the morning.
+  // so an evening-only Recipe book has no door in the morning.
   const openableScreens = useMemo(
     () => enabledScreens.filter((s) => !showsOnlyWhenOpened(s) || isScreenInRotation(s, now, screenStates)),
     [enabledScreens, now, screenStates],
@@ -812,7 +812,12 @@ export default function ScreenRotator({ screens: initialScreens, settings: initi
       }
     }
     window.addEventListener('click', onClickCapture, { capture: true });
-    return () => window.removeEventListener('click', onClickCapture, { capture: true });
+    // The same answer for the pieces that act on the finger itself, not on a click.
+    setWallTouchGate(() => contentIsLiveRef.current && Date.now() >= wakeGuardUntilRef.current && Date.now() >= screenChangeGuardUntilRef.current);
+    return () => {
+      window.removeEventListener('click', onClickCapture, { capture: true });
+      setWallTouchGate(null);
+    };
   }, []);
 
   // Rotation timer: schedules a single setTimeout per screen using the
@@ -939,6 +944,7 @@ export default function ScreenRotator({ screens: initialScreens, settings: initi
           from commanding the real kiosk this window is standing in for. */}
       <ModuleSurfaceProvider value={preview ? 'preview' : 'display'}>
         <BurnInProtectionProvider value={burnInProtection}>
+        <WallCalendarEntryProvider value={wallCalendarEntry}>
         <RotationProvider value={rotationState}>
           {showHint || !renderedScreen ? (
             settings.setupHintEnabled === false
@@ -985,11 +991,12 @@ export default function ScreenRotator({ screens: initialScreens, settings: initi
             offsetTop={canvasOffsetTop}
             offsetLeft={canvasOffsetLeft}
             transform={canvasPush}
-            hidden={canvasAsleep}
+            hidden={canvasAsleep || (!!renderedScreen && artModeActive(renderedScreen, now.minuteOfDay))}
             availableDisplays={displays}
             displayId={displayId}
           />
         </RotationProvider>
+        </WallCalendarEntryProvider>
         </BurnInProtectionProvider>
       </ModuleSurfaceProvider>
 
@@ -1014,12 +1021,12 @@ export default function ScreenRotator({ screens: initialScreens, settings: initi
           onResume={preview ? undefined : clearPause}
           pausedUntil={pausedUntil}
           progress={preview ? null : rotationProgress}
-          hidden={canvasAsleep}
+          hidden={canvasAsleep || (!!renderedScreen && artModeHidesDots(renderedScreen, now.minuteOfDay))}
           showPausePill={!preview}
         />
       )}
 
-      <NetworkIndicator displayState={displayState} scale={scale} />
+      <NetworkIndicator displayState={displayState} scale={scale} timezone={settings.timezone} timeFormat={settings.timeFormat} />
       <OverlayBoundary name="alert" onFail={clearAlerts}>
         <AlertOverlay alertSettings={settings.alerts} displayState={displayState} viewport={viewportSize} />
       </OverlayBoundary>
@@ -1062,6 +1069,11 @@ export default function ScreenRotator({ screens: initialScreens, settings: initi
           <RecipeShowOverlay theme={settings.fullscreenTheme} timeFormat={settingsTimeFormat(settings)} />
         </OverlayBoundary>
       )}
+      {/* The grown-up code's pad, for any write that turns out to need it, and
+          the "Unlocked" chip while this wall is unlocked. */}
+      <OverlayBoundary name="grown-up">
+        <GrownUpPadLayer />
+      </OverlayBoundary>
 
       {/* The wall runs on the hub's clock while no zone is saved, so the
           preview says so where the parent is looking. Not on a real wall:

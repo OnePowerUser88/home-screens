@@ -1,15 +1,18 @@
 import type { SavedMeal, PlannedMeal, MealPlanSource, MealSettings, MealSlotType, TimeFormat } from '@/types/config';
 import { normalizeMealSettings } from '@/lib/meal-constants';
-import { setMealPlanSource } from '@/lib/meal-settings';
+import { setGroceryExtrasList, setMealPlanSource } from '@/lib/meal-settings';
 import { mealWriteBody, type MealDataWrite } from '@/lib/meal-write';
 import { mealsDataUrl, FETCH_KEY_REGISTRY } from '@/lib/fetch-keys';
 import { displayCache } from '@/lib/display-cache';
-import { HubUnreachableError, readJson, refusalMessage } from '@/lib/hub-request';
+import { HubUnreachableError, readJson, refusalMessage, sendRevisionedSave } from '@/lib/hub-request';
 import { mealieProblem, mergeMealSources, planCellChanges, rangeCovers, unionRange, type MealieProblem, type MealieWireBlock } from '@/lib/meal-sources';
 import type { MealieCategory, MealieCookbook, MealieFailure, MealieRecipeFilter } from '@/lib/mealie';
 import { mealieRecipeUrl, type MealieRecipeDetail } from '@/lib/mealie-map';
 import type { MealieShoppingAnswer } from '@/lib/mealie-shopping';
 import { normalizeGroceryChecked, withGroceryWeek, type GroceryChecked, type GroceryCheckDirection } from '@/lib/grocery-checks';
+import { MEAL_RATINGS_URL, normalizeFamilyMealRatings } from '@/lib/meal-ratings';
+import type { FamilyMealRating } from '@/types/meal-ratings';
+import type { WallPlanChange, WallPlanOutcome } from '@/lib/meal-plan-wall';
 
 /**
  * The transport contract of `/api/meals/data`, shared by the phone's Meals
@@ -23,7 +26,8 @@ import { normalizeGroceryChecked, withGroceryWeek, type GroceryChecked, type Gro
 const MEALIE_PLAN_URL = '/api/mealie/plan';
 
 /**
- * `editorFetch` on the editor and phone; the wall never writes meals. It bounds
+ * `editorFetch` on the editor and phone; the wall saves only a heart or a
+ * person's stars, with `displayFetch`. It bounds
  * every request and rejects with `HubUnreachableError` when the hub cannot be
  * reached, which the calls here pass on untouched.
  */
@@ -35,6 +39,8 @@ export interface MealSnapshot {
   plan: PlannedMeal[];
   /** Each week's grocery ticks (see `grocery-checks.ts`). */
   groceryChecked: GroceryChecked;
+  /** Each person's stars for a recipe (see `meal-ratings.ts`); saved one vote at a time, never with the plan. */
+  familyRatings: FamilyMealRating[];
   settings: MealSettings;
   globalTimeFormat: TimeFormat;
   /** Quoted back on every save of `savedMeals` or `plan`. */
@@ -104,6 +110,7 @@ export function readMealAnswer(json: unknown, fallbackTimeFormat: TimeFormat): M
     savedMeals: merged.savedMeals,
     plan: merged.plan,
     groceryChecked: normalizeGroceryChecked(d.groceryChecked),
+    familyRatings: normalizeFamilyMealRatings(d.familyRatings),
     settings,
     globalTimeFormat: d.globalTimeFormat === '24h' || d.globalTimeFormat === '12h' ? d.globalTimeFormat : fallbackTimeFormat,
     source: merged.source,
@@ -195,6 +202,18 @@ export async function saveMealPlanSource(fetcher: MealFetch, source: MealPlanSou
   await saveMealSettings(fetcher, next);
 }
 
+/**
+ * Pick the to-do list the other things to buy go on (`undefined` for none),
+ * from outside the Meals settings pages, the same way `saveMealPlanSource`
+ * does: settings read fresh, only this one changed.
+ */
+export async function saveGroceryExtrasList(fetcher: MealFetch, listId: string | undefined): Promise<MealSettings> {
+  const { settings: current } = await loadMealSettings(fetcher);
+  const next = setGroceryExtrasList(current, listId);
+  if (next === current) return current;
+  return saveMealSettings(fetcher, next);
+}
+
 /** One week's grocery ticks as the hub has them after a tick was saved. */
 export interface GroceryWeekChecks {
   /** The week's key: the date it starts on. */
@@ -252,24 +271,22 @@ export async function saveMealEdit(fetcher: MealFetch, base: MealSnapshot, edit:
   for (let attempt = 0; ; attempt++) {
     const changes = changedHalves(edit(current), current);
     if (!changes) return current;
-    const res = await fetcher(mealsDataUrl(), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...mealWriteBody(changes), revision: current.revision }),
-    });
-    const json = await readJson(res);
-    if (res.status === 409 && (json as { reason?: unknown } | null)?.reason === 'revision') {
-      const theirs = asSnapshot(json, current.globalTimeFormat);
-      if (theirs && attempt < MAX_CONFLICT_RETRIES) {
-        current = theirs;
+    const timeFormat = current.globalTimeFormat;
+    const result = await sendRevisionedSave(
+      fetcher,
+      { url: mealsDataUrl(), method: 'PUT', body: { ...mealWriteBody(changes), revision: current.revision } },
+      (json) => asSnapshot(json, timeFormat),
+      (json) => new MealClientError('save', refusalMessage(json, 'The meals could not be saved.')),
+    );
+    if (result.kind === 'conflict') {
+      if (result.snapshot && attempt < MAX_CONFLICT_RETRIES) {
+        current = result.snapshot;
         continue;
       }
-      throw new MealClientError('conflict', refusalMessage(json, 'Somebody else changed the meals. Try again.'));
+      throw new MealClientError('conflict', 'Somebody else changed the meals. Try again.');
     }
-    const saved = res.ok ? asSnapshot(json, current.globalTimeFormat) : null;
-    if (!saved) throw new MealClientError('save', refusalMessage(json, 'The meals could not be saved.'));
-    displayCache.replace(mealsDataUrl(), saved, TTL_MS);
-    return saved;
+    displayCache.replace(mealsDataUrl(), result.snapshot, TTL_MS);
+    return result.snapshot;
   }
 }
 
@@ -331,24 +348,22 @@ async function saveMealieEdit(fetcher: MealFetch, base: MealSnapshot, edit: Meal
     if (changes.savedMeals) throw new MealClientError('save', 'Recipes live in Mealie. Change them there.');
     const cells = planCellChanges(current.plan, changes.plan!);
     if (cells.length === 0) return current;
-    const res = await fetcher(MEALIE_PLAN_URL, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(range ? { cells, range } : { cells }),
-    });
-    const json = await readJson(res);
-    if (res.status === 409 && (json as { reason?: unknown } | null)?.reason === 'revision') {
-      const theirs = asSnapshot(json, current.globalTimeFormat);
-      if (theirs && attempt < MAX_CONFLICT_RETRIES) {
-        current = theirs;
+    const timeFormat = current.globalTimeFormat;
+    const result = await sendRevisionedSave(
+      fetcher,
+      { url: MEALIE_PLAN_URL, method: 'PUT', body: range ? { cells, range } : { cells } },
+      (json) => asSnapshot(json, timeFormat),
+      (json) => mealieRefusal('save', json, 'The meals could not be saved to Mealie.'),
+    );
+    if (result.kind === 'conflict') {
+      if (result.snapshot && attempt < MAX_CONFLICT_RETRIES) {
+        current = result.snapshot;
         continue;
       }
-      throw mealieRefusal('conflict', json, 'Somebody changed these meals in Mealie. Try again.');
+      throw new MealClientError('conflict', 'Somebody changed these meals in Mealie. Try again.');
     }
-    const saved = res.ok ? asSnapshot(json, current.globalTimeFormat) : null;
-    if (!saved) throw mealieRefusal('save', json, 'The meals could not be saved to Mealie.');
-    displayCache.replace(mealsDataUrl(), saved, TTL_MS);
-    return saved;
+    displayCache.replace(mealsDataUrl(), result.snapshot, TTL_MS);
+    return result.snapshot;
   }
 }
 
@@ -604,6 +619,88 @@ export async function saveMealFavorite(fetcher: MealFetch, mealId: string, favor
   if (!res.ok) throw mealieRefusal('save', await readJson(res), 'The favorite could not be saved.');
 }
 
+/**
+ * Save one person's stars for one recipe, or take them back with `null`
+ * (`POST /api/meals/ratings`). Rejects with what the hub said when it refused.
+ */
+export async function saveMealVote(fetcher: MealFetch, mealId: string, memberId: string, rating: number | null): Promise<void> {
+  const res = await fetcher(MEAL_RATINGS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mealId, memberId, rating }),
+  });
+  if (!res.ok) throw mealieRefusal('save', await readJson(res), 'The rating could not be saved.');
+}
+
+// ── The menu, changed at a wall ──
+
+export const WALL_PLAN_URL = '/api/meals/plan/wall';
+
+/** What the hub says back for a wall's change: what happened, whether anything was written, and the Undo ticket. */
+export interface WallPlanAnswer {
+  outcome?: WallPlanOutcome;
+  changed: boolean;
+  undo?: string;
+}
+
+/**
+ * Why a change was not made. `taken`, `changed`, `full` and `moved` come with
+ * the menu as it is now (see `applyWallPlanChange`; `moved` is an Undo that
+ * came too late); `off` is planning switched off since the wall drew its
+ * button; `day` is a day the hub no longer plans (the wall's clock and the
+ * hub's disagree, or midnight passed with the sheet open).
+ */
+export type WallPlanRefusal = 'taken' | 'changed' | 'full' | 'moved' | 'off' | 'day';
+
+export type WallPlanSent = { ok: true; wall: WallPlanAnswer } | { ok: false; reason: WallPlanRefusal };
+
+const WALL_PLAN_REFUSALS: readonly WallPlanRefusal[] = ['taken', 'changed', 'full', 'moved'];
+
+/**
+ * Send one wall change to the menu, or an Undo (`POST /api/meals/plan/wall`).
+ * The hub's answer is the meals as they read afterwards, which every meal
+ * card on this wall draws at once. A refusal that carries the menu is an
+ * answer too, not an error: the wall shows the days as they are. Anything
+ * else rejects.
+ */
+export async function sendWallPlanChange(fetcher: MealFetch, body: WallPlanChange | { undo: string }): Promise<WallPlanSent> {
+  const res = await fetcher(WALL_PLAN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json = await readJson(res) as ({ reason?: unknown; code?: unknown; wall?: WallPlanAnswer; savedMeals?: unknown } | null);
+  if (res.ok && json?.wall) {
+    displayCache.replace(mealsDataUrl(), json, TTL_MS);
+    return { ok: true, wall: json.wall };
+  }
+  const reason = WALL_PLAN_REFUSALS.find((r) => r === json?.reason);
+  if (res.status === 409 && reason) {
+    if (Array.isArray(json?.savedMeals)) displayCache.replace(mealsDataUrl(), json, TTL_MS);
+    return { ok: false, reason };
+  }
+  if (res.status === 403 && json?.code === 'meals.wallPlanOff') return { ok: false, reason: 'off' };
+  if (res.status === 400 && json?.code === 'meals.wallPlanDay') return { ok: false, reason: 'day' };
+  throw mealieRefusal('save', json, 'The menu could not be changed.');
+}
+
+/**
+ * Put a Mealie recipe's ingredients on the list the family shops from
+ * (`POST /api/mealie/shopping/recipe`). Answers the list's name, for "added
+ * to Weekly Shop".
+ */
+export async function addMealieRecipeToList(fetcher: MealFetch, mealId: string): Promise<{ wire: MealieShoppingAnswer; listName: string }> {
+  const res = await fetcher(`${SHOPPING_URL}/recipe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mealId }),
+  });
+  const json = await readJson(res);
+  if (!res.ok) throw shoppingRefusal(json, 'save');
+  const wire = json as MealieShoppingAnswer;
+  return { wire, listName: wire.list?.name ?? '' };
+}
+
 // ── Mealie's shopping list ──
 
 const SHOPPING_URL = '/api/mealie/shopping';
@@ -660,12 +757,23 @@ export async function chooseMealieShoppingList(fetcher: MealFetch, listId: strin
   }), 'save');
 }
 
+/** What a typed add did, as the hub answers it (`MealieShoppingAdd`). */
+export type MealieShoppingAddOutcome = 'added' | 'merged' | 'already' | 'putBack';
+
+const ADD_OUTCOMES: ReadonlySet<string> = new Set<MealieShoppingAddOutcome>(['added', 'merged', 'already', 'putBack']);
+
 /**
  * Put a typed item ("Milk") on a Mealie list. Answers with the list read
- * fresh and the new item's id (null when Mealie merged the words into an item
- * already on the list), for Undo.
+ * fresh, what the add did (`outcome`: the hub keeps one of each thing, so
+ * words already on the list come back `already` or `putBack`), the line it
+ * landed on (`item`) and the new item's id for Undo (`added`, null when
+ * nothing new was made).
  */
-export async function addToMealieShoppingList(fetcher: MealFetch, listId: string, text: string): Promise<{ wire: MealieShoppingAnswer; added: string | null }> {
+export async function addToMealieShoppingList(
+  fetcher: MealFetch,
+  listId: string,
+  text: string,
+): Promise<{ wire: MealieShoppingAnswer; added: string | null; outcome: MealieShoppingAddOutcome; item: string | null }> {
   const res = await fetcher(`${SHOPPING_URL}/items`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -674,8 +782,14 @@ export async function addToMealieShoppingList(fetcher: MealFetch, listId: string
   const json = await readJson(res);
   const wire = res.ok ? asShopping(json) : null;
   if (!wire) throw shoppingRefusal(json, 'save');
-  const added = (json as { added?: unknown }).added;
-  return { wire, added: typeof added === 'string' ? added : null };
+  const { added, outcome, item } = json as { added?: unknown; outcome?: unknown; item?: unknown };
+  const made = typeof added === 'string' ? added : null;
+  return {
+    wire,
+    added: made,
+    outcome: typeof outcome === 'string' && ADD_OUTCOMES.has(outcome) ? outcome as MealieShoppingAddOutcome : made ? 'added' : 'merged',
+    item: typeof item === 'string' ? item : made,
+  };
 }
 
 /** Tick an item on a Mealie list, or put it back. */

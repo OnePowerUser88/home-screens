@@ -27,8 +27,10 @@ import { fitChips } from './chip-budget';
 import type { FullscreenCalendarConfig } from '@/types/config';
 import { DayNoteLines } from '../shared/DayNoteLine';
 import { dayNotesFor } from '@/lib/day-notes';
+import { calendarRanker, keepMostWanted, wantedFirst } from '@/lib/calendar-order';
 import { openDayCellProps, openDayProps, useDaySheetOpener, type OpenDaySheet } from '../shared/useDaySheet';
 import { moreButtonStyle } from './grid-view-bits';
+import { WallButton } from '../shared/WallButton';
 
 // Chip metrics, shared by EventChip and the cell budget so a cell charges a
 // chip exactly what it draws: vertical padding (base units), the 1px gap
@@ -81,7 +83,10 @@ interface CellEvent {
  * sit once on the Everyone row, and a cell that overflows shows "+N" rather
  * than shrinking its text — the board must stay legible at seven people.
  */
-export function FamilyGridView({ events, timezone, config, scale, today, anchor = today, now, timeFormat, weather, people, failingSourceIds, dayNotes }: CalendarViewProps) {
+export function FamilyGridView({ events, timezone, config, scale, today, anchor = today, now, timeFormat, calendarOrder, weather, people, failingSourceIds, dayNotes }: CalendarViewProps) {
+  // The household's calendar order: which events keep a chip in a cell with
+  // more than fits. What is kept still reads in time order.
+  const rank = useMemo(() => (calendarOrder?.length ? calendarRanker(calendarOrder) : undefined), [calendarOrder]);
   const t = useTranslate('modules');
   const locale = useFormattingLocale();
   const fontSize = scale.bu * scale.typoMul * scale.densityMul;
@@ -170,7 +175,7 @@ export function FamilyGridView({ events, timezone, config, scale, today, anchor 
           const isWeekend = isWeekendDay(day);
           const notes = dayNotesFor(dayNotes, day);
           // With taps on, a day's heading opens everything on it, every row's.
-          const dayTap = openDayProps(openDay, day, grid.flatMap(({ cells }) => cells[dayIdx].map(({ ev }) => ev)), t, locale);
+          const dayTap = openDayProps(openDay, day, grid.flatMap(({ cells }) => cells[dayIdx].map(({ ev }) => ev)), t, locale, notes.length > 0);
           return (
             <div
               key={day.toISOString()}
@@ -219,6 +224,7 @@ export function FamilyGridView({ events, timezone, config, scale, today, anchor 
             key={row.id}
             row={row}
             cells={cells}
+            rank={rank}
             count={count}
             days={days}
             today={today}
@@ -241,9 +247,11 @@ export function FamilyGridView({ events, timezone, config, scale, today, anchor 
   );
 }
 
-function PersonRowCells({ row, cells, count, days, today, thisWeek, now, ctx, cellPad, chipGap, cellBudgetH, wrapTitles, showTodayBg, decorByDay, failingSourceIds, openDay }: {
+function PersonRowCells({ row, cells, rank, count, days, today, thisWeek, now, ctx, cellPad, chipGap, cellBudgetH, wrapTitles, showTodayBg, decorByDay, failingSourceIds, openDay }: {
   row: PersonRow;
   cells: CellEvent[][];
+  /** The household's calendar order (`calendarRanker`); absent with none set. */
+  rank?: (sourceId: string | undefined) => number;
   count: number;
   days: Date[];
   today: Date;
@@ -306,8 +314,11 @@ function PersonRowCells({ row, cells, count, days, today, thisWeek, now, ctx, ce
           descriptionLines: chipDescription(ev, config) ? CHIP_DESCRIPTION_LINES : 0,
           fontSize, bu: scale.bu, borderPx: chipBorderPx(scale.eventStyle),
         }));
-        const budget = fitChips({ chipHeights, budgetH: cellBudgetH, gap: chipGap, moreH: fontSize * CHIP_MORE_FONT * CHIP_MORE_LINE_HEIGHT });
-        const visible = cell.slice(0, budget.visible);
+        // Room is handed out to the most wanted first (all-day, then the
+        // household's calendar order); what fits is still drawn in time order.
+        const wanted = wantedFirst(cell, rank, ({ ev }) => ev.sourceId, ({ ev, segment }) => ev.allDay === true || segment === 'middle');
+        const budget = fitChips({ chipHeights: wanted.map((index) => chipHeights[index]), budgetH: cellBudgetH, gap: chipGap, moreH: fontSize * CHIP_MORE_FONT * CHIP_MORE_LINE_HEIGHT });
+        const visible = keepMostWanted(cell, budget.visible, wanted);
         const { hidden, cornerBadge } = budget;
         const dayTap = hidden > 0 ? openDayProps(openDay, day, cell.map(({ ev }) => ev), t, locale) : undefined;
         // The rest of the cell, outside its chips, opens this person's day as its "+N" does.
@@ -332,7 +343,7 @@ function PersonRowCells({ row, cells, count, days, today, thisWeek, now, ctx, ce
           >
             {decor.backgroundImage != null && <DayArtLayer decor={decor} />}
             {visible.map(({ ev, segment }) => (
-              <EventChip key={ev.id} event={ev} segment={segment} now={now} fadeFinished={thisWeek} ctx={ctx} wrapTitles={wrapTitles} failingSourceIds={failingSourceIds} />
+              <EventChip key={ev.id} event={ev} segment={segment} now={now} fadeFinished={thisWeek && config.dimPastEvents && !isPast} ctx={ctx} wrapTitles={wrapTitles} failingSourceIds={failingSourceIds} />
             ))}
             {hidden > 0 && (cornerBadge ? (
               // Already a pill; with taps on it is a button in the accent.
@@ -350,9 +361,9 @@ function PersonRowCells({ row, cells, count, days, today, thisWeek, now, ctx, ce
                 {t('fullscreen-calendar.moreCount', { count: hidden })}
               </div>
             ) : dayTap ? (
-              <button type="button" {...dayTap} style={{ ...moreButtonStyle(fontSize * CHIP_MORE_FONT, scale), lineHeight: CHIP_MORE_LINE_HEIGHT, flexShrink: 0 }}>
+              <WallButton {...dayTap} style={{ ...moreButtonStyle(fontSize * CHIP_MORE_FONT, scale), lineHeight: CHIP_MORE_LINE_HEIGHT, flexShrink: 0 }}>
                 {t('fullscreen-calendar.moreCount', { count: hidden })}
-              </button>
+              </WallButton>
             ) : (
               <div style={{ fontSize: fontSize * CHIP_MORE_FONT, lineHeight: CHIP_MORE_LINE_HEIGHT, fontWeight: 600, color: 'var(--cal-text-tertiary)', paddingLeft: scale.bu * 0.3 }}>
                 {t('fullscreen-calendar.moreCount', { count: hidden })}
@@ -369,7 +380,11 @@ function EventChip({ event, segment, now, fadeFinished, ctx, wrapTitles, failing
   event: CalendarEvent;
   segment: EventDaySegment;
   now: Date;
-  /** This week's finished events fade; another week's are read whole. */
+  /**
+   * Today's finished events fade when "Dim past events" is on. Past days fade
+   * as a whole cell, so their chips are not faded a second time, and another
+   * week's are read whole.
+   */
   fadeFinished: boolean;
   ctx: RowCtx;
   wrapTitles: boolean;

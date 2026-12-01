@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Monitor, Plus, RefreshCw, X } from 'lucide-react';
-import { useTranslate } from '@/i18n';
+import { useLocale, useTranslate } from '@/i18n';
 import { useEditorStore } from '@/stores/editor-store';
 import Button from '@/components/ui/Button';
 import {
@@ -17,9 +17,9 @@ import {
   RESERVED_DISPLAY_IDS,
 } from '@/lib/display-filter';
 import { formatLastSeen } from '@/lib/time-format';
-import { heartbeatState } from '@/lib/display-liveness';
+import { heartbeatPill, type HeartbeatState } from '@/lib/display-liveness';
 import { settingsHref } from '@/lib/settings-route';
-import { DEFAULT_DISPLAY_WIDTH, DEFAULT_DISPLAY_HEIGHT } from '@/lib/constants';
+import { DEFAULT_DISPLAY_WIDTH, DEFAULT_DISPLAY_HEIGHT, NO_VALUE } from '@/lib/constants';
 import type { DisplayNode } from '@/types/config';
 import type {
   DisplayApiEntry,
@@ -27,29 +27,19 @@ import type {
   ViewportReport,
 } from '@/lib/displays-api-types';
 import { useDisplayHeartbeats } from '@/hooks/useDisplayHeartbeats';
+import { useWalls } from '@/hooks/useWalls';
+import { WaitingWallsNotice, WallsBlock, WindowWallsNotice, wallsShowing } from '@/components/editor/settings/display/WallsPanels';
+import { wallsLetInByThemselves } from '@/lib/walls-api-types';
 import { resolveDisplaySoftwareState } from '@/lib/display-software-status';
+import { dashSlug } from '@/lib/slug';
+import { SETTINGS_INPUT_CLASS } from '@/components/ui/input-classes';
+import FieldHint from '@/components/ui/FieldHint';
+import { formatClientAddress } from '@/lib/client-address';
+import Notice from '@/components/ui/Notice';
+import StatusPill from '@/components/ui/StatusPill';
 
-/**
- * Humanize the raw client address that `getClientIP` returned from the
- * server-stamped `x-hs-client-ip` header (the TCP peer address). IPv6 loopback
- * collapses to "localhost"; IPv4-mapped-IPv6 addresses drop their
- * `::ffff:` prefix so the editor shows plain dotted-quad IPs instead of
- * mixed-form strings; everything else is passed through. Returns null
- * for an empty / missing value so the caller can skip rendering the row.
- */
-// Exported for unit tests — these are pure helpers with no React dependencies.
-export function formatClientAddress(addr: string | undefined | null): string | null {
-  if (!addr) return null;
-  const trimmed = addr.trim();
-  if (!trimmed) return null;
-  if (trimmed === '::1' || trimmed === '127.0.0.1' || trimmed === 'localhost') {
-    return 'localhost';
-  }
-  if (trimmed.toLowerCase().startsWith('::ffff:')) {
-    return trimmed.slice(7);
-  }
-  return trimmed;
-}
+// Lives in `src/lib/client-address.ts`; re-exported for the callers and tests that import it from here.
+export { formatClientAddress };
 
 export interface CollapsedReport {
   width: number;
@@ -170,14 +160,6 @@ export function displayFormProblem(input: {
   return null;
 }
 
-function slugify(input: string): string {
-  return input
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
 /** Returns the screen count for a display. */
 function displayScreenCount(display: DisplayNode): number {
   return display.screens.length;
@@ -196,6 +178,7 @@ interface DisplayFormProps {
 
 function DisplayForm({ initial, prefilledId, prefilledViewport, onCancel, onSubmit, takenIds }: DisplayFormProps) {
   const t = useTranslate('editor');
+  const tCore = useTranslate('core');
   const { config } = useEditorStore();
   const [name, setName] = useState(initial?.name ?? '');
   const [id, setId] = useState(initial?.id ?? prefilledId ?? '');
@@ -233,10 +216,6 @@ function DisplayForm({ initial, prefilledId, prefilledViewport, onCancel, onSubm
 
   const [error, setError] = useState<{ field: DisplayFormField; message: string } | null>(null);
 
-  /** Outline the field the message is about, so a four-digit typo is findable. */
-  const fieldBorder = (field: DisplayFormField) =>
-    (error?.field === field ? 'border-hs-danger' : 'border-hs-border-strong');
-
   /**
    * Change the rotation and auto-swap the dimensions if the new orientation
    * doesn't match. Keeps the form visibly consistent with the rotation label
@@ -252,7 +231,7 @@ function DisplayForm({ initial, prefilledId, prefilledViewport, onCancel, onSubm
   // Auto-derive ID from name until the user types into the ID field
   useEffect(() => {
     if (!idTouched && !initial) {
-      setId(slugify(name));
+      setId(dashSlug(name));
     }
   }, [name, idTouched, initial]);
 
@@ -308,7 +287,10 @@ function DisplayForm({ initial, prefilledId, prefilledViewport, onCancel, onSubm
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={t('settings.displaysIndex.formNamePlaceholder')}
-          className={`mt-1 block w-full rounded-md bg-hs-panel border ${fieldBorder('name')} text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent`}
+          // The field the message is about gets the danger border, so a
+          // four-digit typo is findable.
+          aria-invalid={error?.field === 'name'}
+          className={`mt-1 block w-full ${SETTINGS_INPUT_CLASS}`}
         />
       </label>
 
@@ -328,12 +310,13 @@ function DisplayForm({ initial, prefilledId, prefilledViewport, onCancel, onSubm
             setIdTouched(true);
           }}
           placeholder={t('settings.displaysIndex.formIdPlaceholder')}
-          className={`mt-1 block w-full rounded-md bg-hs-panel border ${fieldBorder('id')} text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent font-mono disabled:opacity-50`}
+          aria-invalid={error?.field === 'id'}
+          className={`mt-1 block w-full font-mono disabled:opacity-50 ${SETTINGS_INPUT_CLASS}`}
         />
         {prefilledId && !initial && (
-          <p className="text-[11px] text-hs-text-faint mt-1">
+          <FieldHint className="mt-1">
             {t('settings.displaysIndex.formIdLocked')}
-          </p>
+          </FieldHint>
         )}
       </label>
 
@@ -356,7 +339,8 @@ function DisplayForm({ initial, prefilledId, prefilledViewport, onCancel, onSubm
               max={MAX_DISPLAY_DIMENSION}
               value={width}
               onChange={(e) => setWidth(Number(e.target.value) || 0)}
-              className={`mt-1 block w-full rounded-md bg-hs-panel border ${fieldBorder('width')} text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent tabular-nums`}
+              aria-invalid={error?.field === 'width'}
+              className={`mt-1 block w-full tabular-nums ${SETTINGS_INPUT_CLASS}`}
             />
           </label>
           <label className="block">
@@ -367,13 +351,14 @@ function DisplayForm({ initial, prefilledId, prefilledViewport, onCancel, onSubm
               max={MAX_DISPLAY_DIMENSION}
               value={height}
               onChange={(e) => setHeight(Number(e.target.value) || 0)}
-              className={`mt-1 block w-full rounded-md bg-hs-panel border ${fieldBorder('height')} text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent tabular-nums`}
+              aria-invalid={error?.field === 'height'}
+              className={`mt-1 block w-full tabular-nums ${SETTINGS_INPUT_CLASS}`}
             />
           </label>
         </div>
-        <p className="text-[11px] text-hs-text-faint mt-2">
+        <FieldHint className="mt-2">
           {t('settings.displaysIndex.formResolutionHint')}
-        </p>
+        </FieldHint>
       </div>
 
       <label className="block">
@@ -383,28 +368,26 @@ function DisplayForm({ initial, prefilledId, prefilledViewport, onCancel, onSubm
           onChange={(e) =>
             handleTransformChange(e.target.value as 'normal' | '90' | '180' | '270')
           }
-          className="mt-1 block w-full rounded-md bg-hs-panel border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent"
+          className={`mt-1 block w-full ${SETTINGS_INPUT_CLASS}`}
         >
           <option value="normal">{t('settings.displaysIndex.formRotationNormal')}</option>
           <option value="90">{t('settings.displaysIndex.formRotation90')}</option>
           <option value="180">{t('settings.displaysIndex.formRotation180')}</option>
           <option value="270">{t('settings.displaysIndex.formRotation270')}</option>
         </select>
-        <p className="text-[11px] text-hs-text-faint mt-1">
+        <FieldHint className="mt-1">
           {t('settings.displaysIndex.formRotationHint')}
-        </p>
+        </FieldHint>
       </label>
 
       {error && (
-        <div className="rounded-md bg-hs-danger/10 border border-hs-danger/30 px-3 py-2 text-xs text-hs-danger" role="alert">
-          {error.message}
-        </div>
+        <Notice tone="danger" role="alert">{error.message}</Notice>
       )}
 
       <div className="flex items-center gap-2 justify-end">
         <Button variant="secondary" onClick={onCancel}>{t('settings.displaysIndex.formCancel')}</Button>
         <Button variant="primary" onClick={handleSubmit}>
-          {initial ? t('settings.displaysIndex.formSaveChanges') : t('settings.displaysIndex.formAddDisplay')}
+          {initial ? tCore('actions.save') : t('settings.displaysIndex.formAddDisplay')}
         </Button>
       </div>
     </div>
@@ -434,6 +417,7 @@ function DisplayForm({ initial, prefilledId, prefilledViewport, onCancel, onSubm
  */
 export default function DisplaysIndexPage() {
   const t = useTranslate('editor');
+  const locale = useLocale();
   const tCore = useTranslate('core');
   const router = useRouter();
   const { config, addDisplay, saveConfig } = useEditorStore();
@@ -443,6 +427,9 @@ export default function DisplaysIndexPage() {
   // see useDisplayHeartbeats for the cadence/caching contract. `refresh`
   // also backs the manual Refresh button and the post-save reload.
   const { data: apiData, refresh, refreshing } = useDisplayHeartbeats();
+  // Which browsers have been let in as walls, and which are waiting. Empty
+  // on a hub with no password, where every browser is let in.
+  const { data: wallsData, letIn, remove: removeWall } = useWalls();
   const [adding, setAdding] = useState(false);
   const [adoptingId, setAdoptingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -454,6 +441,19 @@ export default function DisplaysIndexPage() {
   const takenIds = new Set(displays.map((d) => d.id));
   const unadopted = apiData?.unadopted ?? [];
   const heartbeats = new Map(apiData?.displays.map((d) => [d.id, d]) ?? []);
+  const walls = wallsData?.walls ?? [];
+  // "for Kitchen" on a waiting row. A hub with one display has no names to
+  // give, and a name the hub does not know yet is the "waiting to be added"
+  // list's business.
+  const displayNameFor = (displayId: string | null): string | null => {
+    if (displays.length === 0) return null;
+    const match = displays.find((d) => (displayId === null ? isMainDisplay(d.id) : d.id === displayId));
+    return match?.name ?? null;
+  };
+  // A wall waiting under a name the hub does not have is let in by Add, in
+  // the list below; it is not offered a second button here.
+  const knownIds = new Set(displays.map((d) => d.id));
+  const waitingForKnown = walls.filter((w) => w.status === 'waiting' && (w.displayId === null || knownIds.has(w.displayId) || displays.length === 0 && isMainDisplay(w.displayId)));
 
   /**
    * Run a local mutation and immediately persist it to disk. Display CRUD
@@ -557,6 +557,22 @@ export default function DisplaysIndexPage() {
         </div>
       </div>
 
+      <WaitingWallsNotice walls={waitingForKnown} displayName={displayNameFor} onLetIn={letIn} />
+      {wallsData && (
+        <WindowWallsNotice
+          data={wallsData}
+          places={displays
+            .filter((display) => wallsShowing(wallsLetInByThemselves(walls), display.id).length > 0)
+            .map((display) => ({
+              id: display.id,
+              name: display.name,
+              href: settingsHref({ kind: 'display', displayId: display.id, subtab: 'overview' }),
+            }))}
+        />
+      )}
+      {/* A hub with one display has no card to open, so its walls are listed here. */}
+      {displays.length === 0 && <WallsBlock walls={walls} displayId={null} onRemove={removeWall} className="mb-5" />}
+
       {/* Registered displays — 2-column card grid, or first-visit explainer */}
       {displays.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
@@ -566,6 +582,7 @@ export default function DisplaysIndexPage() {
               display={display}
               heartbeat={heartbeats.get(display.id) ?? null}
               hubVersion={apiData?.hubVersion}
+              showingIn={wallsData?.passwordSet ? wallsShowing(walls, display.id).length : null}
               onOpen={() => openDisplay(display.id)}
             />
           ))}
@@ -583,7 +600,7 @@ export default function DisplaysIndexPage() {
             </div>
             <p className="text-[13px] text-hs-text-muted leading-relaxed mb-3">
               {t('settings.displaysIndex.emptyParagraphPart1')}
-              <span className="text-hs-text-body font-medium">{t('settings.displaysIndex.mainLabel')}</span>
+              <span className="text-hs-text-body font-medium">{t('settings.displaysIndex.mainDisplayName')}</span>
               {t('settings.displaysIndex.emptyParagraphPart2')}
             </p>
             <ul className="text-[13px] text-hs-text-muted space-y-1.5 mb-1">
@@ -608,7 +625,7 @@ export default function DisplaysIndexPage() {
                       );
                     }
                     return (
-                      <span key={i} className="text-hs-warning">
+                      <span key={i} className="text-hs-warning-ink">
                         {t('settings.displaysIndex.unadoptedLabel')}
                       </span>
                     );
@@ -634,18 +651,12 @@ export default function DisplaysIndexPage() {
       {/* Unadopted — unchanged from the mockup, which renders this block
           identically to the current implementation. */}
       {unadopted.length > 0 && (
-        <div className="rounded-lg border border-hs-warning/20 bg-hs-warning/[0.04] px-4 py-3.5">
-          <div className="flex items-center gap-2 mb-1">
-            <Monitor className="w-4 h-4 text-hs-warning" />
-            <span className="text-sm font-medium text-hs-warning">
-              {t('settings.displaysIndex.unadoptedWaiting', { count: unadopted.length })}
-            </span>
-          </div>
-          <p className="text-xs text-hs-text-faint mb-3 pl-6">
+        <Notice tone="warning" icon={Monitor} title={t('settings.displaysIndex.unadoptedWaiting', { count: unadopted.length })}>
+          <FieldHint className="mb-3">
             {t('settings.displaysIndex.unadoptedHintPrefix')}
             <strong>{t('settings.displaysIndex.adoptStrong')}</strong>
             {t('settings.displaysIndex.unadoptedHintSuffix')}
-          </p>
+          </FieldHint>
           <div className="space-y-2">
             {unadopted.map((un) => {
               const isAdopting = adoptingId === un.id;
@@ -668,12 +679,12 @@ export default function DisplaysIndexPage() {
                 <div
                   key={un.id}
                   data-testid={`unadopted-display-${un.id}`}
-                  className="rounded-md border border-hs-warning/20 bg-hs-warning/[0.03] px-3 py-2.5 flex items-start gap-3"
+                  className="rounded-md border border-hs-border-strong bg-hs-card px-3 py-2.5 flex items-start gap-3"
                 >
                   <div className="flex-1 min-w-0">
-                    <code className="text-xs font-mono text-hs-warning">{un.id}</code>
+                    <code className="text-xs font-mono text-hs-warning-ink">{un.id}</code>
                     <div className="flex items-center gap-3 text-[11px] text-hs-text-faint mt-0.5 flex-wrap">
-                      <span>{t('settings.displaysIndex.lastSeenLabel', { time: formatLastSeen(un.lastSeen) })}</span>
+                      {un.lastSeen && <span>{t('settings.displaysIndex.lastSeenLabel', { time: formatLastSeen(un.lastSeen, locale) })}</span>}
                       {soleReporter && (
                         <>
                           <span className="tabular-nums">
@@ -693,31 +704,28 @@ export default function DisplaysIndexPage() {
                       )}
                     </div>
                     {multipleReporters && (
-                      <div className="mt-2 rounded-md border border-hs-warning/30 bg-hs-warning/[0.07] px-2.5 py-1.5 text-[11px] text-hs-warning">
-                        <div className="font-medium mb-1">
-                          {t('settings.displaysIndex.multipleClientsHeading', { count: viewports.length })}
-                        </div>
-                        <ul className="space-y-0.5 text-hs-text-muted">
+                      <Notice tone="warning" size="sm" className="mt-2" title={t('settings.displaysIndex.multipleClientsHeading', { count: viewports.length })}>
+                        <ul className="mt-1 space-y-0.5 text-hs-text-muted">
                           {viewports.map((v, i) => {
                             const addr = formatClientAddress(v.clientAddress);
                             return (
                               <li key={`${v.clientAddress ?? '?'}-${v.width}x${v.height}-${i}`} className="tabular-nums">
                                 {addr && (
-                                  <span className="font-mono text-hs-warning/80">{addr}</span>
+                                  <span className="font-mono text-hs-warning-ink/80">{addr}</span>
                                 )}
                                 {addr && <span className="text-hs-text-faint"> · </span>}
                                 {v.width}×{v.height}
-                                <span className="text-hs-text-faint"> · {formatLastSeen(v.lastSeen)}</span>
+                                <span className="text-hs-text-faint"> · {formatLastSeen(v.lastSeen, locale)}</span>
                               </li>
                             );
                           })}
                         </ul>
                         <p className="text-hs-text-faint mt-1">
                           {t('settings.displaysIndex.multipleClientsParagraphPrefix')}
-                          <code className="mx-1">--display-id</code>
+                          <code>--display-id</code>
                           {t('settings.displaysIndex.multipleClientsParagraphSuffix')}
                         </p>
-                      </div>
+                      </Notice>
                     )}
                   </div>
                   <Button variant="secondary" onClick={() => setAdoptingId(un.id)}>
@@ -727,7 +735,7 @@ export default function DisplaysIndexPage() {
               );
             })}
           </div>
-        </div>
+        </Notice>
       )}
 
       {/* Auto-save status toast */}
@@ -738,7 +746,7 @@ export default function DisplaysIndexPage() {
             <span className={saveMessage === 'saved' ? 'text-hs-success' : 'text-hs-danger'}>
               {saveMessage === 'saved'
                 ? t('common.saved')
-                : t('common.saveFailed')}
+                : tCore('refusals.saveFailed')}
             </span>
           )}
         </div>
@@ -764,18 +772,28 @@ export default function DisplaysIndexPage() {
  * ring so the user can pick it out at a glance. Multi-reporter cards
  * get a warning strip below the metadata row.
  */
+const STATUS_LABEL_KEY: Record<HeartbeatState, string> = {
+  online: 'settings.displaysIndex.statusOnline',
+  idle: 'settings.displaysIndex.statusIdle',
+  offline: 'settings.displaysIndex.statusOffline',
+};
+
 function DisplayCard({
   display,
   heartbeat,
   hubVersion,
+  showingIn,
   onOpen,
 }: {
   display: DisplayNode;
   heartbeat: DisplayApiEntry | null;
   hubVersion?: string;
+  /** How many browsers have been let in for this display; null on a hub with no password. */
+  showingIn: number | null;
   onOpen: () => void;
 }) {
   const t = useTranslate('editor');
+  const locale = useLocale();
   const lastSeen = heartbeat?.lastSeen ?? null;
   // Only the two states the user can or should act on get a chip here. A
   // display that is up to date, still settling in, or simply not running the
@@ -795,35 +813,15 @@ function DisplayCard({
   const reporterIp = formatClientAddress(primaryReporter?.clientAddress);
   const multipleReporters = reports.length > 1;
 
-  const status = (() => {
-    if (!lastSeen) {
-      return {
-        className: 'bg-hs-card border-hs-border-strong text-hs-text-muted',
-        dot: 'bg-hs-card',
-        label: '—',
-      };
-    }
-    switch (heartbeatState(lastSeen)) {
-      case 'online':
-        return {
-          className: 'bg-hs-success/10 border-hs-success/30 text-hs-success',
-          dot: 'bg-hs-success',
-          label: t('settings.displaysIndex.statusOnline', { time: formatLastSeen(lastSeen) }),
-        };
-      case 'idle':
-        return {
-          className: 'bg-hs-warning/10 border-hs-warning/30 text-hs-warning',
-          dot: 'bg-hs-warning',
-          label: t('settings.displaysIndex.statusIdle', { time: formatLastSeen(lastSeen) }),
-        };
-      case 'offline':
-        return {
-          className: 'bg-hs-card border-hs-border-strong text-hs-text-muted',
-          dot: 'bg-hs-card',
-          label: t('settings.displaysIndex.statusOffline', { time: formatLastSeen(lastSeen) }),
-        };
-    }
-  })();
+  const pill = heartbeatPill(lastSeen);
+  const status = {
+    tone: pill.tone,
+    bordered: pill.bordered,
+    // Never heard from: the word alone, since there is no time to give.
+    label: pill.kind === 'never' || !lastSeen
+      ? t('settings.perDisplayPage.header.statusOffline')
+      : t(STATUS_LABEL_KEY[pill.kind], { time: formatLastSeen(lastSeen, locale) }),
+  };
 
   return (
     <button
@@ -840,12 +838,9 @@ function DisplayCard({
           <div className="text-sm font-medium text-hs-text-primary truncate">{display.name}</div>
           <code className="text-[10px] text-hs-text-faint font-mono">{display.id}</code>
         </div>
-        <span
-          className={`inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border whitespace-nowrap shrink-0 ${status.className}`}
-        >
-          <span className={`inline-block w-1.5 h-1.5 rounded-full ${status.dot}`} />
+        <StatusPill tone={status.tone} bordered={status.bordered} dot>
           {status.label}
-        </span>
+        </StatusPill>
       </div>
       <div className="flex items-center gap-3 text-[11px] text-hs-text-faint flex-wrap">
         {dimensions && <span className="tabular-nums">{dimensions}</span>}
@@ -857,34 +852,36 @@ function DisplayCard({
         <span>
           {t('settings.displaysIndex.screenCount', { count: screenCount })}
         </span>
-        {currentScreenName && (
+        {/* What it showed last is not what it shows now once it stops checking in. */}
+        {currentScreenName && pill.kind !== 'offline' && pill.kind !== 'never' && (
           <span className="truncate">
             {t('settings.displaysIndex.currentScreenLabel', { name: currentScreenName })}
+          </span>
+        )}
+        {showingIn !== null && showingIn > 0 && (
+          <span className="text-hs-text-secondary" data-testid="display-showing-in">
+            {t('settings.walls.showingIn', { count: showingIn })}
           </span>
         )}
         {reporterIp ? (
           <span className="font-mono text-hs-text-faint">{reporterIp}</span>
         ) : (
-          <span className="font-mono text-hs-text-faint">—</span>
+          <span className="font-mono text-hs-text-faint">{NO_VALUE}</span>
         )}
         {(software.kind === 'outdated' || software.kind === 'needs-setup') && (
-          <span
-            data-testid="display-software-chip"
-            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-hs-warning/30 bg-hs-warning/[0.07] text-hs-warning"
-          >
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-hs-warning" />
+          <StatusPill tone="warning" dot data-testid="display-software-chip">
             {software.kind === 'outdated'
               ? t('settings.displaysIndex.softwareUpdateWaiting')
               : t('settings.displaysIndex.softwareNeedsSetup')}
-          </span>
+          </StatusPill>
         )}
       </div>
-      {multipleReporters && (
-        <div className="mt-3 rounded-md border border-hs-warning/30 bg-hs-warning/[0.07] px-2.5 py-1.5 text-[11px] text-hs-warning">
-          <div className="font-medium mb-1">
-            {t('settings.displaysIndex.multipleClientsCardHeading', { count: reports.length })}
-          </div>
-          <ul className="space-y-0.5 text-hs-text-muted">
+      {/* With a password set, "Showing in N places" and the display's own
+          page say who is showing it; this older list is for a hub without
+          one, where no walls are kept. */}
+      {multipleReporters && showingIn === null && (
+        <Notice tone="warning" size="sm" className="mt-3" title={t('settings.displaysIndex.multipleClientsCardHeading', { count: reports.length })}>
+          <ul className="mt-1 space-y-0.5 text-hs-text-muted">
             {reports.map((v, i) => {
               const addr = formatClientAddress(v.clientAddress);
               return (
@@ -892,16 +889,16 @@ function DisplayCard({
                   key={`${v.clientAddress ?? '?'}-${v.width}x${v.height}-${i}`}
                   className="tabular-nums"
                 >
-                  {addr && <span className="font-mono text-hs-warning/80">{addr}</span>}
+                  {addr && <span className="font-mono text-hs-warning-ink/80">{addr}</span>}
                   {addr && <span className="text-hs-text-faint"> · </span>}
                   {v.width}×{v.height}
                   {v.count > 1 && <span className="text-hs-text-faint"> · {t('settings.displaysIndex.tabsSuffix', { count: v.count })}</span>}
-                  <span className="text-hs-text-faint"> · {formatLastSeen(v.lastSeen)}</span>
+                  <span className="text-hs-text-faint"> · {formatLastSeen(v.lastSeen, locale)}</span>
                 </li>
               );
             })}
           </ul>
-        </div>
+        </Notice>
       )}
     </button>
   );

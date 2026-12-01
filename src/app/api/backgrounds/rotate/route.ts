@@ -2,10 +2,11 @@ import { NextResponse, after } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { normalizeArtHidden } from '@/lib/art-hidden';
 import { readConfig } from '@/lib/config';
 import { DEFAULT_DISPLAY_HEIGHT, DEFAULT_DISPLAY_WIDTH } from '@/lib/constants';
-import { libraryRoot, safeLibraryPath, writeLibraryFile } from '@/lib/library-files';
-import { MAX_IMPORT_IMAGE_BYTES, extensionForContentType, mediaKindOf } from '@/lib/media-formats';
+import { identifyDownload, libraryRoot, safeLibraryPath, writeLibraryFile } from '@/lib/library-files';
+import { MAX_IMPORT_IMAGE_BYTES, mediaKindOf } from '@/lib/media-formats';
 import { ROTATION_FILE_RE, serveUrlFor } from '@/lib/media-paths';
 import { removeThumbnails } from '@/lib/thumbnails';
 import { withDisplayAuth } from '@/lib/api-utils';
@@ -117,13 +118,13 @@ async function savePicked(kind: PhotoSource['kind'], picked: PickedPicture): Pro
 
   const res = await picked.open();
   if (!res.ok) return null;
-  const ext = extensionForContentType(res.headers.get('content-type'), 'image');
+  const { ext, body } = await identifyDownload(res, 'image');
   if (!ext) {
-    await res.body?.cancel().catch(() => { /* nothing to drain */ });
+    await body?.cancel().catch(() => { /* nothing to drain */ });
     return null;
   }
   const name = `${stem}${ext}`;
-  await writeLibraryFile(path.join(root, name), res.body, MAX_IMPORT_IMAGE_BYTES);
+  await writeLibraryFile(path.join(root, name), body, MAX_IMPORT_IMAGE_BYTES);
   return serveUrlFor(name);
 }
 
@@ -170,9 +171,12 @@ function previousOf(entry: RotationCacheEntry | undefined): string | undefined {
  * keeps what it has and the sources rest for a while. Any source works
  * except a video: the background is an <img>.
  *
- * Response: { path: string, fresh: true } for a new picture; otherwise
- * { path: string | null, fresh: false } with `spaced: true` when a forced
- * ask came too soon after the last, `same: true` when the sources were asked
+ * Response: { path: string, fresh: true } for a new picture (plus `credit`
+ * for a caption, from the sources that ask for one: art and Unsplash); otherwise
+ * { path: string | null, fresh: false } with `spaced: true` and
+ * `retryAfterMs` when a forced ask came too soon after the last (a painting
+ * the household has hidden since is never kept this way), `same: true` when
+ * the sources were asked
  * and the picture already showing is the only one they have, or `declined`
  * naming each source that passed and why, so the editor can say which one
  * did not answer.
@@ -207,13 +211,21 @@ export const GET = withDisplayAuth(async (request: NextRequest) => {
   const now = Date.now();
 
   if (entry && entry.sourceKey === sourceKey) {
+    const sinceForced = now - (entry.forcedAt ?? 0);
     const spaced = force
-      ? now - (entry.forcedAt ?? 0) < FORCE_SPACING_MS
+      ? sinceForced < FORCE_SPACING_MS
       : now - entry.fetchedAt < intervalMinutes * 60_000 || (entry.failedAt !== undefined && now - entry.failedAt < FAILURE_BACKOFF_MS);
-    if (spaced && entry.path && await cachedPictureExists(entry.path)) {
+    // A painting the household said "don't show again" to is replaced on the
+    // next ask, however soon: the phone hides the one it just brought up.
+    const hidden = !!entry.credit?.art && normalizeArtHidden(config.settings?.artHidden).includes(entry.credit.art.id);
+    if (spaced && !hidden && entry.path && await cachedPictureExists(entry.path)) {
       // `spaced` on a forced ask tells the editor to say "wait a moment"
-      // rather than "nothing new", which reads as a source with no pictures.
-      return NextResponse.json({ path: entry.path, fresh: false, ...(force ? { spaced: true } : {}) });
+      // rather than "nothing new", which reads as a source with no pictures,
+      // and `retryAfterMs` tells the phone how long until it may ask again.
+      return NextResponse.json({
+        path: entry.path, fresh: false, ...(entry.credit ? { credit: entry.credit } : {}),
+        ...(force ? { spaced: true, retryAfterMs: FORCE_SPACING_MS - sinceForced } : {}),
+      });
     }
     if (entry.path && !(await cachedPictureExists(entry.path))) entry = { ...entry, path: '' };
   } else {
@@ -234,9 +246,10 @@ export const GET = withDisplayAuth(async (request: NextRequest) => {
   // A source whose only picture is the one already showing. The others still
   // get their turn, so a refresh changes the picture whenever anything can.
   let sameAgain = false;
-  const settle = async (newPath: string) => {
+  const settle = async (newPath: string, credit?: RotationCacheEntry['credit']) => {
     const next: RotationCacheEntry = {
       path: newPath, sourceKey, fetchedAt: now, intervalMinutes,
+      ...(credit ? { credit } : {}),
       ...(force ? { forcedAt: now } : entry?.forcedAt ? { forcedAt: entry.forcedAt } : {}),
     };
     // Merge into whatever is on disk now, not into the snapshot read before
@@ -248,6 +261,7 @@ export const GET = withDisplayAuth(async (request: NextRequest) => {
     try {
       const picked = await pickOneFromSource(source, canvas, previous);
       const newPath = picked ? await savePicked(source.kind, picked) : null;
+      const credit = picked?.kind === 'download' ? picked.credit : undefined;
       if (!newPath) {
         failures.push(`${source.kind}: nothing to show`);
         declined.push({ kind: source.kind, reason: 'empty' });
@@ -257,7 +271,7 @@ export const GET = withDisplayAuth(async (request: NextRequest) => {
         sameAgain = true;
         continue;
       }
-      const merged = await settle(newPath);
+      const merged = await settle(newPath, credit);
       // The wall's heartbeat says a rotation answered anew, so every wall
       // showing this screen re-asks within a beat instead of on its own poll.
       bumpRotationRevision();
@@ -266,7 +280,7 @@ export const GET = withDisplayAuth(async (request: NextRequest) => {
       // is on its way: a readdir and a stat per rotation file need not hold
       // the wall's picture back.
       after(() => pruneRotationFiles(merged, screens));
-      return NextResponse.json({ path: newPath, fresh: true });
+      return NextResponse.json({ path: newPath, fresh: true, ...(credit ? { credit } : {}) });
     } catch (error) {
       // A missing key, a source that is away, or a lapsed sign-in: the next
       // source gets its turn, and the wall keeps what it has if none answers.
@@ -278,15 +292,16 @@ export const GET = withDisplayAuth(async (request: NextRequest) => {
   if (sameAgain && entry?.path) {
     // Asked and answered, with the picture the walls already show: the
     // interval starts over, and nothing is announced as new.
-    await settle(entry.path);
-    return NextResponse.json({ path: entry.path, fresh: false, same: true });
+    await settle(entry.path, entry.credit);
+    return NextResponse.json({ path: entry.path, fresh: false, same: true, ...(entry.credit ? { credit: entry.credit } : {}) });
   }
 
   log.warn(`No background for screen ${screenId}; sources rest for ${FAILURE_BACKOFF_MS / 60_000} minutes (${failures.join('; ')})`);
   const rested: RotationCacheEntry = {
     path: entry?.path ?? '', sourceKey, fetchedAt: entry?.fetchedAt ?? 0, intervalMinutes, failedAt: now,
+    ...(entry?.credit ? { credit: entry.credit } : {}),
     ...(force ? { forcedAt: now } : {}),
   };
   await cacheStore.updateAtomic((current) => ({ ...withoutGoneScreens(current, liveScreens), [screenId]: rested }));
-  return NextResponse.json({ path: entry?.path || fallback, fresh: false, declined });
+  return NextResponse.json({ path: entry?.path || fallback, fresh: false, declined, ...(entry?.path && entry.credit ? { credit: entry.credit } : {}) });
 }, 'Failed to rotate background');

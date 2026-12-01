@@ -6,7 +6,6 @@ import {
   filterPlanToWeek,
   resolveMealWithEntry,
   getLocalizedDayNames,
-  dateToDayIndex,
   getMealSlotLabelKey,
   formatDayList,
   previousWeekDates,
@@ -31,6 +30,7 @@ import { withoutSuggested, type MealEdit, type MealieSuggestedEntry } from '@/li
 import { shownWeek } from '@/lib/meal-plan-words';
 import { useFormattingLocale, useTranslate } from '@/i18n';
 import type { MealsConfirmAction, MealsWeekDay } from '../components/meals-shared';
+import { isoWeekday } from '@/lib/iso-date';
 
 interface MealsPlanActionsParams {
   savedMeals: SavedMeal[];
@@ -79,6 +79,7 @@ export function useMealsPlanActions({
   keepEntry,
 }: MealsPlanActionsParams) {
   const t = useTranslate('remote');
+  const tCore = useTranslate('core');
   const tModules = useTranslate('modules');
   const formattingLocale = useFormattingLocale();
   // "This week" in a message only while it is this week; any other is named by its dates.
@@ -170,7 +171,7 @@ export function useMealsPlanActions({
       void clear();
       return;
     }
-    const day = getLocalizedDayNames(formattingLocale, 'full')[dateToDayIndex(date)];
+    const day = getLocalizedDayNames(formattingLocale, 'full')[isoWeekday(date)];
     setConfirmAction({
       title: t(`mealSheet.clearConfirm.title.${slot}`, { day }),
       description: t(savesToMealie ? 'mealSheet.clearConfirm.descriptionMealie' : 'mealSheet.clearConfirm.description', {
@@ -236,11 +237,11 @@ export function useMealsPlanActions({
     if (savesToMealie) {
       const ask = mealieSuggestCells(weekPlan, weekDateStrs, settings.enabledSlots);
       if (ask.kind === 'no-dinners') {
-        showNotice(t('mealie.suggest.noDinners'));
+        showNotice(tCore('mealie.suggest.noDinners'));
         return;
       }
       if (ask.kind === 'all-planned') {
-        showNotice(thisWeek ? t('mealie.suggest.allPlanned') : t('mealie.suggest.allPlannedDates', { range }));
+        showNotice(thisWeek ? tCore('mealie.suggest.allPlanned') : tCore('mealie.suggest.allPlannedDates', { range }));
         return;
       }
       const empty = ask.cells;
@@ -251,21 +252,21 @@ export function useMealsPlanActions({
           : t('mealie.suggest.confirmDescriptionDates', { count: empty.length, range }),
         confirmLabel: t('mealie.suggest.confirmLabel'),
         // Filling empty nights removes nothing: not the red of Clear.
-        confirmColor: 'var(--hs-accent)',
+        tone: 'primary',
         onConfirm: async () => {
           setConfirmAction(null);
           const result = await suggestFromMealie(empty);
           if (!result) return;
           const outcome = mealieSuggestOutcome(result);
           if (outcome.kind === 'nothing') {
-            showNotice(t('mealie.suggest.nothingFits'));
+            showNotice(tCore('mealie.suggest.nothingFits'));
             return;
           }
           // Names the nights (the new dinners can be far down the week), or
           // says every night rather than listing all seven.
           const message = outcome.everyNight
-            ? (thisWeek ? t('mealie.suggest.doneEveryNight') : t('mealie.suggest.doneEveryNightDates', { range }))
-            : t('mealie.suggest.done', { count: outcome.count, days: formatDayList(outcome.nights, formattingLocale) });
+            ? (thisWeek ? tCore('mealie.suggest.doneEveryNight') : tCore('mealie.suggest.doneEveryNightDates', { range }))
+            : tCore('mealie.suggest.done', { count: outcome.count, days: formatDayList(outcome.nights, formattingLocale) });
           showNotice(message, () => { void applyToPlan((p) => withoutSuggested(p, outcome.added)); });
         },
       });
@@ -273,7 +274,7 @@ export function useMealsPlanActions({
     }
     // Nothing in the library, nothing to pick from.
     if (savedMeals.length === 0) return;
-    // What the week held, for Undo, as Copy Last Week keeps it.
+    // What the week held, for Undo, as Copy last week keeps it.
     const before = weekPlan;
     const suggest = async () => {
       // Picked once, then placed: the edit runs for the screen and again for
@@ -300,7 +301,7 @@ export function useMealsPlanActions({
         await suggest();
       },
     });
-  }, [savedMeals, weekDates, weekPlan, week, settings.enabledSlots, applyToPlan, setConfirmAction, t, savesToMealie, suggestFromMealie, showNotice, formattingLocale]);
+  }, [savedMeals, weekDates, weekPlan, week, settings.enabledSlots, applyToPlan, setConfirmAction, t, tCore, savesToMealie, suggestFromMealie, showNotice, formattingLocale]);
 
   const copyLastWeek = useCallback(async () => {
     const weekDateStrs = weekDates.map((d) => d.date);

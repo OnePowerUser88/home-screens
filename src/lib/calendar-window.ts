@@ -1,4 +1,4 @@
-import { addDays, startOfDay } from 'date-fns';
+import { addDays, addMonths, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
 import { clampAgendaDays, clampRollingWeeks, clampWeeksToShow, resolveScheduleStart, weekStartsOnFor } from '@/lib/calendar-utils';
 import { viewDayWindow } from '@/lib/calendar-legend';
 import { isModuleEnabled } from '@/lib/schedule';
@@ -6,6 +6,7 @@ import type {
   CalendarConfig,
   FullscreenCalendarConfig,
   ModuleInstance,
+  MultiMonthConfig,
   Screen,
 } from '@/types/config';
 
@@ -73,7 +74,7 @@ function agendaWindow(config: { agendaShowFinishedToday?: boolean }, now: Date):
 
 /** The event window a single module's current view renders, or null if the
  *  server's upcoming-only default already covers it. */
-function getModuleWindow(mod: ModuleInstance, now: Date): ModuleWindow | null {
+function getModuleWindow(mod: Pick<ModuleInstance, 'type' | 'config'>, now: Date, daysAhead: number): ModuleWindow | null {
   if (mod.type === 'calendar') {
     const view = (mod.config as Partial<CalendarConfig>).viewMode;
     // Every grid honors startDay (the rolling view is the exception: it
@@ -101,8 +102,29 @@ function getModuleWindow(mod: ModuleInstance, now: Date): ModuleWindow | null {
     // the agenda's `agendaShowFinishedToday`, and the same gate the module
     // itself uses to keep them (`keepFinishedToday` in CalendarModule).
     const daily = mod.config as Partial<CalendarConfig>;
+    // The server default reaches today plus `daysAhead` more days. A Daily
+    // drawing more columns than that fetches through its last one, or the
+    // columns past the default read "No events" whatever is on them. Shorter
+    // ones keep the param-less URL, so their cache key does not change.
+    const columns = Math.max(1, Math.floor(daily.daysToShow ?? 3));
+    if (columns > daysAhead + 1) return gridWindow('days', now, weekStartsOn, columns);
     if (daily.dimPastEvents === true || daily.showNowRule === true) return fromStartOfToday(now);
     return null; // daily: upcoming only
+  }
+  if (mod.type === 'multi-month') {
+    // Dates only unless it marks or opens days: then every drawn day, from
+    // the first grid week of this month to the last grid row of the last
+    // month (each month always draws six rows), or a three-month card would
+    // only ever see the default week of events.
+    const mm = mod.config as Partial<MultiMonthConfig>;
+    if (mm.showEventMarks !== true && mm.eventTapDetails !== true) return null;
+    const weekStartsOn = weekStartsOnFor(mm.startDay);
+    const months = Math.max(1, Math.floor(mm.monthCount ?? 3));
+    const first = startOfMonth(now);
+    return {
+      start: startOfWeek(first, { weekStartsOn }),
+      end: addDays(startOfWeek(addMonths(first, months - 1), { weekStartsOn }), 6 * 7),
+    };
   }
   if (mod.type === 'fullscreen-calendar') {
     const view = (mod.config as Partial<FullscreenCalendarConfig>).view;
@@ -170,7 +192,7 @@ export function getCalendarFetchWindow(
   for (const screen of screens) {
     for (const mod of screen.modules) {
       if (!isModuleEnabled(mod)) continue;
-      const win = getModuleWindow(mod, now);
+      const win = getModuleWindow(mod, now, daysAhead);
       if (!win) continue;
       if (!earliest || win.start < earliest) earliest = win.start;
       if (win.end && (!latest || win.end > latest)) latest = win.end;
@@ -207,6 +229,32 @@ export function getCalendarFetchWindow(
   }
 
   return { timeMin, timeMax };
+}
+
+/**
+ * What a view borrowed from the wall's buttons needs fetched while it is on
+ * screen: the same window that view would get if it were the saved one, so a
+ * borrowed Month is as full as a saved Month. The module registers it with
+ * the look-ahead store for as long as the view is borrowed, which keeps the
+ * fetch of a wall nobody has touched exactly as it was. Null when the server's
+ * default already covers the view.
+ *
+ * `config` is the calendar as drawn (the borrowed view already in place).
+ */
+export function borrowedViewReach(
+  type: 'calendar' | 'fullscreen-calendar',
+  config: Partial<CalendarConfig> | Partial<FullscreenCalendarConfig>,
+  now: Date,
+): { start: Date; end: Date } | null {
+  // A `daysAhead` of 0 makes a Daily of two or more columns answer with its
+  // drawn days rather than "the default covers it": the household's real
+  // number is only known to the fetch, which decides there whether those days
+  // reach past the default.
+  const win = getModuleWindow({ type, config: config as ModuleInstance['config'] }, now, 0);
+  if (!win) return null;
+  // No end of its own means no more ahead than the default: an end at the
+  // start never moves the fetch's far edge.
+  return { start: win.start, end: win.end ?? win.start };
 }
 
 // Source predicates and the /api/calendar URL builder live in

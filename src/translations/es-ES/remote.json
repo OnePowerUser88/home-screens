@@ -1,4 +1,7 @@
 {
+  "loadFailed": {
+    "retry": "Intentar de nuevo"
+  },
   "refusals": {
     "dayNotes": {
       "textRequired": "Una nota del día necesita unas palabras.",
@@ -24,6 +27,7 @@
     "control": "Control",
     "chores": "Tareas",
     "lists": "Listas",
+    "calendar": "Calendario",
     "meals": "Comidas",
     "photos": "Fotos",
     "timers": "Temporizadores",
@@ -36,19 +40,17 @@
     "hubDisconnected": "No se puede conectar con Home Screens"
   },
   "connectionBanner": {
-    "unreachable": "No se puede conectar con Home Screens. Comprueba que este teléfono está en la Wi-Fi de casa y que la Pi principal está encendida.",
+    "unreachable": "No se puede conectar con Home Screens. Comprueba que este teléfono está en la Wi-Fi de casa y que Home Screens está encendido.",
     "restarting": "Home Screens se está reiniciando. Se reconectará en unos 20 segundos…",
-    "rebooting": "El dispositivo se está reiniciando. Se reconectará en aproximadamente un minuto…"
-  },
-  "hubRequest": {
-    "saveFailed": "No se pudo conectar con Home Screens, así que no se ha guardado. Comprueba la conexión y vuelve a intentarlo."
+    "rebooting": "Home Screens se está reiniciando. Se reconectará en aproximadamente un minuto…"
   },
   "backupReminder": {
     "daysAgoSingular": "No has hecho copia de seguridad desde hace {n} día.",
     "daysAgoPlural": "No has hecho copia de seguridad desde hace {n} días.",
-    "backupButton": "Copia de seguridad",
-    "savingButton": "Guardando…",
-    "dismissAriaLabel": "Descartar"
+    "backupButton": "Hacer copia ahora",
+    "dismissAriaLabel": "Descartar",
+    "autoFailed": "La copia automática no ha funcionado. Abre Ajustes en un ordenador para ver por qué.",
+    "autoNotSent": "Tu copia se ha guardado, pero no se ha podido enviar a tu carpeta en red. Abre Ajustes en un ordenador para ver por qué."
   },
   "updateAvailable": {
     "message": "Actualización disponible: v{version}",
@@ -59,19 +61,19 @@
   "displayHero": {
     "stateActive": "Activo",
     "stateDimmed": "Atenuado",
-    "stateAsleep": "Dormido",
+    "stateAsleep": "En reposo",
     "stateOffline": "Sin conexión",
     "updatedTimeAgo": "Actualizado {ago}",
     "lastSeenTimeAgo": "Visto por última vez {ago}",
     "screenIndex": "Pantalla {current} de {total}",
-    "waiting": "Esperando al display…",
-    "unreachable": "Display inalcanzable",
-    "notConnectedTitle": "Este display aún no se ha conectado",
+    "waiting": "Esperando al monitor…",
+    "unreachable": "No se puede conectar con el monitor",
+    "notConnectedTitle": "Este monitor aún no se ha conectado",
     "notConnectedHint": "Comprueba que está encendido, o abre Home Screens en un ordenador para terminar de configurarlo.",
-    "theDisplay": "La pantalla",
-    "allHeading": "Todas las pantallas",
+    "theDisplay": "El monitor",
+    "allHeading": "Todos los monitores",
     "rowNotConnected": "Aún no se ha conectado",
-    "pickOneHint": "Elige una pantalla para cambiar su página o su perfil.",
+    "pickOneHint": "Elige un monitor para cambiar su pantalla o su perfil.",
     "controlsPaused": "Los controles están en pausa hasta que se vuelva a conectar."
   },
   "screenControls": {
@@ -79,12 +81,14 @@
     "nextAriaLabel": "Pantalla siguiente"
   },
   "quickActions": {
-    "wakeDisplay": "Despertar display",
-    "sleepDisplay": "Dormir display",
+    "wakeDisplay": "Despertar el monitor",
+    "sleepDisplay": "Poner el monitor en reposo",
+    "wakeAll": "Despertar todos los monitores",
+    "sleepAll": "Poner todos los monitores en reposo",
     "sendAlert": "Enviar aviso",
     "waitingFor": "Esperando a {name}…",
-    "waitingForAll": "Esperando a las pantallas…",
-    "waitingForUnnamed": "Esperando a la pantalla…"
+    "waitingForAll": "Esperando a los monitores…",
+    "waitingForUnnamed": "Esperando al monitor…"
   },
   "brightnessCard": {
     "label": "Brillo",
@@ -93,19 +97,18 @@
   },
   "profileSwitcher": {
     "heading": "Perfiles",
-    "noProfile": "Todas las páginas",
+    "noProfile": "Todas las pantallas",
     "scheduledNote": "Ahora mismo está activo el perfil programado {profile}. Lo que elijas aquí empezará cuando termine."
   },
   "displayPicker": {
     "targeting": "Enviar a",
-    "allLabel": "Todas las pantallas"
+    "allLabel": "Todos los monitores"
   },
   "mobileColorPicker": {
     "colorLabel": "Color",
     "customColorTitle": "Color personalizado"
   },
   "choresTab": {
-    "changedElsewhere": "Otra persona ha cambiado las tareas. Tu último cambio no se guardó. Inténtalo de nuevo.",
     "header": "Tareas",
     "headerFor": "Tareas de {name}",
     "switchHint": "¿No eres {name}? Toca tu nombre para cambiar.",
@@ -142,8 +145,6 @@
     "ticketCountPlural": "{n} tickets",
     "choreAriaLabelMarkComplete": "Marcar como hecha: {chore}",
     "choreAriaLabelCompleted": "Hecha: {chore}",
-    "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
-    "holdToUncheckHint": "Mantén pulsado para desmarcar",
     "dayToggle": {
       "ariaLabel": "Qué día mostrar",
       "yesterday": "Ayer",
@@ -199,13 +200,12 @@
       "title": "¿Volver a abrirla?",
       "description": "«{chore}» vuelve a estar disponible. Los tickets que ya se ganaron con ella no se pierden."
     },
-    "loadError": "No se pudieron cargar tus tareas. Comprueba que el hub está encendido y vuelve a intentarlo.",
-    "retry": "Intentar de nuevo",
+    "loadError": "No se pudieron cargar tus tareas. Comprueba que Home Screens está encendido e inténtalo de nuevo.",
     "goalLine": {
       "moreToGoSingular": "falta {n} ticket",
       "moreToGoPlural": "faltan {n} tickets",
       "ready": "¡Ya hay suficiente!",
-      "ariaLabel": "Ahorrando para {name}. Abrir recompensas",
+      "ariaLabel": "Ahorrando para {name}. Abrir Premios",
       "label": "Ahorrando para {name}"
     },
     "steps": {
@@ -238,7 +238,7 @@
   "choresManage": {
     "tabs": {
       "chores": "Tareas",
-      "members": "Miembros"
+      "members": "Familia"
     },
     "chores": {
       "editAriaLabel": "Editar {name}",
@@ -248,7 +248,7 @@
       "titleNew": "Nueva tarea",
       "titleEdit": "Editar tarea",
       "nameLabel": "Nombre",
-      "namePlaceholder": "Nombre de la tarea...",
+      "namePlaceholder": "Nombre de la tarea…",
       "iconLabel": "Icono",
       "ticketsLabel": "Tickets",
       "ticketsHint": "Cuántos tickets gana un niño por hacer esta tarea. Los tickets sirven para conseguir premios.",
@@ -258,17 +258,10 @@
       "daysLabel": "Días",
       "assignToLabel": "Asignar a",
       "weeklyScheduleLabel": "Calendario semanal",
-      "coverageLabel": "Cobertura: {covered} de 7 días",
       "rotationLabel": "Rotación",
       "addSubmit": "Añadir tarea",
-      "saveSubmit": "Guardar tarea",
       "deleteButton": "Eliminar tarea",
       "grabRulesNote": "Cuántas tareas puede pedirse una persona, y cuándo deja de ser suya, se elige para toda la casa en Extra, en la pestaña Gestionar."
-    },
-    "choreDelete": {
-      "title": "¿Eliminar «{name}»?",
-      "description": "La tarea desaparece. Los tickets que los niños ya han ganado con ella se quedan en su tarjeta.",
-      "confirmLabel": "Eliminar tarea"
     },
     "starter": {
       "cardTitle": "Empieza con tareas ya preparadas",
@@ -282,7 +275,7 @@
   },
   "mealsTab": {
     "header": "Comidas",
-    "loading": "Cargando comidas...",
+    "loading": "Cargando comidas…",
     "settingsButtonAriaLabel": "Abrir ajustes de comidas",
     "settingsButtonTitle": "Ajustes",
     "weekLabel": {
@@ -309,14 +302,12 @@
         "confirmLabel": "Vaciar semana"
       },
       "deleteMeal": {
-        "title": "¿Eliminar «{name}»?",
         "description": "También se quitará de cualquier hueco planeado.",
         "descriptionPlanned": "Está planeada para: {days}. Al eliminarla, también se quita del plan.",
         "moreDays": {
           "one": "{count} día más",
           "other": "{count} días más"
-        },
-        "confirmLabel": "Eliminar comida"
+        }
       },
       "suggestWeek": {
         "title": "¿Cambiar las comidas de esta semana?",
@@ -347,8 +338,8 @@
       }
     },
     "library": {
-      "searchPlaceholder": "Buscar comidas...",
-      "hint": "Toca una comida para editarla, o el botón de pantalla para mostrarla en la pared.",
+      "searchPlaceholder": "Buscar comidas…",
+      "hint": "Toca una comida para editarla, o el botón de pantalla para mostrarla en el monitor.",
       "filterByAriaLabel": "Filtrar por {label}",
       "empty": {
         "titleNoMeals": "Aún no hay comidas",
@@ -371,10 +362,7 @@
         "kid-friendly": "Para niños"
       }
     },
-    "loadError": "No se pudieron cargar tus comidas. Comprueba que el hub está encendido y vuelve a intentarlo.",
-    "retry": "Intentar de nuevo",
-    "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
-    "saveFailedConnection": "No se pudo conectar con Home Screens, así que no se ha guardado. Comprueba la conexión y vuelve a intentarlo.",
+    "loadError": "No se pudieron cargar tus comidas. Comprueba que Home Screens está encendido e inténtalo de nuevo.",
     "duration": {
       "minutes": "{minutes} min",
       "hours": "{hours} h",
@@ -397,30 +385,27 @@
       "undo": "Deshacer"
     },
     "showOnWall": {
-      "button": "Mostrar en la pared",
-      "ariaLabel": "Mostrar {meal} en la pared",
+      "button": "Mostrar en el monitor",
+      "ariaLabel": "Mostrar {meal} en el monitor",
       "sent": "Mostrando {meal} en {where}.",
       "takeDown": "Quitar",
-      "takenDown": "Se ha quitado {meal} de {where}.",
-      "pickTitle": "¿En qué pared?",
-      "pickHint": "Este móvil recordará tu elección para las recetas. Para mandar una a otro sitio, elige esa pared en la pestaña Control.",
-      "everyWall": "todas las paredes",
-      "theWall": "la pared",
-      "failed": "No se pudo mostrar en la pared. Inténtalo de nuevo.",
+      "takenDown": "Ya no se muestra en {where}: {meal}.",
+      "pickTitle": "¿En qué monitor?",
+      "pickHint": "Este móvil recordará tu elección para las recetas. Para mandar una a otro sitio, elige ese monitor en la pestaña Control.",
+      "everyWall": "todos los monitores",
+      "theWall": "el monitor",
+      "failed": "No se pudo conectar con el monitor. Inténtalo de nuevo.",
       "mealieFailed": "No se pudo cargar esa receta de Mealie. Inténtalo de nuevo.",
       "gone": "Esa receta ya no está."
     }
   },
   "mealForm": {
-    "titleNew": "Añadir comida",
+    "titleNew": "Nueva comida",
     "titleEdit": "Editar comida",
-    "saveSubmit": "Guardar comida",
-    "saveChangesSubmit": "Guardar cambios",
-    "savingSubmit": "Guardando…",
+    "addSubmit": "Añadir comida",
     "deleteButton": "Eliminar comida",
     "nameLabel": "Nombre de la comida",
     "namePlaceholder": "p. ej. Pollo salteado",
-    "emojiSelectAriaLabel": "Seleccionar {emoji}",
     "prepTimeLabel": "Tiempo de preparación",
     "cookTimeLabel": "Tiempo de cocción",
     "minPlaceholder": "min",
@@ -433,13 +418,11 @@
     "ingredientNamePlaceholder": "Nombre",
     "ingredientAmountPlaceholder": "Cantidad",
     "removeIngredientAriaLabel": "Quitar ingrediente",
-    "addIngredientButton": "+ Añadir ingrediente",
-    "recipeUrlLabel": "URL de la receta",
+    "addIngredientButton": "Añadir ingrediente",
+    "recipeUrlLabel": "Enlace de la receta",
     "recipeUrlPlaceholder": "https://...",
     "notesLabel": "Notas",
-    "notesPlaceholder": "Cualquier nota sobre esta comida...",
-    "ratingLabel": "Valoración",
-    "ratingStarAriaLabel": "Valorar con {n} de 5 estrellas",
+    "notesPlaceholder": "Cualquier nota sobre esta comida…",
     "favoriteOn": "Favorita",
     "favoriteOff": "Añadir a favoritas"
   },
@@ -459,7 +442,7 @@
       "addMealsButton": "Añadir comidas"
     },
     "slot": {
-      "addMeal": "+ Añadir comida",
+      "addMeal": "Añadir comida",
       "planSlotAriaLabel": "Planificar {slot} para {day}",
       "mealFallback": "comida",
       "changeMealAriaLabel": "Cambiar {meal} de {slot}",
@@ -470,7 +453,8 @@
     },
     "picker": {
       "title": "Elige una comida",
-      "emptyLibrary": "Aún no hay comidas guardadas. Escribe una arriba para hoy, o guarda las que cocinas a menudo.",
+      "emptyLibraryTitle": "Aún no hay comidas guardadas",
+      "emptyLibrary": "Escribe una arriba para hoy, o guarda las que cocinas a menudo.",
       "typePlaceholder": "Busca o escribe una comida",
       "searchLabel": "Buscar en tus comidas o escribir una",
       "subtitle": "{slot} · {day}"
@@ -480,7 +464,6 @@
     "itemsCountSingular": "{checked} de {total} artículo",
     "itemsCountPlural": "{checked} de {total} artículos",
     "shareButton": "Compartir",
-    "shareCopiedButton": "¡Copiado!",
     "autoGeneratedHint": "Generada a partir de las comidas de esta semana",
     "autoGeneratedHintDates": "Generada a partir de las comidas de la semana del {range}",
     "shareHeading": "Lista de la compra",
@@ -496,15 +479,16 @@
     "empty": {
       "title": "No hay artículos en la lista",
       "description": "Planifica comidas con ingredientes para ver tu lista de la compra."
-    }
+    },
+    "alsoOn": "También en {list}",
+    "openInLists": "Abrir en Listas"
   },
   "mealsSettings": {
     "ariaLabel": "Ajustes de comidas",
     "title": "Ajustes de comidas",
-    "cancelAriaLabel": "Cancelar y cerrar",
     "slots": {
       "heading": "Comidas del día",
-      "description": "¿Qué comidas planificas? Esto cambia lo que muestran la pantalla y el editor.",
+      "description": "¿Qué comidas planificas? Esto cambia lo que muestran el monitor y el editor.",
       "toggleAriaLabelEnabled": "{label}, activado",
       "toggleAriaLabelDisabled": "{label}, desactivado"
     },
@@ -512,7 +496,7 @@
       "heading": "La semana empieza en",
       "sunday": "Domingo",
       "monday": "Lunes",
-      "hint": "Solo para el menú. Los calendarios de la pared tienen su propio ajuste para el primer día."
+      "hint": "Solo para el menú. Los calendarios del monitor tienen su propio ajuste para el primer día."
     },
     "timeFormat": {
       "heading": "Formato de hora",
@@ -528,12 +512,6 @@
       "clearAriaLabel": "Vaciar la hora por defecto de {name}",
       "timeInputAriaLabel": "Hora por defecto para {name}"
     },
-    "save": {
-      "saving": "Guardando…",
-      "submit": "Guardar ajustes",
-      "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
-      "networkError": "Error de red. Inténtalo de nuevo."
-    },
     "planSource": {
       "heading": "Tu plan de comidas está en",
       "homeScreens": "Home Screens",
@@ -541,15 +519,15 @@
       "notConnectedNote": "Mealie es una app de recetas aparte que usan algunas familias. Si la usas, conéctala en Ajustes en el ordenador. Si no, aquí no hay nada que hacer.",
       "connectedNote": "Mealie está conectado al hogar «{household}». Elígelo para planificar con las recetas y el plan que tienes allí.",
       "connectedNoteNoName": "Mealie está conectado. Elígelo para planificar con las recetas y el plan que tienes allí.",
-      "onNote": "Con Mealie, las comidas vienen de Mealie, aquí y en la pared, y lo que planees aquí se guarda en Mealie. Tu plan de Home Screens se conserva y vuelve si cambias de nuevo.",
-      "switchingToMealieNote": "Al guardar, las comidas vendrán de Mealie aquí y en la pantalla, y lo que planees aquí se guardará en Mealie. Tu plan de Home Screens se conserva y vuelve si cambias de nuevo.",
-      "switchingToHomeNote": "Al guardar, el móvil y la pantalla vuelven al plan de Home Screens que tenías antes. En Mealie no cambia nada."
+      "onNote": "Con Mealie, las comidas vienen de Mealie, aquí y en el monitor, y lo que planees aquí se guarda en Mealie. Tu plan de Home Screens se conserva y vuelve si cambias de nuevo.",
+      "switchingToMealieNote": "Al guardar, las comidas vendrán de Mealie aquí y en el monitor, y lo que planees aquí se guardará en Mealie. Tu plan de Home Screens se conserva y vuelve si cambias de nuevo.",
+      "switchingToHomeNote": "Al guardar, el móvil y el monitor vuelven al plan de Home Screens que tenías antes. En Mealie no cambia nada."
     }
   },
   "rewardForm": {
-    "titleAdd": "Añadir premio",
+    "titleNew": "Nuevo premio",
     "titleEdit": "Editar premio",
-    "saveButton": "Guardar premio",
+    "addSubmit": "Añadir premio",
     "deleteButton": "Eliminar premio",
     "iconLabel": "Icono",
     "nameLabel": "Nombre",
@@ -560,12 +538,11 @@
     "visible": "Visible",
     "hidden": "Oculto",
     "descriptionLabel": "Descripción (opcional)",
-    "descriptionPlaceholder": "Descripción corta...",
+    "descriptionPlaceholder": "Descripción corta…",
     "availableToLabel": "Disponible para",
     "everyone": "Todos",
     "deleteConfirm": {
-      "title": "Eliminar premio",
-      "description": "¿Eliminar \"{name}\"? Las recompensas ya dadas se quedan en el historial.",
+      "description": "Los premios ya dados se quedan en el historial.",
       "goalClears": {
         "one": "Esa meta se borrará.",
         "other": "Sus metas se borrarán."
@@ -576,7 +553,8 @@
     "hiddenWithSavers": {
       "one": "{names} no verá su meta mientras esté oculta.",
       "other": "{names} no verán sus metas mientras esté oculta."
-    }
+    },
+    "whyNoSave": "Ponle un nombre al premio para guardarlo."
   },
   "alertSender": {
     "title": "Enviar aviso",
@@ -587,7 +565,7 @@
     "titleLabel": "Título",
     "titlePlaceholder": "Opcional",
     "messageLabel": "Mensaje",
-    "messagePlaceholder": "¿Qué debe mostrar el display?",
+    "messagePlaceholder": "¿Qué debe mostrar el monitor?",
     "durationLabel": "Duración",
     "duration10s": "10 s",
     "duration30s": "30 s",
@@ -598,14 +576,14 @@
     "sendingButton": "Enviando…",
     "sentButton": "¡Enviado!",
     "failedButton": "No se envió, inténtalo otra vez",
-    "clearOnDisplay": "Borrar avisos en {name}",
-    "clearOnAll": "Borrar avisos en todas las pantallas",
+    "clearOnDisplay": "Borrar los avisos de {name}",
+    "clearOnAll": "Borrar los avisos de todos los monitores",
     "clearingButton": "Borrando…",
     "showingNow": "({count} en pantalla)",
-    "clearOnUnnamed": "Borrar avisos en la pantalla"
+    "clearOnUnnamed": "Borrar los avisos del monitor"
   },
   "rewardsView": {
-    "changedElsewhere": "Otra persona ha cambiado las recompensas. Tu último cambio no se guardó. Inténtalo de nuevo.",
+    "changedElsewhere": "Otra persona ha cambiado los premios. Tu último cambio no se guardó. Inténtalo de nuevo.",
     "nav": {
       "redeem": "Canjear",
       "rewards": "Editar la lista",
@@ -635,13 +613,11 @@
       "goalClears": "Es la meta de {name}. Se borra al canjearla.",
       "goalFurther": "Después faltarán {n} tickets para {goal}.",
       "gotIt": "{name} consiguió {reward}.",
-      "gotItKid": "¡Conseguiste {reward}! Enséñaselo a un adulto.",
+      "gotItKid": "¡Conseguiste {reward}! Enséñaselo a una persona mayor.",
       "noTicketsHint": "Haz tus tareas en la pestaña Hoy para ganar tickets.",
       "alreadyGot": "{name} ya consiguió {reward} hace un momento.",
       "alreadyGotKid": "¡Ya conseguiste {reward} hace un momento!",
-      "changed": "Los tickets de {name} acaban de cambiar. Vuelve a mirar.",
-      "notOffered": "Esa recompensa ya no está disponible.",
-      "removed": "Esa persona ya no está en la familia."
+      "changed": "Los tickets de {name} acaban de cambiar. Vuelve a mirar."
     },
     "manage": {
       "heading": "Premios",
@@ -649,8 +625,8 @@
       "countPlural": "{n} premios",
       "everyone": "Todos",
       "disabled": "Desactivado",
-      "memberCountSingular": "{n} miembro",
-      "memberCountPlural": "{n} miembros",
+      "memberCountSingular": "{n} persona",
+      "memberCountPlural": "{n} personas",
       "addButton": "Añadir premio"
     },
     "balances": {
@@ -658,7 +634,6 @@
       "adjustDownAriaLabel": "Quitar un ticket a {name}",
       "adjustUpAriaLabel": "Añadir un ticket a {name}"
     },
-    "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
     "goal": {
       "heading": "Ahorrando para",
       "pick": "Elige algo para lo que ahorrar",
@@ -670,9 +645,8 @@
       "savingChip": "Ahorrando",
       "sheetTitle": "Ahorrar para…",
       "sheetHint": "Los tickets de {name} cuentan para esto. Cuando {name} lo consiga, elige otra cosa.",
-      "sheetEmpty": "Aún no hay recompensas para las que ahorrar.",
+      "sheetEmpty": "Aún no hay premios para los que ahorrar.",
       "stop": "Dejar de ahorrar",
-      "failed": "No se guardó. Inténtalo otra vez.",
       "headingFor": "{name} está ahorrando para",
       "pickFor": "Elige algo para lo que {name} ahorre",
       "sheetTitleFor": "Una meta para {name}",
@@ -697,7 +671,6 @@
       "reasonPlaceholder": "¿Por qué? (opcional)",
       "reasonHint": "Aparece en su historial de tickets.",
       "pickSomeone": "Elige a alguien",
-      "failed": "No se guardó. Inténtalo otra vez.",
       "chooseHowMany": "Elige cuántos",
       "manyPeople": "{count} personas",
       "give": "Dar {amount} a {names}",
@@ -710,24 +683,24 @@
     "tickets": {
       "earned": "ganados",
       "spent": "gastados",
-      "adjusted": "de adultos",
+      "adjusted": "de los mayores",
       "window": "Últimos 30 días",
       "empty": "Todavía no se ha movido ningún ticket.",
-      "failed": "No se pudo cargar el historial de tickets.",
+      "failed": "No se pudo cargar el historial de tickets. Comprueba que Home Screens está encendido e inténtalo de nuevo.",
       "removedChore": "Una tarea que se eliminó",
-      "tookOne": "Un adulto quitó algunos",
-      "gaveSome": "Un adulto dio algunos",
-      "rewardLine": "Recompensa",
+      "tookOne": "Una persona mayor quitó algunos",
+      "gaveSome": "Una persona mayor dio algunos",
+      "rewardLine": "Premio",
       "bonusLine": "Extra",
-      "grownUpLine": "Adulto",
+      "grownUpLine": "Persona mayor",
       "bucket": {
         "today": "Hoy",
         "yesterday": "Ayer",
         "thisWeek": "Esta semana",
         "earlier": "Antes"
       },
-      "gaveAdmin": "Dado por un adulto",
-      "tookAdmin": "Quitado por un adulto"
+      "gaveAdmin": "Dado por una persona mayor",
+      "tookAdmin": "Quitado por una persona mayor"
     }
   },
   "settingsSheet": {
@@ -735,8 +708,8 @@
     "closeAriaLabel": "Cerrar ajustes",
     "system": {
       "heading": "Sistema",
-      "errorFailedToLoad": "Error al cargar",
-      "hostLabel": "Nombre del dispositivo",
+      "errorFailedToLoad": "No se pudo cargar. Comprueba que Home Screens está encendido e inténtalo de nuevo.",
+      "hostLabel": "Nombre en la red",
       "uptimeLabel": "Tiempo activo",
       "memoryLabel": "Memoria",
       "diskLabel": "Disco"
@@ -750,22 +723,22 @@
     "data": {
       "heading": "Datos",
       "backup": {
-        "label": "Hacer copia de todos los datos",
+        "label": "Hacer copia de todo",
         "savedLabel": "Copia guardada",
         "busyLabel": "Descargando…",
         "description": "Descargar las tareas, comidas, premios e imágenes de tu familia"
       },
       "restore": {
-        "label": "Restaurar copia",
-        "confirmingLabel": "Toca otra vez para restaurar",
+        "label": "Restaurar una copia",
         "busyLabel": "Restaurando…",
         "doneLabel": "Restaurada",
-        "invalidFileLabel": "Archivo de copia no válido",
-        "failedLabel": "Error al restaurar",
-        "idleDescription": "Sube un archivo de copia desde este dispositivo",
-        "confirmingDescription": "Esto reemplazará todos los datos existentes",
+        "failedLabel": "No se pudo restaurar esa copia. Inténtalo de nuevo.",
+        "idleDescription": "Sube un archivo de copia desde este teléfono",
+        "confirmingDescription": "Todo lo que hay ahora en Home Screens se sustituye por lo que hay en la copia.",
         "doneWithoutKeysLabel": "Restaurado, sin las claves",
-        "doneWithoutKeysDescription": "Tus claves y cuentas siguen igual. Vuelve a añadirlas en el editor."
+        "doneWithoutKeysDescription": "Tus claves y cuentas siguen igual. Vuelve a añadirlas en el editor.",
+        "confirmTitle": "¿Restaurar esta copia?",
+        "confirmButton": "Restaurar"
       }
     },
     "power": {
@@ -774,24 +747,34 @@
         "label": "Reiniciar Home Screens",
         "description": "Arregla casi todos los fallos. No se pierde nada de lo que has configurado.",
         "confirmTitle": "¿Reiniciar Home Screens?",
-        "confirmBody": "Las pantallas se quedan en negro un momento y este mando se reconecta en unos 20 segundos.",
+        "confirmBody": "El monitor se queda en negro un momento y este mando se reconecta en unos 20 segundos.",
         "confirmButton": "Reiniciar"
       },
       "reboot": {
-        "label": "Reiniciar dispositivo",
-        "description": "Reinicio completo del sistema",
-        "confirmTitle": "¿Reiniciar el dispositivo?",
+        "label": "Reiniciar todo",
+        "description": "Lo apaga todo y lo vuelve a encender. Tarda alrededor de un minuto.",
+        "confirmTitle": "¿Reiniciar todo?",
         "confirmBody": "Todo se detiene mientras se reinicia. Este mando se reconecta en aproximadamente un minuto.",
-        "confirmButton": "Reiniciar dispositivo"
+        "confirmButton": "Reiniciar todo"
       },
       "restartNeeded": {
         "title": "Reinicia para terminar la actualización",
-        "description": "Parte de la última actualización no empezará a funcionar hasta que se reinicie el dispositivo.",
+        "description": "Parte de la última actualización no empezará a funcionar hasta que se reinicie todo.",
         "button": "Reiniciar ahora"
       }
     },
     "family": {
       "description": "Gestiona las personas de tu hogar."
+    },
+    "grownUpLock": {
+      "body": {
+        "one": "Los monitores y la página de tareas no aceptarán el código de los mayores durante {count} minuto más.",
+        "other": "Los monitores y la página de tareas no aceptarán el código de los mayores durante {count} minutos más."
+      }
+    },
+    "grownUpCode": {
+      "on": "Activado. El monitor lo pide antes de gastar tickets.",
+      "off": "Desactivado. Pon uno para que el monitor pregunte antes de gastar tickets."
     }
   },
   "photosTab": {
@@ -805,12 +788,12 @@
     "selectNone": "Deseleccionar todo",
     "foldersLabel": "Carpetas",
     "mainFolderTab": "Carpeta principal",
-    "onWall": "En la pared",
+    "onWall": "En el monitor",
     "newFolder": "Nueva carpeta",
     "showingOn": "Se muestra en {walls}",
-    "notOnWall": "No está en la pared",
-    "notOnWallHint": "{contents}. Para mostrar esta carpeta en la pared, elígela para un pase de fotos desde un ordenador.",
-    "notOnWallShort": "No está en la pared · {contents}",
+    "notOnWall": "No está en el monitor",
+    "notOnWallHint": "{contents}. Para mostrar esta carpeta en el monitor, elígela para un pase de fotos desde un ordenador.",
+    "notOnWallShort": "No está en el monitor · {contents}",
     "unnamedWall": "Pantalla sin nombre",
     "unnamedScreen": "sin nombre",
     "empty": "Vacía",
@@ -834,18 +817,17 @@
     "addButton": "Añadir fotos y vídeos",
     "addFromGoogle": "Google Fotos",
     "addFromICloud": "Enlace de iCloud",
-    "space": "Las fotos y los vídeos ocupan {size}. Quedan {free} libres en el hub.",
+    "space": "Las fotos y los vídeos ocupan {size}. Quedan {free} libres en Home Screens.",
     "spaceNoFree": "Las fotos y los vídeos ocupan {size}.",
-    "spaceLow": "El hub está casi lleno: quedan {free}. Elimina las fotos que no necesites para hacer sitio.",
+    "spaceLow": "Casi lleno: quedan {free} en Home Screens. Elimina las fotos que no necesites para hacer sitio.",
     "emptyTitle": "Aún no hay nada en {folder}",
     "emptyHint": "Añade fotos o vídeos desde este móvil.",
-    "loadFailed": "No se pudieron cargar tus fotos.",
-    "tryAgain": "Reintentar",
+    "loadFailed": "No se pudieron cargar tus fotos. Comprueba que Home Screens está encendido e inténtalo de nuevo.",
     "showsOn": {
       "one": "Se verá en {walls}.",
       "other": "Se verán en {walls}."
     },
-    "folderNotOnWall": "Esta carpeta aún no está en la pared.",
+    "folderNotOnWall": "Esta carpeta aún no está en el monitor.",
     "slideshowPhotosOnly": "El pase de fotos de {folder} solo muestra fotos.",
     "slideshowVideosOnly": "El pase de fotos de {folder} solo muestra vídeos.",
     "upload": {
@@ -861,18 +843,18 @@
         "other": "{count} no se pudieron añadir"
       },
       "tooBig": "{name} ocupa más de {size}.",
-      "notMedia": "{name} no es una foto ni un vídeo que la pared pueda mostrar.",
-      "wontPlay": "{name} es un tipo de vídeo que la pared no puede reproducir. En el iPhone, elige «El más compatible» en Ajustes > Cámara > Formatos.",
+      "notMedia": "{name} no es una foto ni un vídeo que el monitor pueda mostrar.",
+      "wontPlay": "{name} es un tipo de vídeo que el monitor no puede reproducir. Si viene de un iPhone, elige «El más compatible» en Ajustes > Cámara > Formatos.",
       "failed": "No se pudo enviar {name}. Inténtalo de nuevo.",
       "close": "Cerrar",
-      "showNow": "Mostrar en la pared ahora"
+      "showNow": "Mostrar en el monitor ahora"
     },
-    "showOnWall": "Mostrar en la pared",
+    "showOnWall": "Mostrar en el monitor",
     "show": {
       "sent": "Se verá en {where} durante un minuto.",
-      "everyWall": "todas las paredes",
-      "theWall": "la pared",
-      "failed": "No se pudo mostrar en la pared. Inténtalo de nuevo.",
+      "everyWall": "todos los monitores",
+      "theWall": "el monitor",
+      "failed": "No se pudo conectar con el monitor. Inténtalo de nuevo.",
       "gonePhoto": "Esa foto ya no está.",
       "goneVideo": "Ese vídeo ya no está."
     },
@@ -908,7 +890,6 @@
       "one": "Se ha movido a {folder}.",
       "other": "Se han movido {count} a {folder}."
     },
-    "moveClash": "Ya hay un archivo con el mismo nombre en esa carpeta.",
     "moveFailed": "No se pudo mover. Inténtalo de nuevo.",
     "deletePhotoTitle": "¿Eliminar esta foto?",
     "deleteVideoTitle": "¿Eliminar este vídeo?",
@@ -923,7 +904,7 @@
     "photoDeleted": "Foto eliminada",
     "videoDeleted": "Vídeo eliminado",
     "deleteFailed": "No se pudo eliminar. Inténtalo de nuevo.",
-    "deleteRefused": "Aún hace falta en la pared, así que sigue en su sitio.",
+    "deleteRefused": "Aún hace falta en el monitor, así que sigue en su sitio.",
     "deleted": {
       "one": "Se ha eliminado 1.",
       "other": "Se han eliminado {count}."
@@ -970,7 +951,7 @@
       "renameTitle": "Cambiar el nombre de {folder}",
       "newName": "Nuevo nombre",
       "create": "Crear",
-      "startsOffWall": "No estará en la pared hasta que un pase de fotos la use.",
+      "startsOffWall": "No estará en el monitor hasta que un pase de fotos la use.",
       "wallFollows": "Se seguirá mostrando en {walls} con su nuevo nombre."
     },
     "savedAsHint": "Se guardará como {name}",
@@ -978,22 +959,18 @@
     "failedCreateFolder": "No se pudo crear la carpeta. Inténtalo de nuevo.",
     "renamed": "Ahora se llama {name}",
     "renameFailed": "No se pudo cambiar el nombre de la carpeta. Inténtalo de nuevo.",
-    "folderExists": "Ya hay una carpeta con ese nombre aquí.",
     "deleteFolderTitle": "¿Eliminar la carpeta {folder}?",
-    "deleteFolderBody": "Está vacía, así que no cambia nada en la pared.",
+    "deleteFolderBody": "Está vacía, así que no cambia nada en el monitor.",
     "deleteFolderButton": "Eliminar carpeta",
     "folderDeleted": "Carpeta eliminada",
     "deleteFolderFailed": "No se pudo eliminar la carpeta. Inténtalo de nuevo.",
-    "folderNotEmpty": "Esa carpeta todavía tiene algo dentro. Muévelo o elimínalo primero.",
     "imports": {
       "googleTitle": "Añadir desde Google Fotos",
       "googleIntro": "Elige fotos en Google Fotos y luego vuelve aquí. Se añadirán a {folder}.",
       "googleOpen": "Abrir Google Fotos",
-      "googlePreparing": "Preparando Google Fotos...",
-      "googleWaiting": "Esperando a que elijas las fotos...",
+      "googlePreparing": "Preparando Google Fotos…",
       "googleExpired": "Google Fotos ha dejado de esperar. Inténtalo de nuevo.",
       "googleFailed": "No se pudo conectar con Google Fotos. Inténtalo de nuevo.",
-      "icloudTitle": "Añadir desde un enlace de iCloud",
       "icloudIntro": "Pega el enlace de un álbum compartido o uno copiado con «Copiar enlace de iCloud» en la app Fotos. Todo lo que contenga se añadirá a {folder}.",
       "icloudPlaceholder": "Pega el enlace aquí",
       "icloudAdd": "Añadir",
@@ -1003,24 +980,30 @@
         "gone": "Ese álbum ya no se comparte. Vuelve a compartirlo en la app Fotos y pega el enlace nuevo.",
         "busy": "Todavía se están añadiendo fotos. Inténtalo de nuevo dentro de un minuto.",
         "tooMany": "Son demasiadas a la vez. Comparte menos e inténtalo de nuevo.",
-        "lost": "El hub se ha reiniciado mientras se añadían. Inténtalo de nuevo.",
+        "lost": "Home Screens se ha reiniciado mientras se añadían. Inténtalo de nuevo.",
         "unreachable": "No se pudo conectar con iCloud. Inténtalo de nuevo."
       },
       "progress": "Añadiendo {done} de {total}",
       "nothingPicked": "No has elegido nada.",
       "busy": "Todavía se están añadiendo fotos. Inténtalo de nuevo dentro de un minuto.",
       "tooMany": "Son demasiadas a la vez. Elige menos e inténtalo de nuevo.",
-      "lost": "El hub se ha reiniciado mientras se añadían. Inténtalo de nuevo.",
+      "lost": "Home Screens se ha reiniciado mientras se añadían. Inténtalo de nuevo.",
       "tryAgain": "Reintentar",
-      "alreadyHere": {
-        "one": "1 ya estaba aquí.",
-        "other": "{count} ya estaban aquí."
-      },
       "couldNotAdd": {
         "one": "1 no se pudo añadir.",
         "other": "{count} no se pudieron añadir."
-      },
-      "nothingFound": "No hay nada que añadir de ese álbum."
+      }
+    },
+    "art": {
+      "onWall": "Ahora en el monitor",
+      "onWallAt": "Ahora en el monitor · {wall}",
+      "next": "Siguiente pintura",
+      "hide": "No mostrar más",
+      "about": "Sobre esta pintura",
+      "nextSent": "Viene una nueva pintura.",
+      "hidden": "No volverás a ver {title}.",
+      "undo": "Deshacer",
+      "failed": "No ha funcionado. Inténtalo de nuevo."
     }
   },
   "slideshowControls": {
@@ -1031,23 +1014,23 @@
     "play": "Reanudar el pase de fotos"
   },
   "choresKidView": {
-    "notConfigured": "Aún no hay tareas. Pídele a una persona mayor que añada una tabla de tareas a la pantalla.",
+    "notConfigured": "Aún no hay tareas. Pídele a una persona mayor que añada una tabla de tareas al monitor.",
     "grownUpsLink": "Personas mayores: abrir el mando familiar"
   },
   "timers": {
     "title": "Temporizadores",
     "quickTimer": "Temporizador rápido",
-    "quickName": "Temporizador de {minutes} minutos",
+    "quickName": {
+      "one": "Temporizador de {minutes} minuto",
+      "other": "Temporizador de {minutes} minutos"
+    },
     "start": "Empezar",
     "sound": "Sonido",
     "routines": "Rutinas",
     "newRoutine": "Nueva rutina",
     "editRoutine": "Editar rutina",
-    "emptyHint": "Una rutina es un temporizador paso a paso, como la rutina de la mañana: vestirse, lavarse los dientes, hacer la cama. Crea una y ponla en la pantalla.",
-    "routineMeta": {
-      "one": "{steps} paso · {minutes} min",
-      "other": "{steps} pasos · {minutes} min"
-    },
+    "emptyTitle": "Aún no hay rutinas",
+    "emptyHint": "Una rutina es un temporizador paso a paso, como la rutina de la mañana: vestirse, lavarse los dientes, hacer la cama. Crea una y ponla en marcha en el monitor.",
     "stepCount": "Paso {current} de {total}",
     "pause": "Pausa",
     "resume": "Seguir",
@@ -1055,9 +1038,7 @@
     "stop": "Parar",
     "addMinute": "+1 min",
     "done": "¡Hecho!",
-    "save": "Guardar",
     "deleteRoutine": "Borrar",
-    "reallyDelete": "¿Borrar de verdad?",
     "routineName": "Nombre",
     "routineNamePlaceholder": "Rutina de la mañana",
     "routineIcon": "Icono",
@@ -1076,36 +1057,35 @@
     "removeStep": "Quitar paso",
     "addStep": "Añadir paso",
     "minutesShort": "{minutes} min",
-    "loadError": "No se pudieron cargar las rutinas. Revisa la conexión e inténtalo otra vez.",
-    "retry": "Reintentar",
-    "onAllDisplays": "En todas las pantallas",
+    "onAllDisplays": "En todos los monitores",
     "onDisplay": "En {name}",
     "showOn": "Enviar a",
-    "allDisplays": "Todas las pantallas",
+    "allDisplays": "Todos los monitores",
     "showOnNext": "Próximo temporizador en",
-    "onDisplays": "En {count} pantallas",
-    "replaceTitle": "¿Empezar un temporizador nuevo?",
-    "replaceBody": "Ya hay un temporizador en marcha. Empezar uno nuevo lo parará.",
-    "soundOn": "Sonido activado",
-    "soundOff": "Sonido apagado",
+    "onDisplays": "En {count} monitores",
     "minUnit": "min",
     "secUnit": "s",
     "stepSeconds": "Segundos",
-    "quickNameSeconds": "Temporizador de {seconds} segundos",
+    "quickNameSeconds": {
+      "one": "Temporizador de {seconds} segundo",
+      "other": "Temporizador de {seconds} segundos"
+    },
     "quickNameClock": "Temporizador de {time}",
     "secondsShort": "{seconds} s",
     "showingOn": "En marcha en {names}",
-    "showingOnDisplay": "En marcha en la pantalla",
-    "waitingForDisplay": "Esperando a que una pantalla lo muestre…",
-    "notShowing": "Ninguna pantalla lo muestra todavía. Comprueba que hay una pantalla encendida.",
-    "failed": "Algo salió mal. Inténtalo de nuevo.",
+    "showingOnDisplay": "En marcha en el monitor",
+    "waitingForDisplay": "Esperando a que un monitor lo muestre…",
+    "notShowing": "Ningún monitor lo muestra todavía. Comprueba que el monitor está encendido.",
     "whyNoSave": {
       "name": "Ponle un nombre a la rutina para guardarla.",
       "stepName": "Ponle un nombre a cada paso para guardar.",
       "stepLength": "Cada paso tiene que durar al menos {seconds} segundos."
     },
     "quickTooShort": "Un temporizador tiene que durar al menos {seconds} segundos.",
-    "stepLimit": "Una rutina puede tener hasta {count} pasos."
+    "stepLimit": "Una rutina puede tener hasta {count} pasos.",
+    "deleteConfirm": {
+      "description": "La rutina y sus pasos desaparecen para siempre. No se puede deshacer."
+    }
   },
   "lists": {
     "title": "Listas",
@@ -1131,7 +1111,7 @@
     },
     "empty": {
       "title": "Todavía no hay nada en esta lista",
-      "body": "Escribe lo primero abajo. Cada cosa que añadas aparece en la pared unos segundos después."
+      "body": "Escribe lo primero abajo. Cada cosa que añadas aparece en el monitor unos segundos después."
     },
     "allDone": {
       "title": "Todo hecho",
@@ -1141,7 +1121,7 @@
     "firstList": {
       "title": "Crea tu primera lista",
       "placeholder": "Nombre de tu primera lista",
-      "body": "La compra, la maleta, cosas antes del cole. Cuando la tengas, abre Home Screens en un ordenador y ponla en la pared."
+      "body": "La compra, la maleta, cosas antes del cole. Cuando la tengas, abre Home Screens en un ordenador y ponla en el monitor."
     },
     "newList": {
       "title": "Nueva lista",
@@ -1176,20 +1156,14 @@
       "save": "Guardar",
       "delete": "Eliminar lista",
       "confirmDelete": {
-        "title": "¿Eliminar {name}?",
         "description": "Todo lo que hay en esta lista se va con ella. No se puede deshacer."
       }
     },
     "share": {
       "button": "Compartir",
-      "copied": "¡Copiado!",
       "nothingOpen": "¡Todo hecho!"
     },
-    "errors": {
-      "generic": "Algo ha fallado. Inténtalo de nuevo."
-    },
-    "loadError": "No se pudieron cargar tus listas. Comprueba que el hub está encendido y vuelve a intentarlo.",
-    "retry": "Reintentar"
+    "loadError": "No se pudieron cargar tus listas. Comprueba que Home Screens está encendido e inténtalo de nuevo."
   },
   "formOverlay": {
     "discard": {
@@ -1201,19 +1175,19 @@
   },
   "feedback": {
     "alertSent": "Aviso enviado a {name}",
-    "alertSentAll": "Aviso enviado a todas las pantallas",
+    "alertSentAll": "Aviso enviado a todos los monitores",
     "alertsCleared": "Avisos borrados en {name}",
-    "alertsClearedAll": "Avisos borrados en todas las pantallas",
-    "noConfirm": "{name} no ha respondido. Puede estar apagada o sin conexión.",
+    "alertsClearedAll": "Avisos borrados en todos los monitores",
+    "noConfirm": "{name} no ha respondido. Puede que se haya apagado o que no tenga conexión.",
     "profileSwitched": "{name} ha cambiado a {profile}",
-    "profileCleared": "{name} muestra todas las páginas",
+    "profileCleared": "{name} muestra todas las pantallas",
     "profileAfterSchedule": "{name} cambiará a {profile} cuando termine {scheduled}",
-    "profileClearedAfterSchedule": "{name} mostrará todas las páginas cuando termine {scheduled}",
+    "profileClearedAfterSchedule": "{name} mostrará todas las pantallas cuando termine {scheduled}",
     "profileKeptAfterSchedule": "{name} seguirá mostrando {profile} cuando termine su programación",
     "profileFailed": "No se pudo cambiar el perfil en {name}",
     "hubBack": "Home Screens ha vuelto",
-    "alertSentUnnamed": "Aviso enviado a la pantalla",
-    "alertsClearedUnnamed": "Avisos borrados en la pantalla"
+    "alertSentUnnamed": "Aviso enviado al monitor",
+    "alertsClearedUnnamed": "Avisos borrados en el monitor"
   },
   "tabNotSetUp": {
     "chores": {
@@ -1246,8 +1220,6 @@
     "title": "Ajustes de tareas",
     "grabbingHeading": "Pedirse tareas extra",
     "letGoHint": "Una persona mayor siempre puede dejar libre una tarea que alguien se ha pedido: toca ••• junto a la tarea en la pestaña Hoy.",
-    "save": "Guardar",
-    "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
     "changeAriaLabel": "Cambiar cómo se piden las tareas extra"
   },
   "atHome": {
@@ -1259,14 +1231,14 @@
       "board": "Tablón",
       "calendar": "Calendario"
     },
-    "boardToCalendar": "¿Algo para un día concreto? Ponlo en el calendario",
+    "boardToCalendar": "¿Algo para un día concreto? Ponlo en el calendario.",
     "onWall": {
-      "zero": "Nada en la pared",
-      "one": "{count} en la pared",
-      "other": "{count} en la pared"
+      "zero": "Nada en el monitor",
+      "one": "{count} en el monitor",
+      "other": "{count} en el monitor"
     },
     "writeNote": "Escribe una nota",
-    "post": "Colgar en la pared",
+    "post": "Poner en el monitor",
     "newNote": "Nueva nota",
     "editNote": "Editar nota",
     "noteLabel": "Nota",
@@ -1287,7 +1259,7 @@
     "pinned": "Fijada",
     "important": "Importante",
     "save": "Guardar",
-    "takeDown": "Quitar de la pared",
+    "takeDown": "Quitar del monitor",
     "gone": "Quitadas ({count})",
     "goneIn": "Se quita dentro de {time}",
     "postAgain": "Volver a colgar",
@@ -1311,35 +1283,33 @@
     "justNow": "Ahora mismo",
     "empty": {
       "title": "Todavía no hay nada en el tablón",
-      "body": "Escribe una nota abajo y aparecerá en la pared unos segundos después. Las notas se quitan solas cuando pasa el tiempo que elijas."
+      "body": "Escribe una nota abajo y aparecerá en el monitor unos segundos después. Las notas se quitan solas cuando pasa el tiempo que elijas."
     },
-    "loadError": "No se pudieron cargar las notas.",
-    "retry": "Reintentar",
-    "saveError": "No se pudo guardar. Inténtalo de nuevo.",
+    "loadError": "No se pudieron cargar las notas. Comprueba que Home Screens está encendido e inténtalo de nuevo.",
     "editAria": "Editar la nota de {name}",
     "dayNotes": {
-      "sub": "Las notas del día van en los calendarios de la pared",
+      "sub": "Las notas del día van en los calendarios del monitor",
       "nextDays": "Próximos 7 días",
       "addForDay": "Añadir una nota para este día",
       "addAnother": "Añadir otra nota",
       "addAria": "Añadir una nota para el {day}",
       "editAria": "Cambiar la nota del {day}",
-      "sheetHint": "Se añade a este día en los calendarios de la pared.",
+      "sheetHint": "Se añade a este día en los calendarios del monitor.",
       "placeholder": "Foto de clase, no hay cole…",
       "put": "Ponerla en el calendario",
       "remove": "Quitar",
-      "loadError": "No se pudieron cargar las notas del día.",
-      "saveError": "No se pudo guardar. Inténtalo de nuevo.",
-      "saved": "Guardada para el {day}. Saldrá en la pared cuando un calendario muestre ese día.",
+      "loadError": "No se pudieron cargar las notas del día. Comprueba que Home Screens está encendido e inténtalo de nuevo.",
+      "saved": "Guardada para el {day}. Saldrá en el monitor cuando un calendario muestre ese día.",
       "removed": "Nota quitada",
       "undo": "Deshacer",
       "atLimit": "Una nota del día no puede ser más larga."
-    }
+    },
+    "drawing": "Dibujo",
+    "drawingHelp": "Esta nota se dibujó en el monitor. Puedes cambiar de parte de quién es y cuánto tiempo se queda."
   },
   "mealSheet": {
     "ariaLabel": "{slot}, {date}",
     "savesToMealie": "Se guarda en Mealie",
-    "done": "Hecho",
     "mainDish": "Plato principal",
     "change": "Cambiar",
     "changeAriaLabel": "Cambiar {meal}",
@@ -1391,7 +1361,6 @@
     "timeAndOrderKeptHere": "Home Screens guarda esta hora y el orden de los platos. Mealie no tiene sitio para ninguno de los dos, así que allí no aparecerán."
   },
   "mealPicker": {
-    "cancel": "Cancelar",
     "swap": {
       "side": "Cambiar la guarnición",
       "dessert": "Cambiar el postre",
@@ -1418,37 +1387,25 @@
   },
   "mealie": {
     "pill": {
-      "label": "De Mealie",
       "updated": "· Actualizado: {time}"
     },
-    "openMealie": "Abrir Mealie",
-    "unreachable": {
-      "title": "Ahora mismo no se puede conectar con Mealie",
-      "description": "Tus comidas están en Mealie y Home Screens no puede llegar a ellas. Comprueba que Mealie está funcionando y vuelve a intentarlo."
-    },
     "notConnected": {
-      "title": "Mealie no está conectado",
-      "description": "El plan de comidas está puesto para venir de Mealie, pero no están guardados su dirección o su token. Añádelos en el ordenador en Ajustes > Claves de API, o vuelve a poner el plan en Home Screens en los ajustes de comidas."
+      "description": "El plan de comidas está puesto para venir de Mealie, pero no están guardados su dirección o su token. Añádelos en el ordenador en {place}, o vuelve a poner el plan en Home Screens en los ajustes de comidas."
     },
     "tokenRefused": {
-      "title": "Mealie ya no deja entrar a Home Screens",
-      "description": "Mealie ya no acepta el token guardado. Puede que se borrara en Mealie. Crea uno nuevo allí y guárdalo en el ordenador en Ajustes > Claves de API."
+      "description": "Mealie ya no acepta el token guardado. Puede que se borrara en Mealie. Crea uno nuevo allí y guárdalo en el ordenador en {place}."
     },
     "setup": {
-      "title": "Home Screens no puede usar este Mealie",
-      "description": "Comprueba la dirección de Mealie en el ordenador en Ajustes > Claves de API. Si es correcta, puede que Mealie necesite una actualización."
+      "description": "Comprueba la dirección de Mealie en el ordenador en {place}. Si es correcta, puede que Mealie necesite una actualización."
     },
     "connection": {
-      "title": "Ahora mismo no se puede conectar con Home Screens",
       "description": "Comprueba que este móvil esté conectado y vuelve a intentarlo."
     },
     "paused": {
-      "description": "La planificación está en pausa hasta que vuelva Mealie.",
-      "descriptionWithTime": "La planificación está en pausa hasta que vuelva Mealie. Última copia: {time}.",
-      "tokenDescription": "Crea un token nuevo en Mealie y guárdalo en el ordenador en Ajustes > Claves de API. Hasta entonces, la planificación está en pausa.",
-      "tokenDescriptionWithTime": "Crea un token nuevo en Mealie y guárdalo en el ordenador en Ajustes > Claves de API. Hasta entonces, la planificación está en pausa. Última copia: {time}.",
-      "setupDescription": "Comprueba la dirección de Mealie en el ordenador en Ajustes > Claves de API. Si es correcta, puede que Mealie necesite una actualización. Hasta entonces, la planificación está en pausa.",
-      "setupDescriptionWithTime": "Comprueba la dirección de Mealie en el ordenador en Ajustes > Claves de API. Si es correcta, puede que Mealie necesite una actualización. Hasta entonces, la planificación está en pausa. Última copia: {time}."
+      "tokenDescription": "Crea un token nuevo en Mealie y guárdalo en el ordenador en {place}. Hasta entonces, la planificación está en pausa.",
+      "tokenDescriptionWithTime": "Crea un token nuevo en Mealie y guárdalo en el ordenador en {place}. Hasta entonces, la planificación está en pausa. Última copia: {time}.",
+      "setupDescription": "Comprueba la dirección de Mealie en el ordenador en {place}. Si es correcta, puede que Mealie necesite una actualización. Hasta entonces, la planificación está en pausa.",
+      "setupDescriptionWithTime": "Comprueba la dirección de Mealie en el ordenador en {place}. Si es correcta, puede que Mealie necesite una actualización. Hasta entonces, la planificación está en pausa. Última copia: {time}."
     },
     "saveFailed": {
       "token": "Mealie no deja entrar a Home Screens, así que no se ha guardado.",
@@ -1457,16 +1414,12 @@
       "unreachable": "Mealie no responde, así que no se ha guardado. Inténtalo de nuevo en un momento."
     },
     "search": {
-      "placeholder": "Buscar recetas en Mealie",
       "placeholderCount": {
         "one": "Buscar entre 1 receta en Mealie",
         "other": "Buscar entre {count} recetas en Mealie"
       },
       "ariaLabel": "Buscar recetas en Mealie",
       "clear": "Borrar la búsqueda",
-      "favorites": "Favoritas",
-      "recent": "Hechas hace poco",
-      "looking": "Buscando en Mealie…",
       "recipeCount": {
         "one": "1 receta",
         "other": "{count} recetas"
@@ -1477,23 +1430,17 @@
       },
       "recentHeading": "Las más recientes primero",
       "noneTitle": "No hay recetas llamadas «{query}» en Mealie",
-      "noneDescription": "Revisa cómo está escrito, o escríbelo tal cual. Irá al plan como una nota, sin receta.",
       "noFavoritesTitle": "Aún no hay favoritas",
       "noFavoritesDescription": "Toca el corazón de una receta en Mealie y aparecerá aquí.",
       "noRecentTitle": "Aún no has hecho nada",
       "noRecentDescription": "Las recetas que marques como hechas en Mealie aparecen aquí, las más recientes primero.",
       "errorDescription": "Mealie no ha respondido. Comprueba que está funcionando y vuelve a intentarlo.",
       "typeInstead": "Escribir «{query}» tal cual",
-      "typeInsteadNote": "Sin receta. Mealie lo guarda como nota.",
-      "categoryCount": {
-        "one": "1 receta en {category}",
-        "other": "{count} recetas en {category}"
-      },
       "noneInCategoryTitle": "Todavía no hay recetas en {category}",
       "noneInCategoryDescription": "Busca una receta por su nombre o elige Favoritas."
     },
     "library": {
-      "info": "Las recetas están en Mealie. Toca una para abrirla allí, o el botón de pantalla para mostrarla en la pared.",
+      "info": "Las recetas están en Mealie. Toca una para abrirla allí, o el botón de pantalla para mostrarla en el monitor.",
       "placeholder": "Buscar recetas…",
       "placeholderCount": {
         "one": "Buscar entre 1 receta…",
@@ -1512,76 +1459,11 @@
         "one": "{list}, 1 cosa por comprar",
         "other": "{list}, {count} cosas por comprar"
       },
-      "addPlaceholder": "Añadir a {list}",
-      "addButton": "Añadir",
-      "added": "{item} está en {list}",
-      "addedUnder": "{item} está en {list}, en {label}",
-      "already": "{item} ya está en {list}",
-      "putBack": "{item} vuelve a estar en {list}",
-      "undo": "Deshacer",
-      "picked": "Ahora todos ven {list}.",
-      "moved": "Se muestra {list}, elegida en otro dispositivo.",
-      "gone": "{from} ya no está en Mealie. Se muestra {list}.",
       "hint": "Tu lista de Mealie. Lo que marques aquí también se marca en Mealie.",
-      "forRecipes": "para {recipes}",
-      "noLabel": "Sin etiqueta",
-      "toGet": {
-        "one": "1 cosa por comprar",
-        "other": "{count} cosas por comprar"
-      },
-      "allGot": "Todo tachado",
-      "openListAria": "Abrir {list} en Mealie (página nueva)",
-      "inCart": "Tachados ({count})",
-      "staleUnreachable": "Mealie no responde. Última copia: {time}.",
-      "staleToken": "Mealie ya no deja entrar a Home Screens. Última copia: {time}.",
-      "staleSetup": "Home Screens no puede usar este Mealie. Última copia: {time}.",
-      "staleNotConnected": "Mealie no está conectado. Última copia: {time}.",
-      "staleConnection": "No se puede conectar con Home Screens. Última copia: {time}.",
-      "loading": "Cargando tu lista de Mealie…",
-      "noListsTitle": "Mealie aún no tiene listas de la compra",
-      "noListsDescription": "Crea una lista de la compra en Mealie y aparecerá aquí.",
-      "emptyTitle": "Todavía no hay nada en {list}",
-      "emptyDescription": "Añade algo arriba o envía aquí los ingredientes de una receta desde Mealie.",
-      "unreachableDescription": "Tu lista está a salvo en Mealie. Comprueba que Mealie esté funcionando y vuelve a intentarlo.",
-      "connectionTitle": "Ahora mismo no se puede conectar con Home Screens",
-      "connectionDescription": "Comprueba que este móvil esté conectado y vuelve a intentarlo.",
-      "noConnection": "No se pudo conectar con Home Screens, así que no se ha guardado. Comprueba la conexión y vuelve a intentarlo.",
-      "notSaved": {
-        "one": "{items} no se ha guardado. Inténtalo de nuevo.",
-        "other": "{items} no se han guardado. Inténtalo de nuevo."
-      },
-      "notSavedUnreachable": {
-        "one": "{items} no se ha guardado. Mealie no responde. Inténtalo de nuevo en un momento.",
-        "other": "{items} no se han guardado. Mealie no responde. Inténtalo de nuevo en un momento."
-      },
-      "notSavedToken": {
-        "one": "{items} no se ha guardado. Mealie ya no deja entrar a Home Screens.",
-        "other": "{items} no se han guardado. Mealie ya no deja entrar a Home Screens."
-      },
-      "notSavedSetup": {
-        "one": "{items} no se ha guardado. Home Screens no puede usar este Mealie.",
-        "other": "{items} no se han guardado. Home Screens no puede usar este Mealie."
-      },
-      "notSavedNotConnected": {
-        "one": "{items} no se ha guardado. Mealie no está conectado.",
-        "other": "{items} no se han guardado. Mealie no está conectado."
-      },
-      "notSavedConnection": {
-        "one": "{items} no se ha guardado. No se puede conectar con Home Screens. Comprueba la conexión y vuelve a intentarlo.",
-        "other": "{items} no se han guardado. No se puede conectar con Home Screens. Comprueba la conexión y vuelve a intentarlo."
-      },
-      "moreItems": {
-        "one": "1 más",
-        "other": "{count} más"
-      },
-      "listGone": "Esa lista ya no está en Mealie."
+      "connectionDescription": "Comprueba que este móvil esté conectado y vuelve a intentarlo."
     },
     "suggest": {
-      "allPlanned": "Todas las cenas de esta semana ya están planeadas.",
-      "allPlannedDates": "Todas las cenas de la semana del {range} ya están planeadas.",
-      "nothingFits": "Mealie no tenía recetas que sugerir para esas comidas. Revisa las reglas del plan de comidas en Mealie.",
       "failed": "Mealie no ha podido sugerir comidas ahora mismo. Inténtalo de nuevo en un momento.",
-      "noDinners": "Sugerir rellena las cenas vacías, y la cena está desactivada en los ajustes de comidas.",
       "confirmTitle": {
         "one": "¿Rellenar la cena vacía?",
         "other": "¿Rellenar las cenas vacías?"
@@ -1594,13 +1476,106 @@
         "one": "Home Screens elige una cena de tus recetas de Mealie para la noche vacía de la semana del {range} y la guarda en Mealie. Una noche con una regla del plan de comidas en Mealie sigue esa regla.",
         "other": "Home Screens elige cenas de tus recetas de Mealie para las {count} noches vacías de la semana del {range} y las guarda en Mealie. Las noches con una regla del plan de comidas en Mealie siguen esa regla."
       },
-      "confirmLabel": "Rellenar cenas",
-      "done": {
-        "one": "Cena planeada para {days}.",
-        "other": "Cenas planeadas para {days}."
-      },
-      "doneEveryNight": "Cena planeada para cada noche de esta semana.",
-      "doneEveryNightDates": "Cena planeada para cada noche de la semana del {range}."
+      "confirmLabel": "Rellenar cenas"
     }
+  },
+  "calendarTab": {
+    "title": "Calendario",
+    "sub": "Lo que hay cada día y notas para el monitor",
+    "addEvent": "Añadir evento",
+    "addNote": "Añadir nota",
+    "addEventAria": "Añadir un evento para el {day}",
+    "allDay": "Todo el día",
+    "repeats": "Se repite",
+    "changeAria": "Cambiar {title}",
+    "googleCalendar": "Google Calendar",
+    "appleCalendar": "Apple Calendar",
+    "unreachable": "No se pudo conectar con Home Screens, así que todavía no ha cambiado nada. Todo lo que escribiste sigue aquí.",
+    "loadError": "No se pudieron cargar los eventos, así que algunos días pueden parecer vacíos. Inténtalo de nuevo en un momento.",
+    "added": "Añadido a {calendar}. Saldrá en el monitor en unos segundos.",
+    "changed": "Cambiado. El monitor lo mostrará en unos segundos.",
+    "removed": "Quitado de {calendar}.",
+    "offTitle": "Añadir eventos está desactivado",
+    "offBody": "Se puede activar en {place}. Las notas del día funcionan como siempre.",
+    "signInTitle": "Falta un paso para añadir eventos",
+    "signInBody": "Para añadir eventos hay que iniciar sesión en Google una vez más. Se hace en {place}.",
+    "pickTitle": "No hay ningún calendario elegido para los eventos nuevos",
+    "pickBody": "Elige en {place} los calendarios en los que se pueden poner los eventos nuevos. Las notas del día funcionan como siempre.",
+    "unreachableTitle": "Google Calendar no responde",
+    "unreachableBody": "Podrás añadir eventos en cuanto responda. Las notas del día funcionan como siempre.",
+    "justThisDay": "Solo este día",
+    "everyTime": "Todas las veces",
+    "keepIt": "Mejor no",
+    "backToForm": "Volver al formulario",
+    "saveAsk": {
+      "title": "Cambiar {title}"
+    },
+    "removeAsk": {
+      "body": "Se quita del calendario {calendar} para todos: aquí, en el monitor y en {app}."
+    },
+    "form": {
+      "newTitle": "Nuevo evento",
+      "changeTitle": "Cambiar evento",
+      "what": "¿Qué es?",
+      "whatPlaceholder": "Entreno de fútbol, dentista…",
+      "day": "Día",
+      "firstDay": "Primer día",
+      "lastDay": "Último día",
+      "allDay": "Todo el día",
+      "allDayLocked": "Dura más de un día, así que sigue siendo de todo el día.",
+      "starts": "Empieza",
+      "ends": "Termina",
+      "endsOn": "Termina el {day} a las {time} · {length}",
+      "hours": {
+        "one": "{count} hora",
+        "other": "{count} horas"
+      },
+      "minutes": "{count} min",
+      "hoursMinutes": "{hours} h {minutes} min",
+      "repeats": "Se repite",
+      "stops": "Deja de repetirse",
+      "stopsNever": "Nunca",
+      "stopsOnDate": "En una fecha",
+      "done": "Hecho",
+      "calendar": "Calendario",
+      "staysOnGoogle": "Un evento se queda en su calendario. Para moverlo, cámbialo en Google Calendar.",
+      "staysOnICloud": "Un evento se queda en su calendario. Para moverlo, cámbialo en Apple Calendar.",
+      "place": "Lugar",
+      "placeOptional": "(si quieres)",
+      "placePlaceholder": "Añade un lugar",
+      "add": "Añadir al calendario",
+      "remove": "Quitar",
+      "fromWall": "Lo empezaste en el monitor {wall}, para el {day}.",
+      "changedElsewhere": "Alguien acaba de cambiar este evento, así que esta es la versión más reciente. Vuelve a hacer tu cambio y guarda.",
+      "repeatsNote": "{title} se repite. Al guardar, eliges si cambia solo este día o todas las veces.",
+      "noCalendars": "Todavía ningún calendario acepta eventos nuevos. Elige algunos en {place}."
+    },
+    "troubleSignInTitle": "Google Calendar necesita un nuevo inicio de sesión",
+    "troubleSignInBody": "Sus eventos han dejado de actualizarse aquí y en el monitor. Vuelve a iniciar sesión en {place} desde un ordenador. Las notas del día funcionan como siempre.",
+    "troubleOneTitle": "{name} no se está actualizando",
+    "troubleSomeTitle": "Algunos calendarios no se están actualizando",
+    "troubleFailingBody": "Puede que falten algunos eventos aquí y en el monitor. Home Screens sigue intentándolo."
+  },
+  "wallWaiting": {
+    "title": {
+      "one": "Un monitor espera a que lo dejen entrar.",
+      "other": "{count} monitores esperan a que los dejen entrar."
+    },
+    "openEditor": "Abre el editor para dejarlos entrar"
+  },
+  "grownUpCode": {
+    "setTitle": "Poner un código de los mayores",
+    "changeTitle": "Cambiar el código de los mayores",
+    "explain": "Cuatro números que el monitor pide antes de gastar tickets, para que un peque no los gaste por su cuenta. Lo demás que protege se elige desde un ordenador.",
+    "codeLabel": "Cuatro números",
+    "againLabel": "Los mismos otra vez",
+    "save": "Guardar código",
+    "problem": {
+      "format": "Usa cuatro números.",
+      "mismatch": "Los códigos no coinciden."
+    },
+    "saved": "Código de los mayores guardado",
+    "nudge": "Los peques pueden gastar tickets en el monitor sin preguntar. Un código de los mayores lo evita.",
+    "dismiss": "No volver a mostrar"
   }
 }

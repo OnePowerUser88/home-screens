@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { makeTestSettings } from '@/test-utils';
 import { render, screen as dom, cleanup, act, fireEvent } from '@testing-library/react';
 import type { DisplayRule, GlobalSettings, Profile, Screen } from '@/types/config';
 import { sharedStateStore } from '@/lib/shared-state-store';
@@ -50,8 +51,12 @@ vi.mock('../useLiveConfig', () => ({
 vi.mock('../useSharedDisplayData', () => ({ useSharedDisplayData: () => ({}) }));
 vi.mock('../usePrefetchNextScreen', () => ({ usePrefetchNextScreen: () => {} }));
 vi.mock('../useBootWarmup', () => ({ useBootWarmup: () => {} }));
-// PaginationDots translates its paused pill; no locale blob is loaded here.
-vi.mock('@/i18n', () => ({ useTranslate: () => (key: string) => key }));
+// PaginationDots names its dots through the dictionary: read them in English.
+vi.mock('@/i18n', async () => {
+  const { lookupKey } = await import('@/i18n/fallback');
+  const core = (await import('@/translations/en-US/core.json')).default;
+  return { useTranslate: () => (key: string, vars?: Record<string, string | number>) => lookupKey(core, key, vars) ?? key };
+});
 vi.mock('../useBackgroundRotation', () => ({ useBackgroundRotation: () => ({}) }));
 vi.mock('@/hooks/useDisplayCommands', () => ({
   useDisplayCommands: () => {},
@@ -102,17 +107,7 @@ const sleepRule: DisplayRule = {
 };
 
 function makeSettings(overrides: Partial<GlobalSettings> = {}): GlobalSettings {
-  return {
-    timezone: 'UTC',
-    rotationIntervalMs: 1000,
-    displayWidth: 1080,
-    displayHeight: 1920,
-    latitude: 0,
-    longitude: 0,
-    weather: { provider: 'weatherapi', units: 'imperial' },
-    activeProfile: 'day',
-    ...overrides,
-  } as unknown as GlobalSettings;
+  return makeTestSettings({ timezone: 'UTC', rotationIntervalMs: 1000, activeProfile: 'day', ...overrides });
 }
 
 function renderRotator(rules: DisplayRule[], settings: GlobalSettings) {

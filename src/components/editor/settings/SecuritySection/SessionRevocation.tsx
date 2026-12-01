@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { editorFetch } from '@/lib/editor-fetch';
 import Button from '@/components/ui/Button';
 import { useTranslate } from '@/i18n';
+import WallsStayLine from './WallsStayLine';
 
 type RevokeStatusKind = 'success' | 'error';
 interface RevokeStatus {
@@ -14,6 +15,7 @@ interface RevokeStatus {
 /** "Log out all devices" confirm-then-revoke flow. Redirects to /login on success. */
 export default function SessionRevocation() {
   const t = useTranslate('editor');
+  const tCore = useTranslate('core');
 
   const [revokeConfirm, setRevokeConfirm] = useState(false);
   const [revoking, setRevoking] = useState(false);
@@ -39,7 +41,7 @@ export default function SessionRevocation() {
       }
     } catch {
       setRevokeStatus({
-        message: t('common.networkError'),
+        message: tCore('refusals.unreachable'),
         kind: 'error',
       });
     } finally {
@@ -60,8 +62,10 @@ export default function SessionRevocation() {
         </Button>
       ) : (
         <div className="flex items-center gap-2">
-          <span className="text-xs text-hs-warning">
+          <span className="text-xs text-hs-warning-ink">
             {t('settings.securityPage.revokeSessions.warning')}
+            {' '}
+            <WallsStayLine testId="revoke-sessions-walls" />
           </span>
           <Button
             variant="danger"

@@ -39,21 +39,6 @@ export function requestFailureText(err: unknown, words: { unreachable: string; f
   return err instanceof Error && err.message ? err.message : words.fallback;
 }
 
-/**
- * A hub answer's sentence with the service's own words after it, when the
- * route passed them on as `detail` (Google's reason for turning a sign-in
- * down, a command's stderr). For the editor's setup pages, where those words
- * are what the person fixes; a wall never shows them.
- */
-export function errorWithDetail(json: unknown): string {
-  if (!json || typeof json !== 'object') return '';
-  const { error, detail } = json as { error?: unknown; detail?: unknown };
-  const sentence = typeof error === 'string' ? error : '';
-  const words = typeof detail === 'string' ? detail.trim() : '';
-  if (!sentence) return words;
-  return words ? `${sentence} (${words})` : sentence;
-}
-
 /** The dictionary key for a refusal code: `refusals.lists.nameTooLong`. */
 export function refusalKey(code: string): string {
   return `refusals.${code}`;
@@ -72,15 +57,23 @@ export function refusalKey(code: string): string {
  */
 export function refusalText(source: unknown, t: TranslateFn, fallbackKey: string, unreachableKey = fallbackKey): string {
   if (source instanceof HubUnreachableError) return t(unreachableKey);
+  return refusalSentence(source, t) ?? t(fallbackKey);
+}
+
+/**
+ * The sentence for a refusal's code in the dictionary `t` reads, or null when
+ * `source` carries no code or the code has no sentence. For a surface whose
+ * refusal sentences are shared (`core`) while its fallback words are its own:
+ * `refusalSentence(result, tCore) ?? t('photosTab.moveFailed')`.
+ */
+export function refusalSentence(source: unknown, t: TranslateFn): string | null {
   const refusal = source instanceof RefusalError
     ? source
     : isRefusalBody(source) ? refusalFromBody(source, 0, '') : null;
-  if (refusal) {
-    const key = refusalKey(refusal.code);
-    const text = t(key, refusal.params);
-    if (text !== key) return text;
-  }
-  return t(fallbackKey);
+  if (!refusal) return null;
+  const key = refusalKey(refusal.code);
+  const text = t(key, refusal.params);
+  return text === key ? null : text;
 }
 
 /**
@@ -140,4 +133,49 @@ export async function sendJsonWrite(fetcher: HubFetch, request: JsonWriteRequest
   const json = await readJson(res);
   if (!res.ok) throw refusalError(json, res.status, fallback);
   return json;
+}
+
+/** What a whole-list save quoting a revision came to. */
+export type RevisionedSave<S> =
+  | { kind: 'saved'; snapshot: S }
+  /**
+   * Somebody else saved first. `snapshot` is the copy the hub holds now, for
+   * the surface to show or to make its change again on top of; null only
+   * when the refusal came back without one.
+   */
+  | { kind: 'conflict'; snapshot: S | null };
+
+/**
+ * Send one save of a whole list (chores, rewards, routines, the meal arrays,
+ * the timetables) and read the answer the way every one of those routes
+ * gives it (`revision-put.ts` is the hub's half).
+ *
+ * A save built from an older copy comes back as a conflict, not an error,
+ * because it is the one refusal a surface can do something about. Only a 409
+ * that says `reason: 'revision'` is one: the same routes answer 409 for a
+ * person who left the family and for an empty list, and taking the hub's copy
+ * for either would throw away the change to explain a race that never
+ * happened. Anything else rejects with `refusalError` (or what `refused`
+ * builds, for a client with an error class of its own); a hub out of reach
+ * and an expired session reject as themselves. What to do about a conflict
+ * (drop the change, make it again) stays with the caller.
+ */
+export async function sendRevisionedSave<S>(
+  fetcher: HubFetch,
+  request: JsonWriteRequest,
+  parse: (json: unknown) => S | null,
+  refused: string | ((json: unknown, status: number) => Error),
+): Promise<RevisionedSave<S>> {
+  const res = await fetcher(request.url, {
+    method: request.method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request.body),
+  });
+  const json = await readJson(res);
+  if (res.status === 409 && (json as { reason?: unknown } | null)?.reason === 'revision') {
+    return { kind: 'conflict', snapshot: parse(json) };
+  }
+  const saved = res.ok ? parse(json) : null;
+  if (!saved) throw typeof refused === 'string' ? refusalError(json, res.status, refused) : refused(json, res.status);
+  return { kind: 'saved', snapshot: saved };
 }

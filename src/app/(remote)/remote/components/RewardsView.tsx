@@ -2,13 +2,17 @@
 
 import type { FamilyMember } from '@/types/family';
 
-import { useState, useMemo, type Dispatch, type SetStateAction } from 'react';
-import { Plus, Minus } from 'lucide-react';
+import { useState, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
+import { ChevronRight, Lock, Plus, Minus } from 'lucide-react';
 
 import type { RewardDefinition, RewardRedemption } from '@/lib/reward-data';
 import ChoreIcon from '@/components/modules/chore-chart/ChoreIcon';
 import { editorFetch, isSessionExpired } from '@/lib/editor-fetch';
+import { HubUnreachableError } from '@/lib/hub-request';
+import { RewardSession, adjustTickets, setSavingsGoal, type TicketAdjustment } from '@/lib/reward-client';
 import { useTranslate } from '@/i18n';
+import { ticketWords } from './ticket-words';
+import MemberPills from './MemberPills';
 import ConfirmSheet from './ConfirmSheet';
 import RewardFormOverlay from './RewardFormOverlay';
 import { SavingsGoalCard, SavingsGoalSheet } from './SavingsGoalCard';
@@ -16,9 +20,15 @@ import AdjustTicketsSheet from './AdjustTicketsSheet';
 import TicketsFeed from './TicketsFeed';
 import { useHouseholdTimezone } from '../household-clock';
 import { showToast } from '../remote-toast';
-import { isRewardOfferedTo, canAffordReward, ticketsAfterRedeeming, resolveSavingsGoal, requestRedemption, type RedeemOutcome, type SavingsGoals } from '@/lib/reward-rules';
+import { isRewardOfferedTo, canAffordReward, ticketsAfterRedeeming, redeemGoalEffect, resolveSavingsGoal, requestRedemption, type RedeemOutcome, type SavingsGoals } from '@/lib/reward-rules';
 import { memberInitials, memberInk } from '@/lib/family-avatar';
-import { REMOTE_ACCENT } from './chore-form-styles';
+import { GROUP_HEADING } from './remote-styles';
+import SegmentedTabs from './SegmentedTabs';
+import IconButton from './IconButton';
+import { asksForCode } from '@/lib/grown-up-code';
+import { grownUpFetch, isGrownUpCancelled } from '@/lib/grown-up-client';
+import { useGrownUpStatus, useGrownUpUnlock } from '@/hooks/useGrownUp';
+import GrownUpCodeNudge from './GrownUpCodeNudge';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -69,14 +79,21 @@ export default function RewardsView({
   refreshData,
 }: RewardsViewProps) {
   const t = useTranslate('remote');
+  const tCore = useTranslate('core');
   const [innerView, setInnerView] = useState<InnerView>('redeem');
   const [editingReward, setEditingReward] = useState<RewardDefinition | 'new' | null>(null);
   const [redeemTarget, setRedeemTarget] = useState<{ reward: RewardDefinition; memberId: string } | null>(null);
-  const [adjusting, setAdjusting] = useState<Set<string>>(new Set());
+  // One person's plus and minus taps go to the hub one change at a time: a
+  // tap while one is out waits here, added up, and goes when it lands.
+  const adjustingRef = useRef<Set<string>>(new Set());
+  const waitingRef = useRef<Map<string, number>>(new Map());
   const [saveError, setSaveError] = useState<keyof typeof REWARD_ERROR_KEYS | null>(null);
   const [goalSheetOpen, setGoalSheetOpen] = useState(false);
   const [adjustSheetOpen, setAdjustSheetOpen] = useState(false);
   const timeZone = useHouseholdTimezone();
+  const [session] = useState(() => new RewardSession(editorFetch));
+  /** Saves of the reward list queued or out. */
+  const savesOut = useRef(0);
 
   // ── Derived ──
   const selectedMember = members.find((m) => m.id === selectedMemberId);
@@ -90,6 +107,11 @@ export default function RewardsView({
 
   // The reward this person is saving for, while it is still one they could redeem.
   const goal = data ? resolveSavingsGoal(data, selectedMemberId) : null;
+  // Spending tickets may need the grown-up code: the confirm says so before
+  // it is pressed. A signed-in grown-up (or a phone already unlocked) is not asked.
+  const grownUpStatus = useGrownUpStatus(fetch);
+  const unlocked = useGrownUpUnlock() !== null;
+  const asksGrownUp = asksForCode(grownUpStatus, 'redeem') && !unlocked;
 
   // ── Handlers ──
   const handleRedeem = async () => {
@@ -98,7 +120,9 @@ export default function RewardsView({
     const said = { name: who, reward: redeemTarget.reward.name };
     try {
       // The balance this sheet was built from: the hub refuses if it has moved.
-      const { outcome, numbers } = await requestRedemption(editorFetch, { rewardId: redeemTarget.reward.id, memberId: redeemTarget.memberId, expectedBalance: data?.balances[redeemTarget.memberId] ?? 0 });
+      // Spending tickets may need the grown-up code; the hub says when.
+      const why = tCore('grownUp.why.redeem', { count: redeemTarget.reward.cost, member: who, reward: redeemTarget.reward.name });
+      const { outcome, numbers } = await requestRedemption(grownUpFetch(editorFetch, why), { rewardId: redeemTarget.reward.id, memberId: redeemTarget.memberId, expectedBalance: data?.balances[redeemTarget.memberId] ?? 0 });
       // The hub's numbers, with a yes or with "the tickets moved": goals too,
       // since the one for this reward is gone and the card must say so now,
       // not at the next poll, or a kid is told to spend again.
@@ -120,6 +144,8 @@ export default function RewardsView({
         await refreshData();
       }
     } catch (err) {
+      // Nobody gave the grown-up code: the sheet stays, so Cancel is still there.
+      if (isGrownUpCancelled(err)) return;
       if (!isSessionExpired(err)) setSaveError('redeemFailed');
       await refreshData();
     }
@@ -128,45 +154,47 @@ export default function RewardsView({
 
   /**
    * Persist a rewards list, rolling back to `snapshot` if the write fails.
+   * After a failure the real state is fetched back so the page never shows a
+   * phantom: these are surfaces children use.
    *
-   * `editorFetch` resolves for every status except 401, so omitting the
-   * `res.ok` check treated a 500 as success: a saved reward vanished on
-   * reload, and a deleted one came back. These are surfaces children use, so
-   * phantom state here is the worst place for it.
+   * Saves go out one at a time (`RewardSession`), each quoting the revision
+   * the one before it was answered with. Sent side by side, a second save
+   * made before the first came back quoted the same revision and was told
+   * somebody else had changed the list.
    *
-   * `force` is for deletes: the hub refuses an empty list (409) as a guard
-   * against a buggy client wiping the data, but deleting the only reward is
-   * exactly that list and the person just confirmed it. After a failure the
-   * real state is fetched back so the page never shows a phantom.
+   * `force` is for deletes: the hub refuses an empty list as a guard against
+   * a buggy client wiping the data, but deleting the only reward is exactly
+   * that list and the person just confirmed it.
    *
-   * The list quotes the revision it was built from. When somebody else saved
-   * first the hub answers 409 with `reason: 'revision'`; the change is rolled
-   * back, the current list fetched, and the person told to make it again.
+   * When somebody else did save first, the hub answers with its list: that
+   * list is shown and the person told to make the change again.
    */
   const persistRewards = async (updated: RewardDefinition[], snapshot: RewardsData | null, force = false) => {
     setSaveError(null);
+    // With nothing out, the list on screen is the hub's and so is its
+    // revision. While a save is out the session holds the newer one.
+    if (savesOut.current === 0 && snapshot) session.adopt(snapshot);
+    savesOut.current += 1;
     try {
-      const res = await editorFetch('/api/rewards/data', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rewards: updated, ...(force ? { force: true } : {}), revision: snapshot?.revision }),
-      });
-      const json = await res.json().catch(() => null) as { rewards?: RewardDefinition[]; revision?: string; reason?: string } | null;
-      if (!res.ok) {
-        setData(snapshot);
-        setSaveError(res.status === 409 && json?.reason === 'revision' ? 'conflict' : 'failed');
+      const outcome = await session.save(updated, force, '');
+      if (outcome.kind === 'superseded') return;
+      const { rewards, revision } = outcome.snapshot;
+      // A later save still out has a newer list on screen than this answer.
+      const last = savesOut.current === 1;
+      if (outcome.kind === 'conflict') {
+        setData((prev) => (prev ? { ...prev, rewards, revision } : prev));
+        setSaveError('conflict');
         await refreshData();
-        return;
-      }
-      if (json?.revision) {
-        const revision = json.revision;
-        setData((prev) => prev ? { ...prev, rewards: json.rewards ?? prev.rewards, revision } : prev);
+      } else {
+        setData((prev) => (prev ? { ...prev, ...(last ? { rewards } : {}), revision } : prev));
       }
     } catch (err) {
       if (isSessionExpired(err)) return;
       setData(snapshot);
-      setSaveError('failed');
+      setSaveError(failureKey(err, 'failed'));
       await refreshData();
+    } finally {
+      savesOut.current -= 1;
     }
   };
 
@@ -190,11 +218,40 @@ export default function RewardsView({
     await persistRewards(updated, snapshot, true);
   };
 
+  /**
+   * Give or take tickets and show the hub's balances. A refusal or a hub out
+   * of reach says so, puts back what `rollback` holds and reads the real
+   * numbers, whichever control sent it.
+   */
+  const sendAdjustment = async (adjustment: TicketAdjustment, rollback?: RewardsData | null): Promise<boolean> => {
+    try {
+      const balances = await adjustTickets(editorFetch, adjustment, '');
+      setSaveError(null);
+      // Taps still waiting to go stay on the number shown, or it would dip
+      // back to the hub's answer for a moment between quick taps. Read now:
+      // React runs the update later, after the caller has taken the waiting
+      // taps out to send them.
+      const shown = { ...balances };
+      for (const [memberId, amount] of waitingRef.current) shown[memberId] = Math.max(0, (shown[memberId] ?? 0) + amount);
+      setData((prev) => (prev ? { ...prev, balances: shown } : prev));
+      return true;
+    } catch (err) {
+      if (isSessionExpired(err)) return false;
+      if (rollback !== undefined) setData(rollback);
+      setSaveError(failureKey(err, 'adjustFailed'));
+      await refreshData();
+      return false;
+    }
+  };
+
+  /**
+   * One person's plus or minus. Optimistic: the number moves at once. Taps
+   * faster than the hub answers all count: they wait and go as one change
+   * once the one out lands, where each used to be dropped while a save was
+   * out (two taps on a slow hub gave one ticket).
+   */
   const handleAdjust = async (memberId: string, amount: number) => {
-    if (adjusting.has(memberId)) return;
-    setAdjusting((prev) => new Set(prev).add(memberId));
     const snapshot = data;
-    // Optimistic
     setData((prev) => {
       if (!prev) return prev;
       return {
@@ -205,26 +262,23 @@ export default function RewardsView({
         },
       };
     });
-    try {
-      const res = await editorFetch('/api/rewards/data', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ memberId, amount }),
-      });
-      if (res.ok) {
-        const result = await res.json();
-        setData((prev) => prev ? { ...prev, balances: result.balances } : prev);
-      } else {
-        setData(snapshot);
-      }
-    } catch {
-      setData(snapshot);
+    if (adjustingRef.current.has(memberId)) {
+      waitingRef.current.set(memberId, (waitingRef.current.get(memberId) ?? 0) + amount);
+      return;
     }
-    setAdjusting((prev) => {
-      const next = new Set(prev);
-      next.delete(memberId);
-      return next;
-    });
+    adjustingRef.current.add(memberId);
+    let next = amount;
+    let rollback: RewardsData | null | undefined = snapshot;
+    while (next !== 0) {
+      const saved = await sendAdjustment({ memberIds: [memberId], amount: next }, rollback);
+      next = waitingRef.current.get(memberId) ?? 0;
+      waitingRef.current.delete(memberId);
+      // A refused change put the hub's numbers back: taps that waited on it are dropped with it.
+      if (!saved) break;
+      // The hub's answer already holds everything sent so far; only what waited is left to undo.
+      rollback = undefined;
+    }
+    adjustingRef.current.delete(memberId);
   };
 
   /**
@@ -241,61 +295,20 @@ export default function RewardsView({
       return { ...prev, goals };
     });
     try {
-      const res = await editorFetch('/api/rewards/goal', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ memberId: selectedMemberId, rewardId }),
-      });
-      if (res.ok) {
-        const result = await res.json() as { goals?: SavingsGoals };
-        setSaveError(null);
-        setData((prev) => (prev ? { ...prev, goals: result.goals ?? {} } : prev));
-      } else {
-        setData(snapshot);
-        setSaveError('goalFailed');
-        await refreshData();
-      }
+      const goals = await setSavingsGoal(editorFetch, selectedMemberId, rewardId, '');
+      setSaveError(null);
+      setData((prev) => (prev ? { ...prev, goals } : prev));
     } catch (err) {
       if (isSessionExpired(err)) return;
       setData(snapshot);
-      setSaveError('goalFailed');
+      setSaveError(failureKey(err, 'goalFailed'));
+      await refreshData();
     }
   };
 
   /** Several people, the same amount each, with a reason. Nothing optimistic: the sheet waits for the hub. */
   const handleAdjustMany = async (memberIds: string[], amount: number, reason: string) => {
-    try {
-      const res = await editorFetch('/api/rewards/data', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ memberIds, amount, ...(reason ? { reason } : {}) }),
-      });
-      if (res.ok) {
-        const result = await res.json() as { balances: Record<string, number> };
-        setSaveError(null);
-        setData((prev) => (prev ? { ...prev, balances: result.balances } : prev));
-      } else {
-        setSaveError('adjustFailed');
-        await refreshData();
-      }
-    } catch (err) {
-      if (!isSessionExpired(err)) setSaveError('adjustFailed');
-    }
-  };
-
-  // ── Inner nav colors ──
-  const viewColors: Record<InnerView, string> = {
-    redeem: selectedColor,
-    rewards: REMOTE_ACCENT,
-    balances: '#4ade80',
-    history: '#a78bfa',
-  };
-
-  const navLabels: Record<InnerView, string> = {
-    redeem: t('rewardsView.nav.redeem'),
-    rewards: t('rewardsView.nav.rewards'),
-    balances: t('rewardsView.nav.balances'),
-    history: t('rewardsView.nav.history'),
+    await sendAdjustment({ memberIds, amount, reason });
   };
 
   // ── Render ──
@@ -314,40 +327,21 @@ export default function RewardsView({
             fontSize: 12,
           }}
         >
-          {t(REWARD_ERROR_KEYS[saveError])}
+          {REWARD_ERROR_KEYS[saveError][0] === 'core' ? tCore(REWARD_ERROR_KEYS[saveError][1]) : t(REWARD_ERROR_KEYS[saveError][1])}
         </div>
       )}
 
-      {/* Inner toggle: Redeem / Manage / History */}
-      <div style={{ display: 'flex', gap: 16, marginBottom: 14, padding: '0 2px' }}>
-        {(isAdmin ? ['redeem', 'rewards', 'balances', 'history'] as InnerView[] : ['redeem', 'history'] as InnerView[]).map((v) => (
-          <button
-            key={v}
-            onClick={() => setInnerView(v)}
-            style={{
-              fontSize: 13,
-              fontWeight: innerView === v ? 600 : 500,
-              color: innerView === v ? viewColors[v] : 'var(--hs-text-faint)',
-              // The underline sits under a 17px word; the padding is what makes
-              // the tab a thumb-sized target without a taller-looking tab bar.
-              minHeight: 44,
-              paddingTop: 10,
-              paddingBottom: 8,
-              cursor: 'pointer',
-              background: 'none',
-              borderTop: 'none',
-              borderLeft: 'none',
-              borderRight: 'none',
-              borderBottomStyle: 'solid',
-              borderBottomWidth: 2,
-              borderBottomColor: innerView === v ? viewColors[v] : 'transparent',
-              transition: 'all 0.15s',
-            }}
-          >
-            {navLabels[v]}
-          </button>
-        ))}
-      </div>
+      {/* Inner pages: Redeem, Rewards, Balances, History */}
+      <SegmentedTabs
+        ariaLabel={t('choresTab.subNav.rewards')}
+        value={innerView}
+        onChange={setInnerView}
+        style={{ marginBottom: 14 }}
+        tabs={(isAdmin ? ['redeem', 'rewards', 'balances', 'history'] as const : ['redeem', 'history'] as const).map((v) => ({
+          id: v,
+          label: t(`rewardsView.nav.${v}`),
+        }))}
+      />
 
       {innerView === 'redeem' && (
         <RedeemSection
@@ -420,27 +414,26 @@ export default function RewardsView({
       {redeemTarget && (() => {
         const cost = redeemTarget.reward.cost;
         const remaining = ticketsAfterRedeeming(balance, redeemTarget.reward);
-        const remainingTickets = remaining === 1
-          ? t('rewardsView.ticketCountSingular', { n: remaining })
-          : t('rewardsView.ticketCountPlural', { n: remaining });
+        const remainingTickets = ticketWords(t, remaining, 'rewardsView');
         const memberName = selectedMember?.name ?? t('rewardsView.redeem.memberFallback');
         // What this does to the goal: clears it, or leaves it short. Nothing
         // is said when the goal stays affordable after the spend.
-        const goalLine = goal
-          ? goal.id === redeemTarget.reward.id
+        const effect = redeemGoalEffect(balance, redeemTarget.reward, goal);
+        const goalLine = effect && goal
+          ? effect.kind === 'clears'
             ? t('rewardsView.redeem.goalClears', { name: memberName })
-            : remaining < goal.cost
-              ? t('rewardsView.redeem.goalFurther', { goal: goal.name, n: goal.cost - remaining })
-              : null
+            : t('rewardsView.redeem.goalFurther', { goal: goal.name, n: effect.stillNeeded })
           : null;
         const base = cost === 1
           ? t('rewardsView.redeem.confirmDescriptionSingular', { cost, memberName, remaining: remainingTickets })
           : t('rewardsView.redeem.confirmDescriptionPlural', { cost, memberName, remaining: remainingTickets });
         // Two sentences: the base line ends without a full stop in some locales.
         const description = goalLine ? `${base.replace(/[.。]$/, '')}. ${goalLine}` : base;
-        const confirmLabel = cost === 1
-          ? t('rewardsView.redeem.confirmLabelSingular', { cost })
-          : t('rewardsView.redeem.confirmLabelPlural', { cost });
+        const confirmLabel = asksGrownUp
+          ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Lock size={18} strokeWidth={2.6} aria-hidden="true" />{tCore('grownUp.ask')}</span>
+          : cost === 1
+            ? t('rewardsView.redeem.confirmLabelSingular', { cost })
+            : t('rewardsView.redeem.confirmLabelPlural', { cost });
         return (
           <ConfirmSheet
             icon={
@@ -451,7 +444,8 @@ export default function RewardsView({
             title={t('rewardsView.redeem.confirmTitle', { name: redeemTarget.reward.name })}
             description={description}
             confirmLabel={confirmLabel}
-            confirmColor={selectedColor}
+            memberColor={selectedMember?.color}
+            tone="primary"
             onConfirm={handleRedeem}
             onCancel={() => setRedeemTarget(null)}
           />
@@ -472,15 +466,22 @@ export default function RewardsView({
   );
 }
 
+/** A hub out of reach says so in the words every phone tab uses; anything else is the action's own line. */
+function failureKey(err: unknown, fallback: keyof typeof REWARD_ERROR_KEYS): keyof typeof REWARD_ERROR_KEYS {
+  return err instanceof HubUnreachableError ? 'unreachable' : fallback;
+}
+
+/** Each line's dictionary and key: `core` holds the sentences the wall and the editor say too. */
 const REWARD_ERROR_KEYS = {
-  failed: 'rewardsView.saveFailed',
-  conflict: 'rewardsView.changedElsewhere',
-  redeemRefused: 'rewardsView.redeem.refused',
-  redeemNotOffered: 'rewardsView.redeem.notOffered',
-  redeemRemoved: 'rewardsView.redeem.removed',
-  redeemFailed: 'rewardsView.redeem.failed',
-  goalFailed: 'rewardsView.goal.failed',
-  adjustFailed: 'rewardsView.adjust.failed',
+  failed: ['core', 'refusals.saveFailed'],
+  unreachable: ['core', 'refusals.hubUnreachable'],
+  conflict: ['remote', 'rewardsView.changedElsewhere'],
+  redeemRefused: ['remote', 'rewardsView.redeem.refused'],
+  redeemNotOffered: ['core', 'rewards.redeem.notOffered'],
+  redeemRemoved: ['core', 'rewards.redeem.removed'],
+  redeemFailed: ['remote', 'rewardsView.redeem.failed'],
+  goalFailed: ['core', 'refusals.saveFailed'],
+  adjustFailed: ['core', 'refusals.saveFailed'],
 } as const;
 
 /** The phone's line for each refusal the shared rule can name; the hub's own words are never shown. */
@@ -527,45 +528,7 @@ function RedeemSection({
   return (
     <>
       {showMemberPicker && (
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '12px 0' }}>
-        {members.map((member) => {
-          const isActive = member.id === selectedMemberId;
-          return (
-            <button
-              key={member.id}
-              className="press-scale"
-              onClick={() => onSelectMember(member.id)}
-              aria-pressed={isActive}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '8px 14px',
-                minHeight: 44,
-                borderRadius: 999,
-                border: `2px solid ${isActive ? member.color : 'transparent'}`,
-                background: isActive ? `color-mix(in srgb, ${member.color} 15%, transparent)` : 'var(--hs-bg-card)',
-                color: isActive ? member.color : 'var(--hs-text-muted)',
-                fontSize: 13,
-                fontWeight: 500,
-                cursor: 'pointer',
-                flexShrink: 0,
-                maxWidth: '100%',
-                transition: 'all 0.15s',
-              }}
-            >
-              {member.emoji ? (
-                <span style={{ flexShrink: 0, display: 'inline-flex' }}>
-                  <ChoreIcon value={member.emoji} size={18} color={isActive ? member.color : 'var(--hs-text-muted)'} fallback={<span style={{ fontSize: 16, fontWeight: 600 }}>{memberInitials(member.name)}</span>} />
-                </span>
-              ) : (
-                <span style={{ fontSize: 16, fontWeight: 600, flexShrink: 0 }}>{memberInitials(member.name)}</span>
-              )}
-              <span style={{ maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const }}>{member.name}</span>
-            </button>
-          );
-        })}
-      </div>
+      <MemberPills members={members} selectedId={selectedMemberId} onSelect={onSelectMember} />
       )}
 
       <div
@@ -621,7 +584,7 @@ function RedeemSection({
 
       <SavingsGoalCard goal={goal} balance={balance} color={selectedColor} onOpen={onOpenGoal} onRedeem={goal && canAffordReward(balance, goal) ? () => onRedeem(goal) : undefined} memberName={selectedMember?.name ?? ''} forOther={forOther} />
 
-      <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.08em', color: 'var(--hs-text-faint)', padding: '8px 0', display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div style={{ ...GROUP_HEADING, padding: '8px 0', display: 'flex', alignItems: 'center', gap: 6 }}>
         <span style={{ fontSize: 14 }}>🎟️</span>
         {t('rewardsView.redeem.availableHeading')}
       </div>
@@ -696,9 +659,7 @@ function RedeemSection({
                 color: canAfford ? selectedColor : 'var(--hs-text-muted)',
               }}
             >
-              {reward.cost === 1
-                ? t('rewardsView.ticketCountSingular', { n: reward.cost })
-                : t('rewardsView.ticketCountPlural', { n: reward.cost })}
+              {ticketWords(t, reward.cost, 'rewardsView')}
             </div>
           </button>
         );
@@ -722,8 +683,9 @@ function RewardsManageSection({
 
   return (
     <>
-      <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.08em', color: 'var(--hs-text-faint)', padding: '8px 0', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-        <ChoreIcon value="lucide:gem" bare size={14} color="#a78bfa" />
+      <GrownUpCodeNudge rewardCount={rewards.length} />
+      <div style={{ ...GROUP_HEADING, padding: '8px 0', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+        <ChoreIcon value="lucide:gem" bare size={14} color="currentColor" />
         {t('rewardsView.manage.heading')}
         <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--hs-border-strong)', fontWeight: 500, textTransform: 'none' as const, letterSpacing: 0 }}>
           {rewards.length === 1
@@ -771,9 +733,7 @@ function RewardsManageSection({
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--hs-text-body)' }}>{reward.name}</div>
             <div style={{ fontSize: 12, color: 'var(--hs-text-faint)', marginTop: 1 }}>
-              {reward.cost === 1
-                ? t('rewardsView.ticketCountSingular', { n: reward.cost })
-                : t('rewardsView.ticketCountPlural', { n: reward.cost })}
+              {ticketWords(t, reward.cost, 'rewardsView')}
               {' · '}
               {reward.memberIds.length === 0
                 ? t('rewardsView.manage.everyone')
@@ -784,7 +744,7 @@ function RewardsManageSection({
                   : t('rewardsView.manage.disabled')}
             </div>
           </div>
-          <div style={{ color: 'var(--hs-border-strong)', fontSize: 18 }}>›</div>
+          <ChevronRight size={18} aria-hidden="true" style={{ color: 'var(--hs-border-strong)', flex: 'none' }} />
         </button>
       ))}
 
@@ -833,8 +793,8 @@ function BalancesSection({
 }) {
   return (
     <>
-      <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.08em', color: 'var(--hs-text-faint)', padding: '8px 0', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-        <ChoreIcon value="lucide:gem" bare size={14} color="#a78bfa" />
+      <div style={{ ...GROUP_HEADING, padding: '8px 0', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+        <ChoreIcon value="lucide:gem" bare size={14} color="currentColor" />
         {t('rewardsView.balances.heading')}
       </div>
 
@@ -871,57 +831,30 @@ function BalancesSection({
           <div style={{ flex: 1, fontSize: 14, fontWeight: 500, color: 'var(--hs-text-body)' }}>
             {member.name}
           </div>
-          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--hs-text-muted)', marginRight: 8 }}>
+          <div data-testid={`balance-${member.id}`} style={{ fontSize: 14, fontWeight: 700, color: 'var(--hs-text-muted)', marginRight: 8 }}>
             {(() => {
               const n = data?.balances[member.id] ?? 0;
-              return n === 1
-                ? t('rewardsView.ticketCountSingular', { n })
-                : t('rewardsView.ticketCountPlural', { n });
+              return ticketWords(t, n, 'rewardsView');
             })()}
           </div>
-          {/* Minus and plus sit a finger-width apart: side by side at 32px they
-              were one mis-tap away from taking a ticket instead of giving one. */}
-          <button
-            className="press-scale-xs"
+          {/* Minus and plus sit a finger-width apart: side by side they were
+              one mis-tap away from taking a ticket instead of giving one. */}
+          <IconButton
+            framed
             onClick={() => onAdjust(member.id, -1)}
             disabled={(data?.balances[member.id] ?? 0) <= 0}
-            aria-label={t('rewardsView.balances.adjustDownAriaLabel', { name: member.name })}
-            style={{
-              opacity: (data?.balances[member.id] ?? 0) <= 0 ? 0.4 : 1,
-              width: 40,
-              height: 40,
-              marginRight: 8,
-              borderRadius: 10,
-              border: '1px solid var(--hs-border)',
-              background: 'var(--hs-bg-panel)',
-              color: 'var(--hs-text-muted)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            label={t('rewardsView.balances.adjustDownAriaLabel', { name: member.name })}
+            style={{ marginRight: 8 }}
           >
-            <Minus size={16} />
-          </button>
-          <button
-            className="press-scale-xs"
+            <Minus size={16} aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            framed
             onClick={() => onAdjust(member.id, 1)}
-            aria-label={t('rewardsView.balances.adjustUpAriaLabel', { name: member.name })}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 10,
-              border: '1px solid var(--hs-border)',
-              background: 'var(--hs-bg-panel)',
-              color: 'var(--hs-text-muted)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            label={t('rewardsView.balances.adjustUpAriaLabel', { name: member.name })}
           >
-            <Plus size={16} />
-          </button>
+            <Plus size={16} aria-hidden="true" />
+          </IconButton>
         </div>
       ))}
       <button

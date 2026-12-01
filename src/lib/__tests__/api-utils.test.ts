@@ -1502,6 +1502,22 @@ describe('fetchWithRetry', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('makes every attempt with the fetch it was given, never the global one', async () => {
+    const given = vi.fn()
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+      .mockResolvedValueOnce(new Response('ok', { status: 200 }));
+    const pending = fetchWithRetry('https://example.com', { fetchImpl: given as never, retries: 1, headers: { accept: 'text/plain' } });
+    await vi.advanceTimersByTimeAsync(5_000);
+    const res = await pending;
+    expect(res.status).toBe(200);
+    expect(given).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    // The fetch itself is not passed on as a request option.
+    const init = given.mock.calls[0][1] as Record<string, unknown>;
+    expect(init).not.toHaveProperty('fetchImpl');
+    expect(init.headers).toEqual({ accept: 'text/plain' });
+  });
+
   it('does not retry on 4xx errors', async () => {
     fetchSpy.mockResolvedValue(new Response('bad', { status: 400 }));
     const res = await fetchWithRetry('https://example.com');
@@ -1714,5 +1730,32 @@ describe('createRateLimiter retryAfterMs', () => {
   it('is zero for an IP that never failed', () => {
     const limiter = createRateLimiter(2, 60_000);
     expect(limiter.retryAfterMs('stranger')).toBe(0);
+  });
+});
+
+describe('createRateLimiter forgets addresses whose window ran out', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('drops every stale address when a new window starts, not only the one asking', () => {
+    vi.useFakeTimers();
+    const limiter = createRateLimiter(3, 60_000);
+    // A hundred addresses that each fail once and never come back.
+    for (let i = 0; i < 100; i++) limiter.recordFailure(`10.0.0.${i}`);
+    expect(limiter.size()).toBe(100);
+
+    vi.advanceTimersByTime(61_000);
+    limiter.recordFailure('192.168.1.5');
+    expect(limiter.size()).toBe(1);
+  });
+
+  it('keeps an address whose window is still running, with its count', () => {
+    vi.useFakeTimers();
+    const limiter = createRateLimiter(2, 60_000);
+    limiter.recordFailure('a');
+    limiter.recordFailure('a');
+    vi.advanceTimersByTime(30_000);
+    limiter.recordFailure('b');
+    expect(limiter.size()).toBe(2);
+    expect(limiter.isLimited('a')).toBe(true);
   });
 });

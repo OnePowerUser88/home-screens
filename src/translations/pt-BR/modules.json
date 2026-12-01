@@ -110,7 +110,7 @@
   "garbage-day": {
     "header": "Calendário de coleta",
     "nextDay": "Próxima {day}",
-    "emptyState": "Defina os dias de coleta nas configurações do módulo",
+    "emptyState": "Defina os dias de coleta no editor e eles aparecem aqui",
     "labels": {
       "trash": "Lixo",
       "recycling": "Reciclagem",
@@ -129,7 +129,6 @@
     "moreCount": "+{count} mais",
     "fromTime": "A partir de {time}",
     "untilTime": "Até {time}",
-    "cantLoadEvents": "Não foi possível carregar os eventos agora",
     "loadingEvents": "Carregando eventos…",
     "weekOf": "Semana de {date}",
     "legendLabel": "Fontes do calendário",
@@ -139,9 +138,9 @@
     "sourcesNotUpdating": "Alguns calendários não estão atualizando",
     "notUpdatingSince": "Sem atualizar desde {time}",
     "signInAgain": "O calendário precisa entrar de novo",
-    "signInAgainHint": "Abra Configurações › Calendário em um computador e conecte o Google Agenda.",
+    "signInAgainHint": "Abra {place} em um computador e conecte o Google Agenda.",
     "noSourcesYet": "Nenhum calendário escolhido ainda",
-    "noSourcesYetHint": "Escolha quais calendários mostrar em Configurações › Calendário.",
+    "noSourcesYetHint": "Escolha quais calendários mostrar em {place}",
     "savedShort": "salvo",
     "holiday": "Feriado",
     "birthday": "Aniversário",
@@ -152,19 +151,87 @@
         "other": "{count} eventos"
       },
       "toTime": "até {time}",
-      "openDay": "Ver o dia todo: {date}"
+      "openDay": "Ver o dia todo: {date}",
+      "empty": "Nada neste dia ainda",
+      "addEvent": "Adicionar evento"
+    },
+    "eventForm": {
+      "newKicker": "Novo evento · {weekday}",
+      "changeKicker": "Mudar evento · {weekday}",
+      "what": "O que é?",
+      "namePlaceholder": "Digite um nome",
+      "typeOnPhone": "Digite no celular",
+      "handoffBody": "Aponte a câmera do celular para cá. O novo evento já abre marcado para {day}.",
+      "backToKeyboard": "Voltar ao teclado do painel",
+      "repeats": "Repetição",
+      "howOften": "Quando se repete?",
+      "repeatNote": "Ele se repete até ser mudado ou removido. Para terminar em uma data, faça isso pelo celular.",
+      "starts": "Começa",
+      "ends": "Termina",
+      "howLong": "Quanto tempo",
+      "endsAt": "Até {time}",
+      "endsLength": "{time} ({length})",
+      "hours": {
+        "one": "{count} hora",
+        "other": "{count} horas"
+      },
+      "minutes": "{count} min",
+      "hoursMinutes": "{hours} h {minutes} min",
+      "length30": "Meia hora",
+      "length60": "1 hora",
+      "length90": "1 hora e meia",
+      "length120": "2 horas",
+      "length180": "3 horas",
+      "lengthOther": "Outro",
+      "calendar": "Calendário",
+      "staysOn": "Fica no mesmo calendário",
+      "add": "Adicionar ao calendário",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "tryAgain": "Tentar de novo",
+      "done": "Pronto",
+      "changedElsewhere": "Alguém mudou este evento agora há pouco. Esta é a versão mais nova. Faça sua mudança de novo.",
+      "changeTitle": "Mudar {title}",
+      "backToForm": "Voltar ao formulário"
+    },
+    "viewLabels": {
+      "daily": "Dias",
+      "agenda": "Programação",
+      "week": "Semana",
+      "multiWeek": "Semanas",
+      "rolling": "Contínuo",
+      "month": "Mês"
+    },
+    "wallSwitch": {
+      "viewsLabel": "Visualizações",
+      "sheetEyebrow": "Mostrar só uma pessoa",
+      "sheetTitle": "De quem é o calendário?",
+      "everyCalendar": "Todos os calendários",
+      "peopleCount": {
+        "one": "{count} pessoa",
+        "other": "{count} pessoas"
+      },
+      "showEveryone": "Mostrar todos"
+    },
+    "calendarsSheet": {
+      "eyebrow": "Neste painel",
+      "title": "Calendários",
+      "show": "Mostrar",
+      "hidden": "Oculto neste painel",
+      "pickColor": "Escolha uma cor",
+      "color": "Cor",
+      "allCalendars": "Todos os calendários",
+      "colorOf": "Cor de {name}",
+      "showName": "Mostrar {name}"
     }
   },
   "fullscreen-calendar": {
-    "allDay": "Dia inteiro",
     "noEvents": "Sem eventos",
     "noEventsThisMonth": "Sem eventos neste mês",
     "noEventsThisWeek": "Sem eventos nesta semana",
     "noEventsToday": "Sem eventos hoje",
     "noUpcomingEvents": "Sem eventos próximos",
     "moreCount": "+{count} mais",
-    "am": "AM",
-    "pm": "PM",
     "headerUpcoming": "Próximos",
     "viewLabels": {
       "schedule": "Agenda",
@@ -173,7 +240,6 @@
       "dayTimeline": "Dia",
       "agenda": "Programação",
       "familyGrid": "Família",
-      "upNext": "A seguir",
       "freeTime": "Tempo livre",
       "rolling": "Contínuo"
     },
@@ -199,14 +265,13 @@
     },
     "fromTime": "A partir de {time}",
     "untilTime": "Até {time}",
-    "cantLoadEvents": "Não foi possível carregar os eventos agora",
     "weekOf": "Semana de {date}",
+    "weekNumber": "Semana {number}",
     "holiday": "Feriado",
     "birthday": "Aniversário",
     "birthdayWithAge": "Aniversário · faz {age} anos",
     "birthdayShort": "Aniversário",
     "birthdayAgeShort": "faz {age} anos",
-    "headerUpNext": "A seguir",
     "headerFreeTime": "Tempo livre",
     "everyone": "Todos",
     "thisWeekCount": {
@@ -264,14 +329,13 @@
       "chores": "Tarefas",
       "choresDone": "{done} de {total} tarefas feitas"
     },
-    "peopleHint": "Adicione pessoas em Configurações > Calendário para que cada um tenha sua própria linha."
+    "peopleHint": "Adicione pessoas em {place} para que cada uma tenha sua própria linha."
   },
   "weather": {
     "tomorrowShort": "Amanhã",
     "feelsLike": "Sensação {temp}",
     "feelsShort": "Sens. {temp}",
     "highLow": "Máx:{high} Mín:{low}",
-    "hourlyForecast": "Previsão por hora",
     "forecast": "Previsão",
     "weatherAlerts": "Alertas meteorológicos",
     "alertCount": "({count})",
@@ -279,7 +343,6 @@
     "alertSeverityExpires": "{severity} · Expira em {expires}",
     "noWeatherData": "Sem dados de tempo",
     "noForecastData": "Sem dados de previsão",
-    "setLocationInSettings": "Defina sua localização nas configurações",
     "next60Minutes": "Próximos 60 minutos",
     "noPrecipitationExpected": "Nenhuma precipitação esperada",
     "stoppingInMin": "Para em {minutes} min",
@@ -307,7 +370,6 @@
       "Unknown": "Desconhecido"
     },
     "loading": "Buscando a previsão…",
-    "notUpdating": "O tempo não está atualizando",
     "notAvailableForSource": "Não disponível na sua fonte de tempo",
     "rightNow": "Agora",
     "sunrise": "Nascer do sol"
@@ -385,9 +447,6 @@
       },
       "searchAria": "Pesquisar nas receitas",
       "clearSearch": "Limpar a pesquisa",
-      "spaceKey": "espaço",
-      "doneKey": "Pronto",
-      "deleteKey": "Apagar uma letra",
       "moreChips": {
         "one": "+ {count} mais",
         "other": "+ {count} mais"
@@ -511,13 +570,9 @@
       "drink": "Bebida"
     },
     "withCourses": "com {dishes}",
-    "mealieUnreachable": "Não foi possível falar com o Mealie agora",
     "mealieUnreachableHint": "O plano de refeições volta a aparecer quando o Mealie responder.",
-    "mealieNotConnected": "O Mealie não está conectado",
     "mealieNotConnectedHint": "Conecte-o em Configurações no computador para mostrar o plano de refeições.",
-    "mealieTokenRefused": "O Mealie não está deixando o Home Screens entrar",
     "mealieTokenRefusedHint": "Salve um novo token do Mealie em Configurações no computador para mostrar o plano de refeições.",
-    "mealieSetup": "O Home Screens não consegue usar este Mealie",
     "mealieSetupHint": "Confira o Mealie em Configurações no computador para mostrar o plano de refeições.",
     "recipe": {
       "prep": "Preparo",
@@ -558,12 +613,83 @@
       "noMealieList": "Nenhuma lista de compras no Mealie ainda",
       "noMealieListHint": "Crie uma no Mealie e ela aparece aqui.",
       "mealieDone": "Tudo marcado em {list}",
-      "mealieEmpty": "Nada em {list} ainda",
       "mealieEmptyHint": "Adicione itens pelo celular ou no Mealie.",
       "localDone": "Nada mais para comprar",
       "localDoneHint": "Tudo da lista desta semana já foi marcado.",
       "localEmpty": "Nada para comprar ainda",
-      "localEmptyHint": "Planeje refeições com ingredientes e eles aparecem aqui."
+      "localEmptyHint": "Planeje refeições com ingredientes e eles aparecem aqui.",
+      "problemHint": {
+        "mealieUnreachable": "A lista volta sozinha assim que o Mealie responder.",
+        "mealieNotConnected": "Conecte-o em Configurações no computador para mostrar a lista.",
+        "mealieTokenRefused": "Salve um novo token do Mealie em Configurações no computador para mostrar a lista.",
+        "mealieSetup": "Confira o Mealie em Configurações no computador para mostrar a lista."
+      },
+      "alsoOn": "Também em {list}"
+    },
+    "menu": {
+      "put": "Colocar no cardápio",
+      "change": "Mudar o cardápio",
+      "codeWhy": "Para mudar o cardápio",
+      "whichMeal": "Qual refeição",
+      "thisWeek": "Esta semana",
+      "nextWeek": "Semana que vem",
+      "free": "Livre",
+      "undo": "Desfazer",
+      "undone": "Voltou a ficar como estava.",
+      "hint": "Toque em um dia. Se o dia já tiver um prato, o painel pergunta antes de mudar.",
+      "hintMine": "O sinal de certo mostra os dias que já têm {meal}. Toque em um desses dias para tirar, ou em outro para repetir.",
+      "when": {
+        "breakfast": "café da manhã de {day}",
+        "lunch": "almoço de {day}",
+        "dinner": "jantar de {day}",
+        "snack": "lanche de {day}"
+      },
+      "did": {
+        "planned": "O {when} vai ter {meal}.",
+        "joined": "O {when} também vai ter {meal}.",
+        "swapped": "O {when} agora vai ter {meal}.",
+        "both": "O {when} também vai ter {meal}.",
+        "off": "O {when} não tem mais {meal}."
+      },
+      "groceryThis": "Os ingredientes estão na lista de compras desta semana.",
+      "groceryNext": "Os ingredientes vão entrar na lista de compras da semana que vem.",
+      "savedMealie": "Salvo no plano do Mealie.",
+      "addIngredients": "Adicionar os ingredientes à lista de compras",
+      "listAdded": "Os ingredientes estão em {list}.",
+      "listAddedPlain": "Os ingredientes estão na lista de compras.",
+      "ask": {
+        "title": "o {when} já tem {dish}",
+        "body": "O que fazer com esse prato?",
+        "swap": "Trocar",
+        "swapDetail": "{meal} no lugar de {dish}",
+        "both": "Ficar com os dois",
+        "bothDetail": "{meal} e {dish}",
+        "leave": "Deixar {day} como está",
+        "offTitle": "o {when} já tem {meal}",
+        "offBody": "Tirar do cardápio desse dia?",
+        "offYes": "Tirar de {day}",
+        "offNo": "Manter"
+      },
+      "problem": {
+        "changed": "O cardápio de {day} acabou de mudar.",
+        "changedDetail": "O cardápio agora está assim. Toque em um dia para tentar de novo.",
+        "full": "Essa refeição já tem todos os pratos que cabem nela.",
+        "off": "Planejar pelo painel acabou de ser desligado.",
+        "undoLate": "Não deu para desfazer. O dia mudou de novo.",
+        "undoFailed": "Não deu para desfazer.",
+        "day": "Não dá para planejar esse dia pelo painel.",
+        "failed": "Não deu para colocar no cardápio.",
+        "failedDetail": "O Home Screens não está respondendo. Tente de novo daqui a pouco.",
+        "listFailed": "Os ingredientes não entraram na lista."
+      },
+      "pick": {
+        "hint": "Toque em uma receita para colocá-la no cardápio.",
+        "on": "Para {day}",
+        "plan": "Planejar refeição",
+        "planAria": "Planejar o {when}",
+        "noneTitle": "Nenhuma receita para planejar ainda",
+        "noneHint": "Adicione pelo celular uma refeição com ingredientes ou notas e ela aparece aqui."
+      }
     }
   },
   "wallScroll": {
@@ -571,9 +697,43 @@
     "backToNow": "Voltar ao presente",
     "backToTop": "Voltar ao topo"
   },
+  "wallKeyboard": {
+    "spaceKey": "espaço",
+    "doneKey": "Pronto",
+    "deleteKey": "Apagar uma letra",
+    "shiftKey": "Letra maiúscula",
+    "numbersKey": "123",
+    "numbersAria": "Números e sinais",
+    "lettersKey": "abc",
+    "lettersAria": "Letras",
+    "left": {
+      "one": "falta {count}",
+      "other": "faltam {count}"
+    },
+    "close": "Fechar"
+  },
+  "wallAdd": {
+    "rowLabel": "Adicionar em {list}",
+    "rowShort": "Adicionar",
+    "kicker": "Adicionar em",
+    "placeholder": "Digite aqui",
+    "hint": "Digite uma coisa e toque em Adicionar. Quantas quiser.",
+    "action": "Adicionar",
+    "justAdded": "Acabou de entrar",
+    "already": "já está na lista",
+    "putBack": "voltou para a lista",
+    "merged": "somado ao que já estava",
+    "undo": "Desfazer",
+    "unreachable": "Não deu para adicionar. O Home Screens não está respondendo, toque em Adicionar de novo daqui a pouco.",
+    "failed": "Não deu para adicionar. Tente de novo daqui a pouco.",
+    "undoFailed": "Não deu para desfazer. Corrija em Listas no celular.",
+    "emptyTitle": "Nada em {list} ainda",
+    "emptyHint": "Toque em Adicionar ou adicione coisas pelo celular.",
+    "mealieFailed": "Não deu para adicionar. O Mealie não está respondendo, tente de novo daqui a pouco."
+  },
   "openButton": {
     "open": "Abrir {name}",
-    "unavailable": "Oculto na tela agora: essa tela está fora dos horários ou das condições dela."
+    "unavailable": "Oculto no painel agora: essa tela está fora dos horários ou das condições dela."
   },
   "lookAhead": {
     "thisWeek": "Esta semana",
@@ -656,8 +816,7 @@
     "noUpcomingMeals": "Nenhuma refeição planejada em breve",
     "mealsPlannedCount": "{filled} de {total} refeições planejadas",
     "heroLabels": {
-      "now": "Agora",
-      "upNext": "A seguir"
+      "now": "Agora"
     },
     "nextMealLabels": {
       "now": "Agora",
@@ -676,7 +835,6 @@
     "familyProgress": "Progresso da família",
     "starChart": "Quadro de estrelas",
     "chores": "Tarefas",
-    "thisWeek": "Esta semana",
     "dayOff": "Dia de folga!",
     "dayOffList": "Dia de folga: {names}",
     "noChoresToday": "Sem tarefas hoje",
@@ -696,7 +854,6 @@
     },
     "todaysCompletion": "Concluído hoje",
     "rewardBalances": "Saldo de recompensas",
-    "holdToUncheckHint": "Segure para desmarcar",
     "overspent": {
       "one": "{name} já gastou esses tickets, então o saldo agora é {balance}. Falta ganhar {count} ticket.",
       "other": "{name} já gastou esses tickets, então o saldo agora é {balance}. Faltam ganhar {count} tickets."
@@ -713,7 +870,7 @@
       "anytime": "A qualquer hora"
     },
     "iconPicker": {
-      "filter": "Filtrar ícones...",
+      "filter": "Filtrar ícones…",
       "noMatch": "Nenhum ícone correspondente",
       "none": "Nenhum",
       "clear": "Limpar"
@@ -768,7 +925,7 @@
       "home": "Casa",
       "key": "Chave",
       "lightbulb": "Luz",
-      "wifi": "WiFi",
+      "wifi": "Wi-Fi",
       "toilet": "Vaso",
       "soap": "Sabão",
       "paw-print": "Cuidar pet",
@@ -860,6 +1017,7 @@
       "groupMemberNote": "Em {group}",
       "emptyGroupNote": "Ainda não há ninguém no grupo que você escolheu, então ninguém recebe esta tarefa até você adicionar alguém.",
       "removeFromSchedule": "Tirar {name} da agenda",
+      "addToSchedule": "Colocar {name} na agenda",
       "validation": {
         "enterName": "Digite um nome para a tarefa",
         "addPersonToSchedule": "Adicione pelo menos uma pessoa à agenda",
@@ -909,7 +1067,8 @@
         "one": "{count} ticket. {member} ficará com {left}.",
         "other": "{count} tickets. {member} ficará com {left}."
       },
-      "notNow": "Agora não"
+      "notNow": "Agora não",
+      "tapYourName": "Toque no seu nome"
     },
     "ariaLabels": {
       "completeChore": "Concluir {chore} para {member}",
@@ -1010,7 +1169,8 @@
       },
       "addButtonNone": "Escolha algumas tarefas",
       "weeklyDay": "Em qual dia"
-    }
+    },
+    "writeUnreachable": "Não deu para conectar ao Home Screens, então isso não foi salvo. Chame um adulto."
   },
   "fullscreen-chore-chart": {
     "rewardsButton": "Recompensas",
@@ -1026,7 +1186,6 @@
       "other": "{name}, {count} dias"
     },
     "bestStreakNone": "nenhuma ainda",
-    "thisWeek": "Esta semana",
     "tickets": "tickets",
     "ticketCount": "{count} ticket",
     "ticketsCount": "{count} tickets",
@@ -1069,10 +1228,18 @@
         "one": "{member} vai gastar {count} ticket em {reward}.",
         "other": "{member} vai gastar {count} tickets em {reward}."
       },
+      "confirmLeft": {
+        "one": "{member} ficará com {count}.",
+        "other": "{member} ficará com {count}."
+      },
+      "confirmGoalClears": "É a meta de {name}. Ela é apagada quando for resgatada.",
+      "confirmGoalFurther": {
+        "one": "Depois disso, vai faltar {count} ticket para {goal}.",
+        "other": "Depois disso, vão faltar {count} tickets para {goal}."
+      },
       "confirmCancel": "Cancelar",
       "confirmYes": "Sim!",
-      "errorGeneric": "Algo deu errado",
-      "errorOffline": "Não foi possível conectar",
+      "errorOffline": "Não deu para gastar os tickets. O Home Screens não está respondendo, toque em Sim de novo daqui a pouco.",
       "addFromPhoneHint": "Adicione recompensas pelo celular: abra {url} e toque em Tarefas",
       "moreTickets": {
         "one": "Falta {count} ticket",
@@ -1091,9 +1258,7 @@
       "history": "Histórico",
       "errorChanged": "Os tickets acabaram de mudar. Dê outra olhada.",
       "errorAlreadyGot": "Você já ganhou {reward} agora há pouco!",
-      "errorNotEnough": "Não há mais tickets suficientes para isso.",
-      "errorNotOffered": "Essa recompensa não está mais disponível.",
-      "errorRemoved": "Essa pessoa não está mais na família."
+      "errorNotEnough": "Não há mais tickets suficientes para isso."
     },
     "rewardHistory": {
       "subtitle": "Em que a família gastou os tickets",
@@ -1127,7 +1292,6 @@
         "earlier": "Antes"
       }
     },
-    "saveFailed": "Não deu para salvar. Tente de novo.",
     "goal": {
       "toGo": {
         "one": "falta {count} ticket",
@@ -1154,6 +1318,10 @@
         "one": "{count} ticket hoje",
         "other": "{count} tickets hoje"
       }
+    },
+    "undone": {
+      "notDone": "{chore} não está mais feito para {member}",
+      "doneAgain": "{chore} está feito de novo para {member}"
     }
   },
   "sports": {
@@ -1161,15 +1329,17 @@
     "noGames": "Nenhum jogo encontrado",
     "today": "Hoje",
     "tomorrow": "Amanhã",
-    "pickTeam": "Escolha seu time nas configurações do módulo",
-    "teamLeagueOff": "Ative a liga do seu time nas configurações do módulo",
+    "pickTeam": "Escolha um time no editor e os jogos dele aparecem aqui",
+    "teamLeagueOff": "Ative a liga do seu time no editor e os jogos aparecem aqui",
     "unavailable": "Os placares estão dando uma pausa",
     "last": "Último:",
     "win": "V",
     "loss": "D",
     "tie": "E",
     "vs": "contra",
-    "at": "fora com"
+    "at": "fora contra",
+    "final": "Encerrado",
+    "inProgress": "Em andamento"
   },
   "stock-ticker": {
     "chartCaptions": {
@@ -1191,16 +1361,29 @@
   },
   "standings": {
     "loading": "Carregando classificação…",
-    "noStandings": "Nenhuma classificação disponível"
+    "noStandings": "Nenhuma classificação disponível",
+    "columns": {
+      "overtime": "PR",
+      "pct": "PCT",
+      "pointsFor": "PF",
+      "pointsAgainst": "PC",
+      "diff": "DIF",
+      "streak": "SEQ",
+      "gamesPlayed": "J",
+      "points": "PTS",
+      "goalDiff": "SG",
+      "gamesBack": "JA",
+      "last10": "U10",
+      "draw": "E"
+    }
   },
   "todo": {
     "name": "Lista de tarefas",
     "defaultTitle": "Tarefas",
     "noTasksYet": "Adicione coisas pelo celular e elas aparecem aqui",
-    "tapHint": "Toque em uma caixa para marcar",
     "noListsYet": "Nenhuma lista ainda. Crie uma pelo celular.",
-    "pickAList": "Escolha uma lista no editor",
-    "upNext": "A seguir",
+    "pickAList": "Escolha uma lista no editor e ela aparece aqui",
+    "tapHint": "Toque em uma caixa para marcar",
     "allDone": "Tudo feito",
     "andMore": "e mais {n}",
     "nLeft": "{n} restantes",
@@ -1228,16 +1411,7 @@
   },
   "fullscreen-photo": {
     "noPhotosYetFolderHint": "ou escolha uma pasta no editor",
-    "noPhotoSelected": "Nenhuma foto selecionada",
-    "noPhotoSelectedHint": "Escolha uma foto no painel do editor.",
-    "noPhotosYet": "Nenhuma foto ainda",
-    "noPhotosYetHint": "Adicione fotos do seu celular em",
-    "noPhotosYetHintICloud": "Verifique o link do álbum no editor e confira se o \"Site público\" do álbum está ativado.",
-    "noPhotosYetHintOneDrive": "Verifique a pasta do OneDrive no editor.",
-    "noPhotosYetHintImmich": "Confira no editor o álbum, a pessoa e a opção de favoritos do Immich.",
-    "noPhotosYetHintUnsplash": "Tente outras palavras de busca no editor.",
-    "noPhotosYetHintNasa": "A NASA não está enviando imagens agora. Elas voltam sozinhas.",
-    "noPhotosYetHintPicked": "Escolha algumas fotos no editor."
+    "noPhotoSelectedHint": "Escolha uma foto no editor e ela aparece aqui"
   },
   "dad-joke": {
     "loading": "Carregando piada…"
@@ -1282,8 +1456,8 @@
     "timeAgo": {
       "justNow": "agora mesmo",
       "minutes": "há {count} min",
-      "hours": "há {count}h",
-      "days": "há {count}d"
+      "hours": "há {count} h",
+      "days": "há {count} d"
     }
   },
   "fullscreen-news": {
@@ -1332,6 +1506,9 @@
       "coin": "Moeda",
       "price": "Preço",
       "percent": "24h %"
+    },
+    "chartLabels": {
+      "week": "7D"
     }
   },
   "todoist": {
@@ -1354,7 +1531,6 @@
       "overdue": "Atrasadas",
       "today": "Hoje",
       "tomorrow": "Amanhã",
-      "thisWeek": "Esta semana",
       "upcoming": "Próximas",
       "noDate": "Sem data",
       "noLabel": "Sem etiqueta"
@@ -1365,9 +1541,9 @@
       "todayAtTime": "Hoje {time}",
       "tomorrow": "Amanhã",
       "daysOverdue": {
-        "one": "{count}d atrasada",
-        "other": "{count}d atrasadas",
-        "many": "{count}d atrasadas"
+        "one": "{count} dia de atraso",
+        "other": "{count} dias de atraso",
+        "many": "{count} dias de atraso"
       }
     },
     "focus": {
@@ -1383,18 +1559,15 @@
       "one": "{count}+ tarefa",
       "other": "{count}+ tarefas",
       "many": "{count}+ tarefas"
+    },
+    "moreGroups": {
+      "one": "e mais {count} grupo",
+      "other": "e mais {count} grupos"
     }
   },
   "photo-slideshow": {
     "loading": "Carregando fotos…",
-    "empty": "Nenhuma foto encontrada",
-    "emptyICloud": "Nenhuma foto ainda. Verifique o link do álbum e confira se o \"Site público\" está ativado.",
-    "emptyOneDrive": "Ainda não há fotos. Verifique a pasta do OneDrive no editor.",
-    "emptyImmich": "Nenhuma foto ainda. Confira no editor o álbum, a pessoa e a opção de favoritos do Immich.",
-    "emptyUnsplash": "Nenhuma foto ainda. Tente outras palavras de busca no editor.",
-    "emptyNasa": "Nenhuma imagem da NASA agora. Elas voltam sozinhas.",
-    "photoCredit": "{name} / {source}",
-    "emptyPicked": "Nenhuma foto escolhida ainda. Escolha algumas no editor."
+    "photoCredit": "{name} / {source}"
   },
   "video": {
     "name": "Vídeo",
@@ -1417,7 +1590,8 @@
   },
   "image": {
     "name": "Imagem",
-    "empty": "Escolha uma imagem no editor e ela aparece aqui"
+    "empty": "Escolha uma imagem no editor e ela aparece aqui",
+    "unavailable": "Esta imagem não está mais disponível"
   },
   "qr-code": {
     "name": "QR Code",
@@ -1440,17 +1614,26 @@
     "wake": "Acordar",
     "wakeSub": "liga a tela de novo",
     "controls": "Controla",
-    "thisDisplay": "Esta tela",
-    "thisDisplayTag": "esta tela",
-    "allDisplays": "Todas as telas",
+    "thisDisplay": "Este painel",
+    "thisDisplayTag": "este painel",
+    "allDisplays": "Todos os painéis",
     "brightnessValue": "Brilho {percent}%",
     "brightnessUnknown": "Brilho, ainda não informado",
     "dockEmpty": "Ainda não há telas",
     "unnamedScreen": "Tela {number}",
-    "goTo": "Ir para {name}"
+    "goTo": "Ir para {name}",
+    "timers": "Timers",
+    "timersEyebrow": "Começa neste painel",
+    "routines": "Rotinas",
+    "quickTimer": "Timer rápido",
+    "noRoutines": "Crie rotinas no celular, em Timers",
+    "start": "Começar",
+    "timerStartFailed": "O timer não começou. Tente de novo.",
+    "timersPreview": "Isto é só uma prévia, então tocar aqui não começa nenhum timer."
   },
   "timetable": {
     "name": "Horário escolar",
+    "loading": "Carregando horários…",
     "today": "Hoje",
     "free": "livre",
     "lunch": "Almoço",
@@ -1470,7 +1653,7 @@
     "abLegend": "{day} {periods}: semana A {subjectA}, semana B {subjectB}",
     "holidayLine": "{holiday}, volta às aulas: {date}",
     "holidayBrief": "{holiday}, volta {date}",
-    "pickWho": "Escolha nas configurações do módulo de quem mostrar a semana.",
+    "pickWho": "Escolha uma pessoa no editor e a semana dela aparece aqui",
     "noTimetableYet": "Ainda sem horário. Um adulto pode preencher no editor.",
     "tomorrow": "Amanhã",
     "startsWord": "começa",
@@ -1494,7 +1677,9 @@
     "pluginNotAvailable": "Plug-in indisponível: {name}",
     "moduleFailed": "Não foi possível mostrar este item.",
     "setLocationLink": "Definir sua localização",
+    "setLocationInEditor": "Defina sua localização no editor",
     "notUpdating": "Sem atualizar agora",
+    "upNext": "A seguir",
     "setup": {
       "needsKey": "Ainda sem chave do {service}",
       "keyNotWorking": "A chave do {service} não está funcionando",
@@ -1507,15 +1692,39 @@
     "moreBelow": {
       "one": "{count} mais abaixo",
       "other": "{count} mais abaixo"
-    }
+    },
+    "photoEmpty": {
+      "noPhotos": "Nenhuma foto ainda",
+      "nonePicked": "Nenhuma foto escolhida ainda",
+      "noPaintings": "Nenhuma pintura encontrada",
+      "noneFromNasa": "Nenhuma imagem da NASA agora",
+      "hint": {
+        "addPhotos": "Adicione fotos pelo celular: abra {url} e toque em Fotos",
+        "pickPictures": "Escolha algumas fotos no editor e elas aparecem aqui",
+        "checkFilters": "Confira no editor o álbum, a pessoa e a opção de favoritos do Immich",
+        "checkLink": "Verifique o link do álbum no editor e confira se o “Site público” do álbum está ativado",
+        "checkFolder": "Verifique a pasta do OneDrive no editor",
+        "checkSearch": "Tente outras palavras de busca no editor",
+        "checkArt": "Tente usar menos filtros no editor",
+        "tryLater": "Elas voltam sozinhas"
+      }
+    },
+    "notUpdatingSince": "Sem atualizar desde {time}"
   },
   "event-detail": {
     "close": "Fechar",
     "happeningNow": "Acontecendo agora",
-    "allDay": "O dia todo",
     "holiday": "Feriado",
     "birthday": "Aniversário",
-    "birthdayWithAge": "Aniversário · faz {age} anos"
+    "birthdayWithAge": "Aniversário · faz {age} anos",
+    "repeats": "Se repete",
+    "change": "Mudar",
+    "remove": "Remover",
+    "keepIt": "Manter",
+    "removeTitle": "Remover {title}?",
+    "removeBody": "Ele sai do calendário {calendar} para todos: no painel, nos celulares e no app de calendário.",
+    "justThisDay": "Só este dia",
+    "everyTime": "Todas as vezes"
   },
   "fullscreen-weather": {
     "loading": "Carregando a previsão…",
@@ -1539,7 +1748,14 @@
     },
     "alerts": {
       "severe": "Grave",
-      "advisory": "Aviso"
+      "advisory": "Aviso",
+      "more": "+{count} mais"
+    },
+    "compass": {
+      "n": "N",
+      "e": "E",
+      "s": "S",
+      "w": "O"
     },
     "stats": {
       "wind": "Vento",
@@ -1647,6 +1863,7 @@
     "emptyImportant": "Nenhum recado importante agora.",
     "someone": "Alguém",
     "andMore": "e mais {n}",
+    "tapToRead": "Toque em um recado para ler tudo",
     "count": {
       "zero": "{count} recados",
       "one": "{count} recado",
@@ -1678,6 +1895,104 @@
     "receiptTotal": "Total",
     "receiptThanks": "Obrigado pela leitura",
     "receiptSummary": "Fixados {pinned} · Importantes {important}",
-    "pinnedOne": "Fixado"
+    "pinnedOne": "Fixado",
+    "emptyDraw": "Nada no mural. Desenhe um recado aqui ou escreva um no celular.",
+    "emptyWrite": "Nada no mural. Escreva um recado aqui ou no celular.",
+    "emptyLeave": "Nada no mural. Desenhe ou escreva um recado aqui, ou escreva um no celular.",
+    "drawing": "Desenho",
+    "drawingFrom": "Desenho de {name}",
+    "noteFrom": "Recado de {name}",
+    "openDrawing": "Ver o desenho de {name} bem grande",
+    "draw": {
+      "row": "Desenhar um recado",
+      "rowFinish": "Terminar o desenho",
+      "title": "Desenhar um recado",
+      "hint": "Desenhe aqui com o dedo",
+      "full": "A folha está cheia",
+      "color": "Cor",
+      "pen": "Caneta",
+      "inks": {
+        "ink": "Normal",
+        "red": "Vermelho",
+        "orange": "Laranja",
+        "green": "Verde",
+        "blue": "Azul",
+        "purple": "Roxo"
+      },
+      "thin": "Caneta fina",
+      "thick": "Caneta grossa",
+      "undo": "Desfazer",
+      "startOver": "Recomeçar",
+      "next": "Próximo",
+      "askTitle": "Jogar este desenho fora?",
+      "askKeep": "Continuar desenhando",
+      "askThrow": "Jogar fora",
+      "whoTitle": "Quem desenhou?",
+      "from": "De",
+      "nobody": "Ninguém",
+      "staysFor": "Quanto tempo fica",
+      "lives": {
+        "12h": "12 horas",
+        "1d": "1 dia",
+        "3d": "3 dias",
+        "7d": "1 semana"
+      },
+      "back": "Continuar desenhando",
+      "post": "Colocar no mural",
+      "retry": "Tentar de novo",
+      "failed": "Não deu para colocar no mural. Seu desenho continua aqui.",
+      "unreachable": "Não deu para colocar no mural. O Home Screens não está respondendo. Seu desenho continua aqui.",
+      "off": "Desenhar no painel acabou de ser desligado. Não dá para colocar seu desenho no mural.",
+      "pickAgain": "Essa pessoa não está mais na família. Escolha quem desenhou.",
+      "posting": "Colocando no mural…",
+      "madeRoom": "O desenho mais antigo saiu para abrir espaço."
+    },
+    "write": {
+      "row": "Escrever um recado",
+      "rowFinish": "Terminar o recado",
+      "title": "Escrever um recado",
+      "placeholder": "Digite seu recado",
+      "askTitle": "Jogar este recado fora?",
+      "askKeep": "Continuar escrevendo",
+      "askThrow": "Jogar fora",
+      "whoTitle": "De quem é o recado?",
+      "back": "Continuar escrevendo",
+      "failed": "Não deu para colocar no mural. Seu recado continua aqui.",
+      "unreachable": "Não deu para colocar no mural. O Home Screens não está respondendo. Seu recado continua aqui.",
+      "off": "Escrever no painel acabou de ser desligado. Não dá para colocar seu recado no mural.",
+      "pickAgain": "Essa pessoa não está mais na família. Escolha de quem é o recado."
+    },
+    "leave": {
+      "row": "Deixar um recado",
+      "title": "Deixar um recado",
+      "draw": "Desenhar",
+      "write": "Escrever",
+      "pageWaits": "Seu desenho ainda está esperando você.",
+      "wordsWait": "O que você escreveu ainda está esperando você."
+    },
+    "wallPost": {
+      "posted": "O recado de {name} já está no mural",
+      "postedNobody": "Seu recado já está no mural",
+      "undoFailed": "Esse recado ainda está no mural. Para tirar, use o celular.",
+      "undoing": "Tirando do mural…",
+      "undo": "Desfazer"
+    }
+  },
+  "photoControls": {
+    "label": "Controles das fotos",
+    "next": "Próxima",
+    "pause": "Pausar",
+    "play": "Reproduzir",
+    "position": "{at} de {count}",
+    "allPictures": "Todas as fotos"
+  },
+  "quick-timer": {
+    "title": "Timer rápido",
+    "unit": "min",
+    "startAriaLabel": {
+      "one": "Começar um timer de {minutes} minuto",
+      "other": "Começar um timer de {minutes} minutos"
+    },
+    "busyElsewhere": "Há um timer rodando em outro painel"
   }
 }

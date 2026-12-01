@@ -3,10 +3,11 @@
 /**
  * The phone's Settings sheet says when an update still needs the device to
  * restart, because the parents who manage the family from the phone may never
- * open the editor. Its button asks through the same confirm as Reboot Device.
+ * open the editor. Its button asks through the same confirm as Restart everything.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { makeLocalStorage } from '@/test-utils';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
@@ -39,7 +40,7 @@ function json(body: unknown, status = 200): Response {
 function statsPayload(restartNeeded: unknown) {
   return {
     disk: { total: 32e9, used: 8e9, free: 24e9, dataDir: { config: 1, backups: 1, backgrounds: 1, total: 3 } },
-    os: { hostname: 'home-screens', platform: 'linux', arch: 'arm64', uptime: 3600, nodeVersion: 'v24.0.0' },
+    os: { hostname: 'home-screens', platform: 'linux', arch: 'arm64', uptime: 3600, nodeVersion: 'v24.0.0', timeZoneData: '2026e' },
     memory: { total: 4e9, free: 2e9, used: 2e9 },
     app: { screens: 2, modules: 6, moduleTypes: {}, profiles: 0, configuredSecrets: [], googleApps: null, configSize: 1 },
     hardware: null,
@@ -55,19 +56,6 @@ async function renderSheet(onPowerAction = vi.fn()) {
   );
   await act(async () => { await Promise.resolve(); });
   return onPowerAction;
-}
-
-/** jsdom's own storage is not usable here; the sheet reads the theme and backup choices from it. */
-function makeLocalStorage(): Storage {
-  const store = new Map<string, string>();
-  return {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => { store.set(k, String(v)); },
-    removeItem: (k: string) => { store.delete(k); },
-    clear: () => store.clear(),
-    key: (i: number) => [...store.keys()][i] ?? null,
-    get length() { return store.size; },
-  } as Storage;
 }
 
 beforeEach(() => {
@@ -97,7 +85,7 @@ describe('Settings sheet restart notice', () => {
     const notice = await screen.findByTestId('remote-restart-needed');
     expect(notice.textContent).toContain(copy.restartNeeded.title);
     expect(notice.textContent).toContain(copy.restartNeeded.description);
-    // Before the Reboot Device row in reading order.
+    // Before the Restart everything row in reading order.
     const rebootRow = screen.getByText(copy.reboot.label);
     expect(notice.compareDocumentPosition(rebootRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -126,6 +114,31 @@ describe('Settings sheet restart notice', () => {
     await renderSheet();
     const notice = await screen.findByTestId('remote-restart-needed');
     const button = within(notice).getByRole('button', { name: copy.restartNeeded.button });
-    expect(button.className).toMatch(/min-h-\[48px\]/);
+    expect(button.style.minHeight).toBe('48px');
   });
 });
+
+describe('SettingsSheet: the grown-up code wait', () => {
+  it('shows the hub-wide wait to a signed-in phone and ends it on a press', async () => {
+    mocks.editorFetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/system/stats') return json(mocks.stats);
+      if (url === '/api/grown-up-code') return json({ set: true, actions: ['redeem'], unlockMinutes: 5, signedIn: true, lockedSeconds: 125 });
+      if (url === '/api/grown-up-code/unlock' && init?.method === 'DELETE') return json({ lockedSeconds: 0 });
+      return json({ ok: true });
+    });
+    await renderSheet();
+    const card = screen.getByTestId('grown-up-lock-card');
+    expect(card.textContent).toContain(enUSCore.grownUp.lockedTitle);
+    expect(card.textContent).toContain(enUSRemote.settingsSheet.grownUpLock.body.other.replace('{count}', '3'));
+
+    await act(async () => { fireEvent.click(screen.getByTestId('grown-up-lock-clear')); });
+    expect(mocks.editorFetch).toHaveBeenCalledWith('/api/grown-up-code/unlock', { method: 'DELETE' });
+    expect(screen.queryByTestId('grown-up-lock-card')).toBeNull();
+  });
+
+  it('shows no card while nothing waits', async () => {
+    await renderSheet();
+    expect(screen.queryByTestId('grown-up-lock-card')).toBeNull();
+  });
+});
+

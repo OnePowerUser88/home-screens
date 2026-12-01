@@ -40,7 +40,7 @@ import { useElementBox } from '@/hooks/useElementBox';
 import { useScaledFontSize } from '@/hooks/useScaledFontSize';
 import { useRealClock } from '@/hooks/useTZClock';
 import { resolveFontStack } from '@/lib/font-registry';
-import { parseISODate } from '@/lib/todo-due-labels';
+import { parseIsoDate } from '@/lib/iso-date';
 import { formatDateSync, useFormattingLocale, useTranslate } from '@/i18n';
 import ModuleWrapper from '../ModuleWrapper';
 import { ModuleEmptyState, ModuleLoadingState } from '../ModuleStates';
@@ -154,6 +154,7 @@ export default function TimetableModule({ config, style, timezone, timeFormat: s
       padding: 0,
       showStartTimes: config.showStartTimes,
       timeFormat,
+      locale: formatting,
       rows: buildRows(card.timetable, card.school, detail).rows,
       longestLabelChars: longestSubjectLabel(card.timetable, subjects),
       courseChars: longestCourseBadge(card.timetable),
@@ -161,7 +162,7 @@ export default function TimetableModule({ config, style, timezone, timeFormat: s
       icons: card.timetable.icons === true,
       hasLegend: detail === 'more' && card.timetable.weeks.B !== undefined,
     }),
-    [cardBox.width, cardBox.height, detail, config.showStartTimes, timeFormat, subjects],
+    [cardBox.width, cardBox.height, detail, config.showStartTimes, timeFormat, formatting, subjects],
   );
 
   // One size for the row: the smallest any card in it can hold. Settled card
@@ -196,7 +197,7 @@ export default function TimetableModule({ config, style, timezone, timeFormat: s
   const focusWordOf = useCallback(
     (card: PersonCard): string => {
       if (card.focus.focusLabelKind === 'today') return t('timetable.today');
-      const date = parseISODate(card.focus.focusDate);
+      const date = parseIsoDate(card.focus.focusDate);
       return date ? formatDateSync(date, 'EEEE', { locale: formatting }) : '';
     },
     [t, formatting],
@@ -235,7 +236,7 @@ export default function TimetableModule({ config, style, timezone, timeFormat: s
   // timetable in, so say so instead of saying the wrong thing.
   if (!snapshot || rosterLoading || (rosterError && members.length === 0)) {
     return (
-      <ModuleLoadingState style={style} message={t('timetable.name')} error={error ?? rosterError} />
+      <ModuleLoadingState style={style} message={t('timetable.loading')} error={error ?? rosterError} />
     );
   }
   if (cards.length === 0) {

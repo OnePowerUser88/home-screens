@@ -16,6 +16,13 @@ export const DEFAULT_DISPLAY_HEIGHT = 1920;
  */
 export const DISPLAY_BACKGROUND = '#000';
 
+/**
+ * What the wall writes where a value is missing: a time that never comes
+ * today, a score before kickoff, a stat a feed left out. One mark everywhere,
+ * so an empty cell never reads as an em-dash on one card and "--" on the next.
+ */
+export const NO_VALUE = '–';
+
 // Orientation-agnostic resolution presets.
 // `short` is the smaller dimension, `long` is the larger.
 // Portrait: width = short, height = long.  Landscape: width = long, height = short.
@@ -166,6 +173,18 @@ export function ink(alpha: number): string {
   return `color-mix(in srgb, ${INK} ${Math.round(alpha * 100)}%, transparent)`;
 }
 
+/**
+ * `ink()` for an element that used to carry a Tailwind `white/N` class
+ * (`bg-white/5`, `border-white/10`). Tailwind mixes those in oklab, and white
+ * taken through oklab lands a hair off pure white, so the srgb `ink()` in
+ * their place moved a handful of anti-aliased pixels by one level. Mixed the
+ * way the class was, the element is the same to the pixel at the default
+ * white text and still follows the card's ink on a light card.
+ */
+export function inkLikeTailwind(alpha: number): string {
+  return `color-mix(in oklab, ${INK} ${Math.round(alpha * 100)}%, transparent)`;
+}
+
 // Divider/separator color tiers for consistent structural elements across modules.
 //   subtle  (0.05) — faint list grouping, barely-there separators
 //   default (0.08) — standard dividers and borders
@@ -190,9 +209,12 @@ export const DIVIDER = {
   strong: ink(0.15),
 } as const;
 
+/** The stored accent that means "no accent" for the modules that can draw without one. */
+export const NO_ACCENT_COLOR = '#000000';
+
 /** Check whether a user-configured accent color is actually set (not the default black). */
 export function hasAccentColor(color: string | undefined): color is string {
-  return !!color && color !== '#000000';
+  return !!color && color !== NO_ACCENT_COLOR;
 }
 
 /**
@@ -204,7 +226,7 @@ export function resolveAccent(config: { accentColor?: string }): {
   hasAccent: boolean;
   gradientStyle: React.CSSProperties;
 } {
-  const accentColor = config.accentColor ?? '#000000';
+  const accentColor = config.accentColor ?? NO_ACCENT_COLOR;
   const hasAccent = hasAccentColor(accentColor);
   const gradientStyle: React.CSSProperties = hasAccent
     ? { background: `linear-gradient(135deg, ${withAlpha(accentColor, 0.08)}, ${withAlpha(accentColor, 0.03)})` }

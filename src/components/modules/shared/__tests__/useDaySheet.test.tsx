@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { CalendarEvent } from '@/types/config';
 import type { TranslateFn } from '@/i18n';
-import { openDayProps, useDaySheet } from '../useDaySheet';
+import { openDayCellProps, openDayProps, useDaySheet } from '../useDaySheet';
 
 // @vitest-environment jsdom
 
@@ -54,11 +54,47 @@ describe('useDaySheet', () => {
     expect(result.current.day).toBeNull();
   });
 
+  it('opens a day that has only a note, and keeps the sheet while the note is there', () => {
+    const notes = { '2026-11-06': ['Picture day'] };
+    const { result, rerender } = renderHook(({ dayNotes }) => useDaySheet([], true, dayNotes), { initialProps: { dayNotes: notes as Record<string, string[]> } });
+    act(() => result.current.opener?.(FRIDAY, []));
+    expect(result.current.day).toEqual({ date: FRIDAY, events: [], notes: ['Picture day'] });
+    // The note was deleted on the phone: nothing left to show.
+    rerender({ dayNotes: {} });
+    expect(result.current.day).toBeNull();
+  });
+
+  it('hands the day’s notes over with its events', () => {
+    const { result } = renderHook(() => useDaySheet([DENTIST], true, { '2026-11-06': ['Picture day', 'Library books'], '2026-11-07': ['Other day'] }));
+    act(() => result.current.opener?.(FRIDAY, [DENTIST]));
+    expect(result.current.day?.notes).toEqual(['Picture day', 'Library books']);
+  });
+
   it('closes on close()', () => {
     const { result } = renderHook(() => useDaySheet([DENTIST], true));
     act(() => result.current.opener?.(FRIDAY, [DENTIST]));
     act(() => result.current.close());
     expect(result.current.day).toBeNull();
+  });
+});
+
+describe('while events can be added here', () => {
+  const t = ((key: string, vars?: Record<string, unknown>) => `${key}:${vars?.date}`) as TranslateFn;
+
+  it('opens a day with nothing on it, and keeps the sheet open', () => {
+    const { result } = renderHook(() => useDaySheet([DENTIST], true, undefined, true));
+    const opener = result.current.opener!;
+    expect(opener.everyDay).toBe(true);
+    expect(openDayProps(opener, FRIDAY, [], t, 'en-US')?.['data-open-day']).toBe('2026-11-06');
+    expect(openDayCellProps(opener, FRIDAY, [])?.['data-day-cell']).toBe('2026-11-06');
+    act(() => opener(FRIDAY, []));
+    expect(result.current.day).toEqual({ date: FRIDAY, events: [], notes: [] });
+  });
+
+  it('changes nothing with adding off: an empty day stays plain text', () => {
+    const { result } = renderHook(() => useDaySheet([DENTIST], true));
+    expect(result.current.opener?.everyDay).toBeUndefined();
+    expect(openDayProps(result.current.opener, FRIDAY, [], t, 'en-US')).toBeUndefined();
   });
 });
 
@@ -68,6 +104,11 @@ describe('openDayProps', () => {
   it('is nothing without an opener or for an empty day', () => {
     expect(openDayProps(null, FRIDAY, [DENTIST], t, 'en-US')).toBeUndefined();
     expect(openDayProps(() => {}, FRIDAY, [], t, 'en-US')).toBeUndefined();
+  });
+
+  it('opens an empty day that has a note, when the caller says so', () => {
+    expect(openDayProps(() => {}, FRIDAY, [], t, 'en-US', true)?.['data-open-day']).toBe('2026-11-06');
+    expect(openDayProps(null, FRIDAY, [], t, 'en-US', true)).toBeUndefined();
   });
 
   it('opens the day with the cell’s events and names the day', () => {

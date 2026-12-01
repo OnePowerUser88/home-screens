@@ -15,6 +15,7 @@
  * hold it.
  */
 
+import { clampLines } from '@/components/modules/shared/clampLines';
 import { useCallback, useMemo } from 'react';
 import { Backpack, House, Pencil, Sun, X } from 'lucide-react';
 import type { ModuleStyle, TimeFormat, TimetableDetail } from '@/types/config';
@@ -48,12 +49,11 @@ import {
 } from '@/lib/timetable-layout';
 import { ink } from '@/lib/constants';
 import { formatClockTime, formatClockTimeBare } from '@/lib/clock-time';
-import { parseISODate } from '@/lib/todo-due-labels';
+import { parseIsoDate } from '@/lib/iso-date';
 import { pickGridTimeColor, pickPillTextColor } from '@/lib/calendar-color';
 import { dayMonthPattern, dayOfMonthPattern, formatDateSync, fullDatePattern, useFormattingLocale, useTranslate } from '@/i18n';
 import {
   atLeast,
-  clampLines,
   CareCell,
   ClosedCell,
   FoldedCell,
@@ -62,7 +62,7 @@ import {
   LunchCell,
   type CardTokens,
 } from './cells';
-import { memberInk } from '@/lib/family-avatar';
+import { MemberBadge } from '../shared/MemberBadge';
 
 /** Row one holds the day names, so the model's first row is grid row two. */
 const FIRST_ROW = 2;
@@ -146,6 +146,7 @@ export default function WeekCard({
         dayCount: DAY_KEYS.length,
         showStartTimes,
         timeFormat,
+        locale,
         rows: buildRows(timetable, school, detail).rows,
         longestLabelChars: longestSubjectLabel(timetable, subjects),
         courseChars: longestCourseBadge(timetable),
@@ -153,12 +154,12 @@ export default function WeekCard({
         icons: timetable.icons === true,
         hasLegend: detail === 'more' && timetable.weeks.B !== undefined,
       }),
-    [box.width, box.height, agreed, detail, shed, showStartTimes, timeFormat, timetable, school, subjects],
+    [box.width, box.height, agreed, detail, shed, showStartTimes, timeFormat, locale, timetable, school, subjects],
   );
 
   const on = useCallback(
     (iso: string, pattern: string): string => {
-      const date = parseISODate(iso);
+      const date = parseIsoDate(iso);
       return date ? formatDateSync(date, pattern, { locale }) : '';
     },
     [locale],
@@ -188,7 +189,7 @@ export default function WeekCard({
   const holidaySentence = useCallback(
     (form: HolidayLineForm): string => {
       if (!focus.holiday) return '';
-      const backOn = parseISODate(focus.holiday.backOn);
+      const backOn = parseIsoDate(focus.holiday.backOn);
       const pattern = form === 'full' ? fullDate : dayWithMonth;
       return t(form === 'brief' ? 'timetable.holidayBrief' : 'timetable.holidayLine', {
         holiday: focus.holiday.name,
@@ -237,8 +238,8 @@ export default function WeekCard({
 
   const model: TimetableCardModel = useMemo(
     () =>
-      cardModel({ member, timetable, school, subjects, detail, focus, metrics, showStartTimes, timeFormat, words, row, shed }),
-    [member, timetable, school, subjects, detail, focus, metrics, showStartTimes, timeFormat, words, row, shed],
+      cardModel({ member, timetable, school, subjects, detail, focus, metrics, showStartTimes, timeFormat, locale, words, row, shed }),
+    [member, timetable, school, subjects, detail, focus, metrics, showStartTimes, timeFormat, locale, words, row, shed],
   );
 
   // The size the row agreed on, drawn as it is. There used to be a fit under
@@ -259,12 +260,13 @@ export default function WeekCard({
     columnPx: { focus: cellWidthPx(metrics, true), quiet: cellWidthPx(metrics, false) },
     clamp: metrics.labelClamp,
     timeFormat,
+    formattingLocale: locale,
   };
 
-  const clock = (time: string) => formatClockTime(time, timeFormat);
+  const clock = (time: string) => formatClockTime(time, timeFormat, locale);
   /** The gutter's times, which give up their AM or PM on a card too narrow for it. */
   const gutterClock = (time: string) =>
-    metrics.gutterBareTimes ? formatClockTimeBare(time, timeFormat) : clock(time);
+    metrics.gutterBareTimes ? formatClockTimeBare(time, timeFormat, locale) : clock(time);
 
   /** What the gutter's times are drawn at: their floor, or less if it will not fit. */
   const timeSize = `${metrics.gutterTimePx.toFixed(1)}px`;
@@ -378,24 +380,14 @@ export default function WeekCard({
             flexShrink: 0,
           }}
         >
-          <span
+          <MemberBadge
             aria-hidden="true"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '1.7em',
-              height: '1.7em',
-              flexShrink: 0,
-              borderRadius: '50%',
-              fontSize: '0.88em',
-              fontWeight: 800,
-              background: model.member.color,
-              color: memberInk(model.member.color),
-            }}
-          >
-            {model.member.initials}
-          </span>
+            initials={model.member.initials}
+            color={model.member.color}
+            fontSize="0.88em"
+            size="1.7em"
+            style={{ fontWeight: 800 }}
+          />
           <span
             data-testid="timetable-name"
             style={{

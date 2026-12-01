@@ -8,10 +8,12 @@ import Toggle from '@/components/ui/Toggle';
 import { INPUT_CLASS } from '@/components/ui/input-classes';
 import { useEditorStore } from '@/stores/editor-store';
 import { NEWS_CATEGORIES, NEWS_PRESETS, presetsForLocale, type NewsPreset } from '@/lib/news-presets';
-import { extractYoutubeChannelId, LOCAL_SOURCE, sourceKind } from '@/lib/news/sources';
+import { extractYoutubeChannelId, LOCAL_SOURCE, sourceKind, subredditName } from '@/lib/news/sources';
 import { useTranslate } from '@/i18n';
 import type { NewsFeedSource } from '@/types/config';
 import { NEWS_MAX_FEEDS, presetName } from './feed-display';
+import FieldHint from '@/components/ui/FieldHint';
+import { settingsPlaceText } from '@/lib/settings-route';
 
 type AddKind = 'preset' | 'custom' | 'local' | 'topic' | 'youtube' | 'reddit';
 
@@ -129,8 +131,8 @@ export function NewsAddFeedMenu({ feeds, onAdd }: NewsAddFeedMenuProps) {
         break;
       }
       case 'reddit': {
-        const name = value.replace(/^\/?r\//i, '').replace(/\/+$/, '');
-        if (!/^[A-Za-z0-9_]{2,21}$/.test(name)) {
+        const name = subredditName(value);
+        if (!name) {
           setError(t('configSections.news.addRedditInvalid'));
           return;
         }
@@ -214,13 +216,13 @@ export function NewsAddFeedMenu({ feeds, onAdd }: NewsAddFeedMenuProps) {
           <Button type="submit" size="sm" disabled={full || !locationName.trim() || hasLocal}>
             {t('configSections.news.addLocalButton')}
           </Button>
-          <p className="text-[11px] text-hs-text-faint leading-relaxed">
+          <FieldHint>
             {!locationName.trim()
-              ? t('configSections.news.addLocalNoLocation')
+              ? t('configSections.news.addLocalNoLocation', { place: settingsPlaceText(tCore, 'location') })
               : hasLocal
                 ? t('configSections.news.addLocalAlready')
                 : t('configSections.news.addLocalHint', { place: locationName.trim() })}
-          </p>
+          </FieldHint>
         </div>
       )}
 

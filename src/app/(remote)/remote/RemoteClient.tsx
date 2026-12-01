@@ -6,13 +6,14 @@ import type { DisplayStatus } from '@/lib/display-commands';
 import type { ChoreSnapshot } from '@/lib/chore-client';
 import { useTranslate } from '@/i18n';
 import { useRemoteStatus, useAllDisplayStatuses, usePendingCommand } from './hooks';
+import { useTabInAddress } from './hooks/useTabInAddress';
 import {
   DisplayTargetContext,
-  withDisplayTarget,
   type DisplayLiveEntry,
   type DisplayTargetValue,
 } from './display-target';
-import { CONFIRM_TIMEOUT_MS, isOfflineSince } from '@/lib/display-liveness';
+import { CONFIRM_TIMEOUT_MS, agreedBrightness, isOfflineSince } from '@/lib/display-liveness';
+import { displayCommandRequest } from '@/lib/display-dispatch';
 import { showToast } from './remote-toast';
 import StatusBar from './components/StatusBar';
 import ConnectionBanner from './components/ConnectionBanner';
@@ -26,6 +27,7 @@ import DisplayPicker from './components/DisplayPicker';
 import AlertSender from './components/AlertSender';
 import SettingsSheet, { type PowerAction } from './components/SettingsSheet';
 import BackupReminderBanner from './components/BackupReminderBanner';
+import WallWaitingBanner from './components/WallWaitingBanner';
 import { useBackupReminder } from '@/hooks/useBackupReminder';
 import { useHouseholdTimezone } from './household-clock';
 import UpdateAvailableBanner from './components/UpdateAvailableBanner';
@@ -37,9 +39,11 @@ import type { PhoneChoreConfig } from '@/lib/chore-module-config';
 import TimersTab from './components/TimersTab';
 import ListsTab from './components/ListsTab';
 import NotesTab, { type NotesPage } from './components/NotesTab';
+import CalendarTab from './components/CalendarTab';
 import { ADD_BAR_HEIGHT } from './components/AddBar';
 import MealsTab from './components/MealsTab';
 import PhotosTab from './components/PhotosTab';
+import ArtNowCard from './components/ArtNowCard';
 import YourIconsPrompt from './components/YourIconsPrompt';
 import TabNotSetUp from './components/TabNotSetUp';
 import type { UpdateChannel } from '@/lib/semver';
@@ -67,7 +71,9 @@ interface RemoteInitialData {
   photoDirectory: string;
   /** Screen ids with a photo slideshow, and the module types to address there. */
   slideshowScreens: Record<string, string[]>;
-  backupReminder: { enabled: boolean; intervalDays: number };
+  backupReminder: { enabled: boolean; intervalDays: number; autoBackup: boolean };
+  /** The household's default alert length in ms (0 = each type its own), and the displays that set their own. */
+  alertDefaultMs: { shared: number; byDisplay: Record<string, number> };
   updateNotification: { enabled: boolean };
   updateChannel: UpdateChannel;
   /** Multi-display registry. Empty in single-display installs. */
@@ -85,7 +91,7 @@ interface RemoteInitialData {
 }
 
 /** Tabs `?tab=` may name, mirroring the bottom bar. */
-const TABS = ['control', 'timers', 'chores', 'lists', 'notes', 'meals', 'photos'];
+const TABS = ['control', 'timers', 'chores', 'lists', 'calendar', 'notes', 'meals', 'photos'];
 
 /** How long the reconnecting banner may stand after a hub restart / reboot before giving up. */
 const RECONNECT_WINDOW_MS: Record<PowerAction, number> = {
@@ -127,6 +133,7 @@ export default function RemoteClient({ initialData }: { initialData: RemoteIniti
   const backup = useBackupReminder({
     enabled: initialData.backupReminder.enabled,
     intervalDays: initialData.backupReminder.intervalDays,
+    autoBackupEnabled: initialData.backupReminder.autoBackup,
     timezone: useHouseholdTimezone(),
   });
   const updateNotif = useUpdateNotification({
@@ -140,17 +147,32 @@ export default function RemoteClient({ initialData }: { initialData: RemoteIniti
   // Control makes the reader hunt. Applied after mount (not during render) so
   // the server and client agree on the first paint, and mirrored back into
   // the URL so a reload or a shared link keeps the tab.
+  // A wall's "Type on your phone" code: `?tab=calendar&add=<day>&wall=<id>` opens a new event for that day.
+  const displays = initialData.displays;
+  const [calendarAdd, setCalendarAdd] = useState<{ date: string; wall?: string } | null>(null);
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get('tab');
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get('tab');
     if (wanted && wanted !== 'control' && TABS.includes(wanted)) setActiveTab(wanted);
-  }, []);
-  useEffect(() => {
+    const add = params.get('add');
+    if (wanted === 'calendar' && add && /^\d{4}-\d{2}-\d{2}$/.test(add)) {
+      // The wall sends its id; say its name, as the rest of the phone does.
+      const wallId = params.get('wall')?.slice(0, 60);
+      const wall = wallId ? displays.find((d) => d.id === wallId)?.name ?? wallId : undefined;
+      setCalendarAdd({ date: add, ...(wall ? { wall } : {}) });
+    }
+    // The page's own address, once: `displays` is the server's answer and never changes.
+  }, [displays]);
+  const openedCalendarAdd = useCallback(() => {
+    setCalendarAdd(null);
+    // The code is used once: a reload must not open another new event.
     const url = new URL(window.location.href);
-    if ((url.searchParams.get('tab') ?? 'control') === activeTab) return;
-    if (activeTab === 'control') url.searchParams.delete('tab');
-    else url.searchParams.set('tab', activeTab);
-    window.history.replaceState(null, '', url);
-  }, [activeTab]);
+    url.searchParams.delete('add');
+    url.searchParams.delete('wall');
+    // The entry's state stays: an overlay that is up holds its Back entry through it.
+    window.history.replaceState(window.history.state, '', url);
+  }, []);
+  useTabInAddress(activeTab);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [alertOpen, setAlertOpen] = useState(false);
   const hasChores = initialData.choreConfig !== null;
@@ -261,8 +283,8 @@ export default function RemoteClient({ initialData }: { initialData: RemoteIniti
     const next = isAsleep ? 'active' : 'asleep';
     sleepPending.start(next);
     nudgeAllPolls();
-    const url = withDisplayTarget(`/api/display/${next === 'active' ? 'wake' : 'sleep'}`, displayTarget);
-    editorFetch(url).catch(() => {});
+    const { url, init } = displayCommandRequest(next === 'active' ? 'wake' : 'sleep', displayTarget);
+    editorFetch(url, init).catch(() => {});
   }, [isAsleep, sleepPending, nudgeAllPolls, displayTarget]);
 
   // ---- Screen navigation (single display only): same confirm-or-revert
@@ -305,17 +327,14 @@ export default function RemoteClient({ initialData }: { initialData: RemoteIniti
     // to show or confirm, the next heartbeat says where it went.
     if (cur >= 0) navPending.start(direction === 'next' ? (cur + 1) % count : (cur - 1 + count) % count);
     nudgeAllPolls();
-    const url = withDisplayTarget(
-      `/api/display/${direction === 'next' ? 'next-screen' : 'prev-screen'}`,
-      displayTarget,
-    );
-    editorFetch(url).catch(() => {});
+    const { url, init } = displayCommandRequest(direction === 'next' ? 'next-screen' : 'prev-screen', displayTarget);
+    editorFetch(url, init).catch(() => {});
   }, [status, navPending, nudgeAllPolls, displayTarget]);
 
   // ---- Brightness and alerts read the same online-target picture
   const reportedBrightness = useMemo(
-    () => onlineTargets.flatMap((e) => (typeof e.status?.brightness === 'number' ? [e.status.brightness] : [])),
-    [onlineTargets],
+    () => agreedBrightness(targetEntries.map((e) => ({ lastSeen: e.lastSeen, brightness: e.status?.brightness }))),
+    [targetEntries],
   );
   // The slideshows on the screens the targets are showing right now.
   const slideshowTypes = useMemo(() => {
@@ -395,14 +414,13 @@ export default function RemoteClient({ initialData }: { initialData: RemoteIniti
                 onDismiss={updateNotif.handleDismiss}
               />
               <BackupReminderBanner
-                shouldShow={backup.shouldShow}
+                kind={backup.kind}
                 daysSinceBackup={backup.daysSinceBackup}
                 busy={backup.busy}
-                iconsLeftOut={backup.iconsLeftOut}
-                picturesLeftOut={backup.picturesLeftOut}
                 onBackup={backup.handleBackup}
                 onDismiss={backup.handleDismiss}
               />
+              <WallWaitingBanner />
               <DisplayPicker />
               <DisplayHero
                 status={effectiveStatus}
@@ -421,6 +439,7 @@ export default function RemoteClient({ initialData }: { initialData: RemoteIniti
                 disabled={controlsDisabled}
                 targetName={targetName}
                 targetUnnamed={targetUnnamed}
+                everyWall={allMode && initialData.displays.length > 1}
                 onSleepWake={handleSleepWake}
                 onAlertOpen={() => setAlertOpen(true)}
               />
@@ -432,7 +451,7 @@ export default function RemoteClient({ initialData }: { initialData: RemoteIniti
                 />
               )}
               <BrightnessCard
-                reportedValues={reportedBrightness}
+                reported={reportedBrightness}
                 disabled={controlsDisabled}
                 onSent={nudgeAllPolls}
                 onNoConfirm={noConfirmToast}
@@ -459,6 +478,7 @@ export default function RemoteClient({ initialData }: { initialData: RemoteIniti
                 targetName={targetName}
                 targetUnnamed={targetUnnamed}
                 activeAlerts={activeAlerts}
+                defaultDurationMs={(displayTarget ? initialData.alertDefaultMs.byDisplay[displayTarget] : undefined) ?? initialData.alertDefaultMs.shared}
                 onSent={nudgeAllPolls}
               />
               <SettingsSheet
@@ -472,7 +492,12 @@ export default function RemoteClient({ initialData }: { initialData: RemoteIniti
               />
             </>
           ) : activeTab === 'timers' ? (
-            <TimersTab />
+            <>
+              <div className="px-4 pb-8 pt-4">
+                <TimersTab />
+              </div>
+              <div className="h-20" />
+            </>
           ) : activeTab === 'chores' ? (
             <>
               <div className="px-4 pb-8 pt-4">
@@ -491,6 +516,13 @@ export default function RemoteClient({ initialData }: { initialData: RemoteIniti
               </div>
               <div className="h-20" />
             </>
+          ) : activeTab === 'calendar' ? (
+            <>
+              <div className="px-4 pb-8 pt-4">
+                <CalendarTab openAdd={calendarAdd} onOpenedAdd={openedCalendarAdd} />
+              </div>
+              <div className="h-20" />
+            </>
           ) : activeTab === 'notes' ? (
             <>
               <div className="px-4 pb-8 pt-4">
@@ -503,13 +535,15 @@ export default function RemoteClient({ initialData }: { initialData: RemoteIniti
           ) : activeTab === 'meals' ? (
             <>
               <div className="px-4 pb-8 pt-4">
-                {hasMeals ? <MealsTab /> : <TabNotSetUp kind="meals" />}
+                {hasMeals ? <MealsTab onOpenList={(id) => { setSelectedListId(id); setActiveTab('lists'); }} /> : <TabNotSetUp kind="meals" />}
               </div>
               <div className="h-20" />
             </>
           ) : activeTab === 'photos' ? (
             <>
               <div className="px-4 pb-8 pt-4">
+                {/* A wall can show paintings with no photo slideshow anywhere, so the card stands apart from the tab's own content. */}
+                <ArtNowCard />
                 {hasPhotos
                   ? <PhotosTab directory={initialData.photoDirectory} />
                   : <TabNotSetUp kind="photos" />}

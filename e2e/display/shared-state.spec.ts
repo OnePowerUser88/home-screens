@@ -7,12 +7,14 @@ import { writeSandboxFile } from '../helpers/sandbox';
 import { stubModuleData } from '../helpers/stubs';
 import {
   seedFixturePlugin,
+  pluginModule,
+  publishState,
+  waitForSdk,
   FIXTURE_PLUGIN_ID,
   FIXTURE_PLUGIN_TYPE,
   FIXTURE_STATE_KEY,
 } from '../helpers/fixture-plugin';
-import { UNKNOWN_VALUE_PLACEHOLDER } from '@/lib/shared-state-template';
-import { DEFAULT_MODULE_STYLE } from '@/types/config';
+import { NO_VALUE } from '@/lib/constants';
 import type { ModuleInstance, ModuleVisibility } from '@/types/config';
 
 /**
@@ -69,19 +71,6 @@ async function readHubSharedState(
   return body.entries?.[key]?.value ?? null;
 }
 
-function pluginModule(overrides: Partial<ModuleInstance> = {}): ModuleInstance {
-  return {
-    id: 'e2e-plugin-1',
-    type: FIXTURE_PLUGIN_TYPE,
-    position: { x: 0, y: 0 },
-    size: { w: 320, h: 200 },
-    zIndex: 1,
-    style: { ...DEFAULT_MODULE_STYLE },
-    config: { label: 'E2E PLUGIN' },
-    ...overrides,
-  } as ModuleInstance;
-}
-
 function conditioned(id: string, content: string, visibility: ModuleVisibility): ModuleInstance {
   return textModule(content, { id, visibility });
 }
@@ -92,24 +81,6 @@ function tokenText(id: string, content: string, templateVariables: boolean): Mod
     id,
     config: { content, templateVariables, alignment: 'center' },
   });
-}
-
-/** Wait until the host SDK is installed on `window` (PluginGlobals mount). */
-async function waitForSdk(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => typeof (window.__HS_SDK__ as { publishState?: unknown } | undefined)?.publishState === 'function',
-  );
-}
-
-/** Publish through the host SDK, exactly as a plugin would. `subKey` is namespaced to `plugin:e2e-fixture:`. */
-async function publishState(page: Page, subKey: string, value: string): Promise<void> {
-  await page.evaluate(
-    ([k, v]) => {
-      const sdk = window.__HS_SDK__ as unknown as { publishState(id: string, key: string, value: string): void };
-      sdk.publishState('e2e-fixture', k, v);
-    },
-    [subKey, value] as const,
-  );
 }
 
 /** Clear (tombstone) a key through the host SDK. */
@@ -261,7 +232,7 @@ test('a background-provider module publishes state and keeps running across scre
     conditions: [{ kind: 'state', sourceKey: FIXTURE_STATE_KEY, equals: 'on' }],
     whenUnknown: 'hide',
   };
-  const bgProvider = pluginModule({ id: 'bg-provider', backgroundProvider: true });
+  const bgProvider = pluginModule({}, { id: 'bg-provider', backgroundProvider: true });
 
   await putConfig(request, baseConfig({
     settings: { rotationIntervalMs: 2500 },
@@ -311,14 +282,14 @@ test('the Text module resolves state tokens, filters, and template variables, en
   // Plugin published flag=on → token resolves; {{time}} → HH:MM; unknown key → en dash.
   await expect(tokens).toContainText('flag=[on]');
   await expect(tokens).toContainText(/time=\[\d{2}:\d{2}\]/);
-  await expect(tokens).toContainText(`missing=[${UNKNOWN_VALUE_PLACEHOLDER}]`);
+  await expect(tokens).toContainText(`missing=[${NO_VALUE}]`);
 
   // Filters: an unpublished key with default: renders the fallback text; an
   // unrecognized filter renders the whole token literally (visible typo);
   // round on an unpublished key still falls back to the placeholder.
   await expect(tokens).toContainText('fb=[none]');
   await expect(tokens).toContainText('typo=[{plugin:e2e-fixture:missing|oops}]');
-  await expect(tokens).toContainText(`rounded=[${UNKNOWN_VALUE_PLACEHOLDER}]`);
+  await expect(tokens).toContainText(`rounded=[${NO_VALUE}]`);
 
   // A double-brace variable with templateVariables off is passed through untouched.
   await expect(page.locator('[data-module-id="literal"]')).toContainText('literal=[{{time}}]');
@@ -446,7 +417,7 @@ test('reloading with the plugin still installed preserves its shared-state keys 
  */
 test('the background-provider layer dedupes identical providers and skips disabled ones', async ({ page, request }) => {
   const bg = (id: string, label: string, extra: Partial<ModuleInstance> = {}) =>
-    pluginModule({ id, backgroundProvider: true, config: { label }, ...extra });
+    pluginModule({}, { id, backgroundProvider: true, config: { label }, ...extra });
 
   await renderOnDisplay(page, request, baseConfig({
     screens: [
@@ -614,7 +585,7 @@ test('the weather keys stay off the bus without a location', async ({ page, requ
   await expect(page.getByText('ANCHOR')).toBeVisible();
   // Nothing is fetched, so the key is unknown: the gate hides, the token
   // shows the unknown placeholder, and it stays that way.
-  await expect(page.getByText(`Chance ${UNKNOWN_VALUE_PLACEHOLDER}`)).toBeVisible();
+  await expect(page.getByText(`Chance ${NO_VALUE}`)).toBeVisible();
   await page.waitForTimeout(1_500);
   await expect(page.getByText('RAIN LIKELY')).toHaveCount(0);
 });
@@ -628,9 +599,9 @@ test('a screen conditioned on a plugin key leaves and rejoins the rotation live,
   };
   await putConfig(request, baseConfig({
     screens: [
-      makeScreen('a', 'A', [pluginModule({ id: 'plug-a' }), textModule('ALWAYS A')]),
+      makeScreen('a', 'A', [pluginModule({}, { id: 'plug-a' }), textModule('ALWAYS A')]),
       makeScreen('gated', 'Gated', [textModule('GATED SCREEN')], { visibility: gate }),
-      makeScreen('c', 'C', [pluginModule({ id: 'plug-c' }), textModule('ALWAYS C')]),
+      makeScreen('c', 'C', [pluginModule({}, { id: 'plug-c' }), textModule('ALWAYS C')]),
     ],
     settings: { rotationIntervalMs: 1500 },
   }));

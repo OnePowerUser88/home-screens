@@ -1,15 +1,18 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { readConfig } from '@/lib/config';
+import { hasEditorSession } from '@/lib/auth';
 import { cachedProxyRoute, errorResponse, SetupError } from '@/lib/api-utils';
+import { applyCalendarOverrides, renameSourceStatus } from '@/lib/calendar-overrides';
 import { compareEventStarts, householdDayStart } from '@/lib/calendar-utils';
 import { CALENDAR_FETCH_MAX_EVENTS, CALENDAR_MAX_WINDOW_MS, CALENDAR_REFRESH_MS, DEFAULT_CALENDAR_DAYS_AHEAD } from '@/lib/constants';
 import { fetchHolidayEvents } from '@/lib/holidays';
 import { budgetEvents, mergeSourceStatus, recordSourceStatus, withSavedEvents, type SourceFetchResult } from '@/lib/calendar-source-status';
-import type { CalendarEvent, CalendarSourceStatus, ICalSource, ICloudSource } from '@/types/config';
+import type { CalendarEvent, CalendarSettings, CalendarSourceStatus, ICalSource, ICloudSource } from '@/types/config';
+import { entryCalendarIds, stampEditable } from '@/lib/calendar-write';
 import { logger } from '@/lib/logger';
 import { googleCalendarTokenStore } from '@/lib/google-token-stores';
 import { CALENDAR_REVISION_HEADER, calendarRevision } from '@/lib/calendar-revision';
-import { googleCalendarIdList } from '@/lib/calendar-sources';
+import { googleAccountName, googleCalendarIdList } from '@/lib/calendar-sources';
 
 const log = logger('calendar');
 
@@ -44,6 +47,10 @@ interface CalendarParams {
   icloudKey: string;
   /** `calendarRevision()` when the request came in: a sign-in or disconnect starts a new cache entry. */
   revision: string;
+  /** Which calendars take new events; a change to it bumps the revision. */
+  eventEntry: CalendarSettings['eventEntry'];
+  /** The household's own names and colours; a change to them bumps the revision. */
+  calendarOverrides: CalendarSettings['calendarOverrides'];
 }
 
 const { GET: cachedGET, cache } = cachedProxyRoute<CalendarPayload, CalendarParams>({
@@ -64,16 +71,23 @@ const { GET: cachedGET, cache } = cachedProxyRoute<CalendarPayload, CalendarPara
       throw errorResponse(error, 'Failed to read config');
     }
 
+    const configuredIds = googleCalendarIdList(config.settings.calendar);
     const calendarIdsParam = searchParams.get('calendarIds');
-    const calendarIds = calendarIdsParam
-      ? calendarIdsParam.split(',').filter(Boolean)
-      : googleCalendarIdList(config.settings.calendar);
+    const requested = calendarIdsParam ? calendarIdsParam.split(',').filter(Boolean) : configuredIds;
+    // A wall reads only the calendars the household picked. Its key is on
+    // any device that loads /display, and the Google sign-in can see more
+    // than the family put on the wall (a parent's own calendars on the same
+    // account). The editor may preview a calendar ticked but not yet saved.
+    const calendarIds = (await hasEditorSession(request))
+      ? requested
+      : requested.filter((id) => configuredIds.includes(id));
 
     const icalSources = (config.settings.calendar.icalSources ?? []).filter(s => s.enabled);
     const icloudSources = (config.settings.calendar.icloudSources ?? []).filter(s => s.enabled);
     const holidayCountry = config.settings.calendar.holidayCountry;
     const hideDeclined = config.settings.calendar.hideDeclined ?? false;
     const daysAhead = config.settings.calendar.daysAhead ?? DEFAULT_CALENDAR_DAYS_AHEAD;
+    const calendarOverrides = config.settings.calendar.calendarOverrides;
 
     const timezone = config.settings.timezone;
 
@@ -113,11 +127,12 @@ const { GET: cachedGET, cache } = cachedProxyRoute<CalendarPayload, CalendarPara
     // before a sign-in kept being handed out for the rest of its TTL.
     const revision = calendarRevision();
 
-    return { calendarIds, icalSources, icloudSources, holidayCountry, hideDeclined, timeMin, timeMax, timezone, icalKey, icloudKey, revision };
+    const eventEntry = config.settings.calendar.eventEntry;
+    return { calendarIds, icalSources, icloudSources, holidayCountry, hideDeclined, timeMin, timeMax, timezone, icalKey, icloudKey, revision, eventEntry, calendarOverrides };
   },
   cacheKey: ({ calendarIds, icalKey, icloudKey, holidayCountry, hideDeclined, timeMin, timeMax, timezone, revision }) =>
     `g:${[...calendarIds].sort().join(',')};i:${icalKey};ic:${icloudKey};h:${holidayCountry ?? ''};hd:${hideDeclined};${timeMin}:${timeMax};tz:${timezone ?? ''};r:${revision}`,
-  execute: async ({ calendarIds, icalSources, icloudSources, holidayCountry, hideDeclined, timeMin, timeMax, timezone }) => {
+  execute: async ({ calendarIds, icalSources, icloudSources, holidayCountry, hideDeclined, timeMin, timeMax, timezone, eventEntry, calendarOverrides }) => {
     if (calendarIds.length === 0 && icalSources.length === 0 && icloudSources.length === 0 && !holidayCountry) {
       return NextResponse.json(
         { error: 'No calendars configured. Add a Google account, iCloud account, or ICS feed in editor settings.' },
@@ -161,13 +176,14 @@ const { GET: cachedGET, cache } = cachedProxyRoute<CalendarPayload, CalendarPara
         // Lazy, like the other families: a household without Google Calendar
         // never loads the Google client library.
         async () => (await import('@/lib/google-calendar')).fetchCalendarEvents(calendarIds, timeMin, timeMax, hideDeclined),
-        // The email local part stands in for the calendar name the API would
-        // have supplied, matching the editor's own fallback. A missing or
+        // A person's own calendar is named by the part of their address
+        // before the @, as the editor does; a calendar whose id is only a
+        // code gets no name here, never the code. A missing or
         // expired sign-in (SetupError) gets its own key so the display can
         // show the sign-in card instead of an outage badge.
         (error) => calendarIds.map((id): SourceFetchResult => ({
           id,
-          name: id.includes('@') ? id.split('@')[0] : undefined,
+          name: googleAccountName(id),
           ok: false,
           ...(error instanceof SetupError
             ? { error: 'Google Calendar needs to sign in again', messageKey: GOOGLE_NOT_SIGNED_IN }
@@ -223,24 +239,48 @@ const { GET: cachedGET, cache } = cachedProxyRoute<CalendarPayload, CalendarPara
       }
     }
 
-    const sourceStatus = mergeSourceStatus(sourceResults, Date.now());
+    const sourceStatus = renameSourceStatus(mergeSourceStatus(sourceResults, Date.now()), calendarOverrides);
     recordSourceStatus(sourceStatus);
 
-    const merged = [...google.events, ...ical.events, ...icloud.events, ...holidays.events]
-      .sort((a, b) => compareEventStarts(a.start, b.start, timezone));
+    // The household's own names and colours, applied once over the merged
+    // list rather than inside each source's fetch, which keeps the provider
+    // clients free of settings they have no other reason to know about. Not
+    // part of the cache key: a change bumps the calendar revision, which is.
+    const merged = applyCalendarOverrides(
+      [...google.events, ...ical.events, ...icloud.events, ...holidays.events],
+      calendarOverrides,
+    ).sort((a, b) => compareEventStarts(a.start, b.start, timezone));
     // The safety cap is deliberately not a user setting: a small "max
     // events" once scaled into the grid fetch and silently truncated month
     // grids to the nearest few days. Upcoming-first budgeting only when the
     // cap is exceeded — see budgetEvents for the three-bucket policy.
     const pauseWhileAsleep = calendarIds.length > 0 && (await googleCalendarTokenStore.getMode()) === 'hosted';
+    const editable = await editableCalendars(eventEntry, calendarIds, icloudSources.map((s) => s.id));
     return {
-      events: budgetEvents(merged, CALENDAR_FETCH_MAX_EVENTS, timezone),
+      events: stampEditable(budgetEvents(merged, CALENDAR_FETCH_MAX_EVENTS, timezone), editable),
       sourceStatus,
       ...(pauseWhileAsleep ? { pauseWhileAsleep: true as const } : {}),
     };
   },
   errorMessage: 'Failed to fetch calendar events',
 });
+
+/**
+ * Which calendars take changes from the phone and the wall right now: ticked
+ * for adding, shown, and for Google, signed in with the right to write.
+ */
+async function editableCalendars(
+  eventEntry: CalendarSettings['eventEntry'],
+  googleIds: readonly string[],
+  icloudIds: readonly string[],
+): Promise<(sourceId: string) => boolean> {
+  const ids = new Set(entryCalendarIds(eventEntry, [...googleIds, ...icloudIds]));
+  if (ids.size === 0) return () => false;
+  const google = new Set(googleIds);
+  const googleReady = [...ids].some((id) => google.has(id))
+    && (await (await import('@/lib/google-auth')).getGoogleEntryState(true)) === 'ready';
+  return (sourceId) => ids.has(sourceId) && (!google.has(sourceId) || googleReady);
+}
 
 /**
  * Every answer says which calendar revision it was read at, so a wall whose

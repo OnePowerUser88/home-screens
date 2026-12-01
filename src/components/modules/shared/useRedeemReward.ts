@@ -1,13 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FamilyMember } from '@/types/family';
 import type { RewardDefinition } from '@/lib/reward-data';
 import { displayFetch } from '@/lib/display-fetch';
 import { requestRedemption, type RedeemNumbers, type RedeemOutcome } from '@/lib/reward-rules';
 import { useTranslate } from '@/i18n';
+import { asksForCode } from '@/lib/grown-up-code';
+import { grownUpFetch, isGrownUpCancelled } from '@/lib/grown-up-client';
+import { useGrownUpStatus, useGrownUpUnlock } from '@/hooks/useGrownUp';
+import { CHORE_SHEET_IDLE_MS } from '@/lib/chore-constants';
+import type { WallSheetOptions } from './useWallSheet';
 
 const REDEEMED_BANNER_MS = 5000;
+
+/** How long "Spend your tickets?" waits with nobody touching it, as every chore chart sheet does. */
+export const REDEEM_IDLE_MS = CHORE_SHEET_IDLE_MS;
 
 export interface RedeemPending {
   reward: RewardDefinition;
@@ -37,13 +45,14 @@ interface UseRedeemRewardOptions {
  * The wall's words for each refusal. The hub's own sentence is never shown:
  * it is English on a wall set to any language, and written for developers.
  */
-const REFUSAL_KEYS: Record<Exclude<RedeemOutcome, 'redeemed'>, string> = {
-  alreadyGot: 'fullscreen-chore-chart.rewardsStore.errorAlreadyGot',
-  moved: 'fullscreen-chore-chart.rewardsStore.errorChanged',
-  notEnough: 'fullscreen-chore-chart.rewardsStore.errorNotEnough',
-  notOffered: 'fullscreen-chore-chart.rewardsStore.errorNotOffered',
-  removed: 'fullscreen-chore-chart.rewardsStore.errorRemoved',
-  failed: 'fullscreen-chore-chart.rewardsStore.errorGeneric',
+const REFUSAL_KEYS: Record<Exclude<RedeemOutcome, 'redeemed'>, readonly ['core' | 'modules', string]> = {
+  alreadyGot: ['modules', 'fullscreen-chore-chart.rewardsStore.errorAlreadyGot'],
+  moved: ['modules', 'fullscreen-chore-chart.rewardsStore.errorChanged'],
+  notEnough: ['modules', 'fullscreen-chore-chart.rewardsStore.errorNotEnough'],
+  // Said in the same words on the phone, so these two live in `core`.
+  notOffered: ['core', 'rewards.redeem.notOffered'],
+  removed: ['core', 'rewards.redeem.removed'],
+  failed: ['core', 'refusals.failed'],
 };
 
 /**
@@ -54,11 +63,17 @@ const REFUSAL_KEYS: Record<Exclude<RedeemOutcome, 'redeemed'>, string> = {
  */
 export function useRedeemReward({ enabled, onRedeemed }: UseRedeemRewardOptions) {
   const t = useTranslate('modules');
+  const tCore = useTranslate('core');
   const [pending, setPending] = useState<RedeemPending | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [redeemed, setRedeemed] = useState<RedeemedInfo | null>(null);
   const redeemedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Spending tickets may need the grown-up code: the confirm button says so
+  // before it is pressed, unless this wall is already unlocked.
+  const grownUpStatus = useGrownUpStatus(displayFetch, enabled);
+  const unlocked = useGrownUpUnlock() !== null;
+  const asksGrownUp = asksForCode(grownUpStatus, 'redeem') && !unlocked;
 
   useEffect(() => () => {
     if (redeemedTimerRef.current !== null) clearTimeout(redeemedTimerRef.current);
@@ -87,7 +102,8 @@ export function useRedeemReward({ enabled, onRedeemed }: UseRedeemRewardOptions)
     setBusy(true);
     setError(null);
     try {
-      const { outcome, numbers } = await requestRedemption(displayFetch, { rewardId: reward.id, memberId: member.id, expectedBalance: balance });
+      const why = tCore('grownUp.why.redeem', { count: reward.cost, member: member.name, reward: reward.name });
+      const { outcome, numbers } = await requestRedemption(grownUpFetch(displayFetch, why), { rewardId: reward.id, memberId: member.id, expectedBalance: balance });
       // The hub's numbers, whether it said yes or the tickets moved under the
       // sheet (another screen spent them): take them now rather than charge
       // a second time or wait for the next poll.
@@ -106,14 +122,22 @@ export function useRedeemReward({ enabled, onRedeemed }: UseRedeemRewardOptions)
         // When the tickets moved, the sheet quotes the hub's number from now
         // on, so a second Yes is judged on the real balance, not refused again.
         if (balance !== undefined && numbers?.balances) setPending({ reward, member, balance: numbers.balances[member.id] ?? 0 });
-        setError(t(REFUSAL_KEYS[outcome], { reward: reward.name }));
+        const [dictionary, key] = REFUSAL_KEYS[outcome];
+        setError((dictionary === 'core' ? tCore : t)(key, { reward: reward.name }));
       }
-    } catch {
-      setError(t('fullscreen-chore-chart.rewardsStore.errorOffline'));
+    } catch (err) {
+      // Nobody gave the grown-up code: the sheet stays, with nothing to report.
+      if (!isGrownUpCancelled(err)) setError(t('fullscreen-chore-chart.rewardsStore.errorOffline'));
     } finally {
       setBusy(false);
     }
-  }, [enabled, pending, busy, onRedeemed, t]);
+  }, [enabled, pending, busy, onRedeemed, t, tCore]);
 
-  return { pending, busy, error, redeemed, ask, cancel, confirm, dismissRedeemed };
+  // How "Spend your tickets?" closes, for both stores' sheets (`useWallSheet`):
+  // by itself after a spell with nobody touching it, so a wall with rotation
+  // off never keeps a question up for good, but never while the spend is on
+  // its way or the grown-up pad is up over it.
+  const sheet = useMemo<WallSheetOptions>(() => ({ onClose: cancel, autoCloseMs: REDEEM_IDLE_MS, paused: busy }), [cancel, busy]);
+
+  return { pending, busy, error, redeemed, asksGrownUp, ask, cancel, confirm, dismissRedeemed, sheet };
 }

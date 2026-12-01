@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { useTranslate } from '@/i18n';
 import { settingsHref } from '@/lib/settings-route';
 import DisplayCanvasCard from './DisplayCanvasCard';
+import TouchAllCard from '@/components/editor/settings/shared/TouchAllCard';
 import DisplayOverrideFields from './DisplayOverrideFields';
 import type { DisplayNode, ScreenConfiguration } from '@/types/config';
+import { defaultsPlaceText } from '@/components/editor/settings/useDefaultsPageHeader';
 
 interface DisplaySubtabProps {
   config: ScreenConfiguration;
@@ -30,9 +32,10 @@ const DEFAULTS_HREF = settingsHref({ kind: 'defaults', page: 'screen' });
  */
 export default function DisplaySubtab({ config, display }: DisplaySubtabProps) {
   const t = useTranslate('editor');
+  const tCore = useTranslate('core');
 
   // Resolve once per render — the banner and every OverrideRow share this label.
-  const DEFAULTS_LABEL = t('settings.perDisplayPage.display.defaultsLabel');
+  const DEFAULTS_LABEL = defaultsPlaceText(t, tCore, 'screen');
 
   return (
     <>
@@ -58,6 +61,8 @@ export default function DisplaySubtab({ config, display }: DisplaySubtabProps) {
           {t('settings.perDisplayPage.display.bannerPart4', { name: display.name })}
         </div>
       </div>
+
+      <TouchAllCard config={config} displayId={display.id} />
 
       <DisplayCanvasCard config={config} display={display} />
 

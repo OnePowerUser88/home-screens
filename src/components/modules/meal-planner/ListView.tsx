@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import type { MealPlannerConfig, MealSettings, SavedMeal, PlannedMeal, TimeFormat } from '@/types/config';
 import { TEXT_OPACITY, DIVIDER } from '@/lib/constants';
-import { SLOT_META, getLocalizedDayNames, resolveMealWithEntry, dateToDayIndex, formatMealTime, resolvePlannedMealTime } from '@/lib/meal-constants';
+import { SLOT_META, getLocalizedDayNames, resolveMealWithEntry, formatMealTime, resolvePlannedMealTime } from '@/lib/meal-constants';
 import { useFormattingLocale, useTranslate } from '@/i18n';
 import { MealTapTarget, type RecipeTapMode } from '../shared/MealTapTarget';
 import MealPicture, { mealHasPicture } from '@/components/meals/MealPicture';
@@ -16,6 +16,11 @@ import { mealTagLabel } from '@/lib/meal-dish-rules';
 import { WallScroller } from '../shared/WallScroller';
 import { smallWallScrollLook } from '../shared/wallScrollLook';
 import { withAlpha } from '@/lib/hex-color';
+import { FamilyMealStars } from '@/components/modules/shared/MealRatingWall';
+import { isoWeekday } from '@/lib/iso-date';
+import { DEFAULT_ACCENT_COLOR } from '@/lib/meal-constants';
+import { MealPlanPlus, useWallMealPick } from '../shared/WallMealPickSheet';
+import { wallRowPressProps } from '../shared/wallPress';
 
 /** Marks each day heading, the lines the scroll can stop at. */
 const DAY_HEADING_ATTR = 'data-list-day';
@@ -58,6 +63,7 @@ export function ListView({ config, settings, timeFormat, plan, savedMeals, weekD
   const showsToday = weekDates.includes(todayISO);
   const slots = settings.enabledSlots;
   const showEmoji = config.showEmoji ?? true;
+  const pick = useWallMealPick();
   // Each row names its meal ("Breakfast") in a column as wide as the longest
   // name, so the dishes line up; a list too narrow for that says "B".
   const [listRef, list] = useElementBox();
@@ -106,7 +112,7 @@ export function ListView({ config, settings, timeFormat, plan, savedMeals, weekD
       <div ref={listRef} className="flex flex-col">
       {weekDates.map((date) => {
         const isToday = date === todayISO;
-        const dayIdx = dateToDayIndex(date);
+        const dayIdx = isoWeekday(date);
         const meals = slots.map((slot) => {
           const { meal, planned, name, courses } = resolveMealWithEntry(date, slot, plan, savedMeals);
           return {
@@ -176,6 +182,7 @@ export function ListView({ config, settings, timeFormat, plan, savedMeals, weekD
                           <span className="truncate font-medium" style={{ fontSize: NAME_SIZE }}>
                             {name}
                           </span>
+                          <FamilyMealStars meal={meal} size={SMALL_SIZE} />
                           <MealCourseNames
                             courses={courses}
                             style={{ fontSize: SMALL_SIZE, opacity: TEXT_OPACITY.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
@@ -192,7 +199,7 @@ export function ListView({ config, settings, timeFormat, plan, savedMeals, weekD
                               fontVariantNumeric: 'tabular-nums',
                             }}
                           >
-                            {formatMealTime(time, timeFormat)}
+                            {formatMealTime(time, timeFormat, formattingLocale)}
                           </span>
                         )}
                         {showPrepTime && mealMinutes(meal) && (
@@ -204,7 +211,7 @@ export function ListView({ config, settings, timeFormat, plan, savedMeals, weekD
                             className="rounded-full py-px"
                             style={{ backgroundColor: DIVIDER.default, opacity: TEXT_OPACITY.secondary, paddingInline: '0.5em' }}
                           >
-                            {mealTagLabel(meal, tag)}
+                            {mealTagLabel(meal, tag, tCore)}
                           </span>
                         ))}
                       </div>
@@ -212,6 +219,19 @@ export function ListView({ config, settings, timeFormat, plan, savedMeals, weekD
                   );
                 })}
               </div>
+            ) : pick.canPlan(date) ? (
+              // A day the wall may plan: the line is a full touch row that opens the recipe book for that day.
+              <button
+                type="button"
+                {...wallRowPressProps}
+                data-testid="meal-list-plan"
+                onClick={() => pick.open(date)}
+                className={`${wallRowPressProps.className} flex items-center w-full pl-1 rounded`}
+                style={{ gap: '0.5em', minHeight: 44, border: 0, background: 'none', font: 'inherit', fontSize: SMALL_SIZE, fontWeight: 600, color: config.accentColor || DEFAULT_ACCENT_COLOR, cursor: 'pointer', textAlign: 'left' }}
+              >
+                <MealPlanPlus size={Math.max(22, fontSize * 1.3)} color={config.accentColor || DEFAULT_ACCENT_COLOR} />
+                {t('meal-planner.menu.pick.plan')}
+              </button>
             ) : (
               <p className="pl-1 italic" style={{ fontSize: SMALL_SIZE, opacity: TEXT_OPACITY.tertiary }}>
                 {t('meal-planner.noMealsPlanned')}
@@ -223,6 +243,7 @@ export function ListView({ config, settings, timeFormat, plan, savedMeals, weekD
       {/* Room after the last day, when the scroll needs it (set by `home`) */}
       <div ref={spacerRef} aria-hidden="true" className="shrink-0" />
       </div>
+      {pick.sheet}
     </WallScroller>
   );
 }

@@ -83,7 +83,7 @@ test('every built-in module type has an E2E fixture, and no fixture is stale', (
   expect(stale, `Fixtures reference unknown module types: ${stale.join(', ')}`).toEqual([]);
 
   // Guards against a silent registry shrink (e.g. a bad merge dropping types).
-  expect(builtin.length).toBe(46);
+  expect(builtin.length).toBe(47);
 });
 
 /**
@@ -485,8 +485,11 @@ const FIELD_DECISIONS: Record<string, FieldDecision> = {
   'affirmations.timeAware': 'not-observable',
   'affirmations.weatherAware': 'not-observable',
   'air-quality.refreshIntervalMs': 'timing-only',
+  'calendar.addEvents': 'covered-elsewhere', // calendar-events.spec.ts
   'calendar.eventTapDetails': 'covered-elsewhere', // interactive.spec.ts
   'calendar.eventTapStyle': 'covered-elsewhere', // interactive.spec.ts
+  'calendar.showOnePerson': 'covered-elsewhere', // calendar-wall-switch.spec.ts
+  'calendar.wallViews': 'covered-elsewhere', // calendar-wall-switch.spec.ts (the row on a tall card, none on a short one)
   'chore-chart.allowDisplayComplete': 'covered-elsewhere',
   'chore-chart.showStreaks': 'not-observable',
   'countdown.holidayCountry': 'not-observable',
@@ -495,9 +498,20 @@ const FIELD_DECISIONS: Record<string, FieldDecision> = {
   'dad-joke.refreshIntervalMs': 'timing-only',
   'display-control.allowRetargeting': 'covered-elsewhere',
   'display-control.defaultTarget': 'covered-elsewhere',
+  // All four describe the session a tap STARTS, not how the module's own box
+  // draws, so no render matrix can see them: display/quick-timer.spec.ts taps
+  // a preset and reads the session back, and checks fullScreen against the
+  // rotation content the takeover would have covered.
+  'quick-timer.timerView': 'covered-elsewhere',   // display/quick-timer.spec.ts
+  'quick-timer.timerSound': 'covered-elsewhere',  // display/quick-timer.spec.ts
+  'quick-timer.timerTarget': 'covered-elsewhere', // display/quick-timer.spec.ts
+  'quick-timer.fullScreen': 'covered-elsewhere',  // display/quick-timer.spec.ts
   'fullscreen-calendar.dimPastEvents': 'timing-only',
+  'fullscreen-calendar.addEvents': 'covered-elsewhere', // calendar-events.spec.ts
   'fullscreen-calendar.eventTapDetails': 'covered-elsewhere', // interactive.spec.ts
   'fullscreen-calendar.eventTapStyle': 'covered-elsewhere', // interactive.spec.ts
+  'fullscreen-calendar.showOnePerson': 'covered-elsewhere', // calendar-wall-switch.spec.ts (picker, one person, back after a minute)
+  'fullscreen-calendar.wallViews': 'covered-elsewhere', // calendar-wall-switch.spec.ts (switch, own view home, back after a minute)
   'fullscreen-calendar.weekCollapsePastDays': 'timing-only',
   'fullscreen-chore-chart.allowDisplayComplete': 'covered-elsewhere',
   'fullscreen-chore-chart.celebrationSound': 'not-observable', // a synthesized chime through the AudioContext; headless Chromium has no speaker to assert on
@@ -511,6 +525,7 @@ const FIELD_DECISIONS: Record<string, FieldDecision> = {
   'fullscreen-photo.count': 'fetch-only',
   'fullscreen-photo.intervalMs': 'timing-only',
   'fullscreen-photo.maxVideoDurationMs': 'timing-only',
+  'fullscreen-photo.refreshIntervalMs': 'timing-only',
   'fullscreen-photo.shuffle': 'not-observable',
   'history.refreshIntervalMs': 'timing-only',
   'history.rotationIntervalMs': 'timing-only',
@@ -519,14 +534,24 @@ const FIELD_DECISIONS: Record<string, FieldDecision> = {
   'iframe.refreshIntervalMs': 'timing-only',
   'meal-planner.interactive': 'covered-elsewhere', // meal-recipe-grocery.spec.ts (boxes on, and no boxes when off)
   'meal-planner.tapRecipeAction': 'covered-elsewhere',
+  'meal-planner.wallAdd': 'covered-elsewhere', // wall-list-add.spec.ts (adds to the picked list; no row without one)
+  'fullscreen-meal-planner.wallAdd': 'covered-elsewhere', // wall-list-add.spec.ts (the full-screen grocery view's Add button)
+  'meal-planner.wallPlan': 'covered-elsewhere', // wall-meal-plan.spec.ts (the plus on empty meals; nothing when off)
+  'fullscreen-meal-planner.wallPlan': 'covered-elsewhere', // wall-meal-plan.spec.ts (Put on the menu, the plus, nothing when off)
+  'todo.wallAdd': 'covered-elsewhere', // wall-list-add.spec.ts (type, Add, see it land, Undo)
+  'notes.wallDraw': 'covered-elsewhere', // wall-note-draw.spec.ts (draw, post, open large, Undo; no button when off)
+  'notes.wallWrite': 'covered-elsewhere', // wall-note-write.spec.ts (type, post, Undo; the Draw / Write switch with both on)
   // Needs a story to appear on a SECOND refresh after the first load; the stub answers the same body every time.
+  'multi-month.addEvents': 'covered-elsewhere', // calendar-events.spec.ts
   'news.showNewMarker': 'not-observable',
+  'fullscreen-news.showNewMarker': 'not-observable',
   'fullscreen-news.refreshIntervalMs': 'timing-only',
   'fullscreen-news.typographySize': 'style-only',
   // Pictures per refresh only rewrites the list URL; the stub answers the same list.
   'photo-slideshow.count': 'fetch-only',
   'photo-slideshow.maxVideoDurationMs': 'timing-only',
   'photo-slideshow.refreshIntervalMs': 'timing-only',
+  'photo-slideshow.shuffle': 'not-observable',
   'qr-code.hiddenNetwork': 'not-observable',
   // Force-advance cap; the timer behavior is covered by jsdom unit tests
   // (VideoLayer.test.tsx force-advance) — no stable E2E render marker exists.
@@ -626,6 +651,7 @@ const EXTRA_DISCRIMINATORS: Array<{ type: string; key: string; union?: string; m
   { type: 'icon', key: 'animation', union: 'IconAnimation' },
   { type: 'icon', key: 'style', union: 'IconStyle' },
   { type: 'fullscreen-photo', key: 'transition', union: 'FullscreenPhotoTransition' },
+  { type: 'photo-slideshow', key: 'transition', union: 'FullscreenPhotoTransition' },
   { type: 'fullscreen-weather', key: 'skyLayer', union: 'FullscreenWeatherSky' },
   { type: 'qr-code', key: 'mode', union: 'QRCodeMode' },
   { type: 'news', key: 'tapAction', union: 'NewsTapAction' },
@@ -677,14 +703,14 @@ const DISCRIMINATOR_UNION_DECISIONS: Record<string, string> = {
   FullscreenTypographySize: 'CSS type scale, not render modes; field-level row (2 sizes) suffices',
   GarbageFrequency: 'weekly/biweekly cadence; the biweekly variant row covers the non-default member',
   IconFlip: 'mirror transform of the same glyph, not a distinct render path; field-level row suffices',
-  RainMapStyle: 'two basemap tile sets; the standard variant row plus default dark covers both',
   FullscreenWeatherCard: 'the members of one ordered list, not render modes; the conditions-all-cards row draws every card and the conditions-no-<card> rows prove each one leaves',
-  FullscreenWeatherMapStyle: 'one basemap tile set on the Forecast view map card, filtered or not; the map-dark and map-light variant rows prove each filter lands on the base tiles, and standard is the same tile with no filter',
+  FullscreenWeatherMapStyle: 'one basemap tile set, filtered or not, shared by the Forecast view map card and the Rain Map; the forecast-map-dark and forecast-map-light rows and the rain-map map-style-light row prove each filter lands on the base tiles, and standard is the same tile with no filter',
   RecipeTapAction: 'tap behavior exercised in interactive.spec.ts, not a static render mode',
   ShapeArrowDirection: 'rotation transform of one arrow renderer; field-level row suffices',
   ShapeLineStyle: 'stroke dash pattern; field-level row (dashed) suffices',
   ShapeOrientation: 'axis transform of the same line renderer; field-level row (vertical) suffices',
   SlideshowMediaTypes: 'source-mix selection, not a render mode; the media-videos variant rows prove the video pipeline and photos is the default matrix render',
+  LivePhotoMotion: 'the live-photos-once-plays and live-photos-still-holds variant rows prove both ends of the union on both photo modules; twice and loop differ only in when the same element replays, which LivePhotoMotion.test.tsx drives with fake timers',
   StandingsGrouping: 'grouping strategies share the table renderer; field-level rows suffice',
   TextDecoration: 'CSS text-decoration values; field-level row suffices',
   TextRevealOnRotation: 'reveal animation flavors on the rotation feature; field-level row suffices',
@@ -1190,8 +1216,12 @@ const PUBLIC_ROUTES: Record<string, string> = {
   '/api/auth/login': 'the door: it is how a session is obtained.',
   '/api/auth/logout': 'clearing your own cookie needs no proof of who you are.',
   '/api/auth/status': 'answers only whether auth is switched on, which the login page needs before anyone can log in.',
+  '/api/backup/latest': 'the private download link a NAS task or home backup server fetches with no session. The 256-bit token from Settings is the proof, compared in constant time with wrong tries limited per address; it serves only a copy that already exists (keys inside always locked) and never builds one. The IP allowlist still applies.',
+  '/api/display/claim': 'a wall page with no cookie asking to be let in; it has nothing to prove itself with yet. The route lets in only what src/lib/display-admission.ts allows (the hub\'s own screen, an allowed network, an existing display\'s wall in the days after the update) and gives anything else a cookie that opens nothing until a grown-up clicks Let in. Rate limited per address.',
   '/api/chores': 'the /chores kid view and the wall read the chore list and tick chores with no session; KID_VIEW_POST_ROUTES in src/proxy.ts is what lets the tick through, and the handlers check the member and the date themselves.',
   '/api/chores/grab': 'the /chores kid view and the wall grab bonus chores with no session, exactly as they tick chores through /api/chores. It moves no tickets.',
+  '/api/grown-up-code': 'the wall, the kids\' chores page and the phone read whether a grown-up code is set, which jobs it guards and whether they would be asked, to label their buttons. It never carries the code. Setting, changing and removing the code are withAuth handlers on the same path.',
+  '/api/grown-up-code/unlock': 'checks the grown-up code from the wall, the kids\' chores page or an unsigned phone, none of which has a session; KID_VIEW_POST_ROUTES in src/proxy.ts lets it through. The code is the proof, and wrong tries are limited per address and for the whole hub.',
   '/api/health': 'the liveness probe: the upgrade pipeline and the display-only launcher ask it whether the hub booted, and a support thread asks for it first. Version, build, schema and uptime only, nothing about the household.',
   '/api/i18n/[locale]': 'ships the UI dictionaries. Every surface needs them before login, and they are the same strings for every household.',
   '/api/plugins/auth/callback': 'the OAuth redirect target. The provider sends the browser here with no session; the HMAC-signed state is what proves the exchange is ours.',
@@ -1203,7 +1233,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
 };
 
 /** Wrapper and guard identifiers that authenticate a handler. */
-const AUTH_GUARDS = ['withAuth', 'withDisplayAuth', 'withMediaTokenAuth', 'requireAdoptedDisplay', 'requireSession', 'requireDisplayAuth'];
+const AUTH_GUARDS = ['withAuth', 'withDisplayAuth', 'withMediaTokenAuth', 'requireAdoptedDisplay', 'adoptedDisplayFromQuery', 'requireSession', 'requireDisplayAuth'];
 
 const HTTP_METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 

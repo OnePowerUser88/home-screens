@@ -5,6 +5,7 @@ import { getInstalledPlugins } from '@/lib/plugins';
 import { sanitizePluginId, getPluginManifest } from '@/lib/plugin-utils';
 import { getPluginSecret } from '@/lib/plugin-secrets';
 import { auditProxyDenied } from '@/lib/audit';
+import { readBoundedBody } from '@/lib/guarded-fetch';
 import { isSafeExternalUrl, isSafeLocalOrExternalUrl } from '@/lib/url-safety';
 import {
   isAllowedDomain,
@@ -200,7 +201,7 @@ export const POST = withDisplayAuth<RouteContext>(async (request, ctx) => {
   const allowedDomains = manifest.allowedDomains ?? [];
   if (allowedDomains.length === 0) {
     return NextResponse.json(
-      { error: 'Plugin has no allowedDomains declared — proxy requests denied' },
+      { error: 'Plugin has no allowedDomains declared: proxy requests denied' },
       { status: 403 },
     );
   }
@@ -234,14 +235,20 @@ export const POST = withDisplayAuth<RouteContext>(async (request, ctx) => {
   // Resolve secret injections
   let upstreamUrl = body.url;
   const upstreamHeaders: Record<string, string> = { ...body.headers };
+  // What the proxy adds on the plugin's behalf, so a redirect to another site
+  // can go on without it (see followRedirectsWithValidation).
+  const secretHeaderNames: string[] = [];
+  let secretInQuery = false;
 
   if (body.secretInjections?.header) {
     const resolved = await resolveSecrets(safeId, body.secretInjections.header);
     Object.assign(upstreamHeaders, resolved);
+    secretHeaderNames.push(...Object.keys(resolved));
   }
 
   if (body.secretInjections?.query) {
     const resolved = await resolveSecrets(safeId, body.secretInjections.query);
+    secretInQuery = Object.keys(resolved).length > 0;
     const url = new URL(upstreamUrl);
     for (const [key, value] of Object.entries(resolved)) {
       url.searchParams.set(key, value);
@@ -329,8 +336,11 @@ export const POST = withDisplayAuth<RouteContext>(async (request, ctx) => {
       url = injectToken(injectSpec, url, headers, accessToken);
       injected = true;
     }
+    const tokenInHeader = injected && injectSpec?.placement === 'header';
     const followed = await followRedirectsWithValidation({
       pluginId: safeId, url, method, payload, headers, allowedDomains, allowLan, safeCheck,
+      injectedHeaders: tokenInHeader ? [...secretHeaderNames, 'Authorization'] : secretHeaderNames,
+      injectedQuery: secretInQuery || (injected && !tokenInHeader),
     });
     return { followed, injected };
   }
@@ -366,17 +376,10 @@ export const POST = withDisplayAuth<RouteContext>(async (request, ctx) => {
   if (!followed.ok) return followed.error;
   const upstreamRes = followed.response;
 
-  // Enforce response size limit
-  const contentLength = upstreamRes.headers.get('content-length');
-  if (contentLength && parseInt(contentLength, 10) > MAX_RESPONSE_SIZE) {
-    return NextResponse.json(
-      { error: 'Upstream response too large (max 5MB)' },
-      { status: 502 },
-    );
-  }
-
-  const rawBuffer = await upstreamRes.arrayBuffer();
-  if (rawBuffer.byteLength > MAX_RESPONSE_SIZE) {
+  // Enforce the response size limit while reading, so an answer with no
+  // declared length is dropped at the cap instead of being held whole.
+  const rawBuffer = await readBoundedBody(upstreamRes, MAX_RESPONSE_SIZE);
+  if (!rawBuffer) {
     return NextResponse.json(
       { error: 'Upstream response too large (max 5MB)' },
       { status: 502 },

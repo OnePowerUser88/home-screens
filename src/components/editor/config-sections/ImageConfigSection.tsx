@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { uploadLibraryFiles } from '@/lib/library-client';
+import { uploadLibraryFiles, uploadFailureText } from '@/lib/library-client';
+import { LIBRARY_PICKER_ACCEPT } from '@/lib/media-formats';
 import { useModuleConfig } from '@/hooks/useModuleConfig';
 import LabeledInput from '@/components/ui/LabeledInput';
 import LabeledSelect from '@/components/ui/LabeledSelect';
@@ -10,14 +11,12 @@ import PicturePicker from '@/components/editor/picture-picker/PicturePicker';
 import { tileThumbnailUrl } from '@/lib/media-paths';
 import { useTranslate } from '@/i18n';
 import type { ModuleInstance } from '@/types/config';
+import { useObjectFitOptions } from './option-hooks';
 
 export function ImageConfigSection({ mod, screenId }: { mod: ModuleInstance; screenId: string }) {
   const t = useTranslate('editor');
-  const OBJECT_FIT_OPTIONS = [
-    { value: 'cover', label: t('common.objectFitCover') },
-    { value: 'contain', label: t('common.objectFitContain') },
-    { value: 'fill', label: t('common.objectFitFill') },
-  ] as const;
+  const tCore = useTranslate('core');
+  const OBJECT_FIT_OPTIONS = useObjectFitOptions();
 
   const { config: c, set } = useModuleConfig<{ src?: string; objectFit?: string; alt?: string }>(mod, screenId);
   const [tab, setTab] = useState<'url' | 'library'>(() => {
@@ -36,9 +35,9 @@ export function ImageConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
     if (!file) return;
     setUploading(true);
     setUploadError(null);
-    const { uploaded, error } = await uploadLibraryFiles([file], '');
+    const { uploaded, errors: [error] } = await uploadLibraryFiles([file], '');
     if (uploaded[0]) set({ src: uploaded[0] });
-    else if (error) setUploadError(error.message ?? t('configSections.image.uploadFailed'));
+    else if (error) setUploadError(uploadFailureText(error, tCore, tCore('errors.uploadFailed')));
     setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -63,7 +62,7 @@ export function ImageConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
               tab === 'library' ? 'bg-hs-hover text-hs-text-primary' : 'text-hs-text-muted hover:text-hs-text-secondary'
             }`}
           >
-            {t('configSections.image.tabLibrary')}
+            {tCore('settingsPages.media')}
           </button>
         </div>
       </div>
@@ -81,7 +80,7 @@ export function ImageConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
             <Button size="sm" onClick={() => setShowBrowser(true)} className="flex-1">
               {t('configSections.image.browseLibrary')}
             </Button>
-            <input ref={fileInputRef} type="file" accept="image/*" onChange={handleQuickUpload} className="hidden" />
+            <input ref={fileInputRef} type="file" accept={LIBRARY_PICKER_ACCEPT.image} onChange={handleQuickUpload} className="hidden" />
             <Button size="sm" onClick={() => fileInputRef.current?.click()} disabled={uploading} className="flex-1">
               {uploading ? t('configSections.image.uploading') : t('configSections.image.uploadImage')}
             </Button>

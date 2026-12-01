@@ -6,8 +6,8 @@ import type { Note } from '@/types/notes';
 import { DIVIDER, ink } from '@/lib/constants';
 import { sortByTime } from '@/lib/notes-rules';
 import { AuthorBubble } from './AuthorBubble';
-import { useFitCount } from './useFitCount';
-import { DANGER_INK, MORE_LINE_EM, MoreLine, WarnGlyph, authorOf, type NoteAuthor, type NotesContext } from './shared';
+import { useFitCount } from './../shared/useFitCount';
+import { DANGER_INK, MORE_LINE_EM, MoreLine, WarnGlyph, authorOf, type NoteAuthor, type NotesContext, NoteLine } from './shared';
 
 interface PersonRow {
   author: NoteAuthor;
@@ -34,7 +34,7 @@ function personRows(all: readonly Note[], roster: readonly FamilyMember[], ctx: 
   }
   const rows: PersonRow[] = roster.map((member) => {
     const theirs = byAuthor.get(member.id) ?? [];
-    return { author: { id: member.id, name: member.name, color: member.color }, newest: theirs[0] ?? null, count: theirs.length };
+    return { author: authorOf({ authorId: member.id }, ctx.members, ctx.t), newest: theirs[0] ?? null, count: theirs.length };
   });
   if (someone.length > 0) {
     rows.push({ author: authorOf({}, ctx.members, ctx.t), newest: someone[0], count: someone.length });
@@ -50,7 +50,7 @@ function personRows(all: readonly Note[], roster: readonly FamilyMember[], ctx: 
 export function ByPersonView({ ctx, all, roster }: { ctx: NotesContext; all: Note[]; roster: readonly FamilyMember[] }) {
   const rows = personRows(all, roster, ctx);
   const listRef = useRef<HTMLUListElement>(null);
-  const key = rows.map((r) => `${r.author.id}:${r.newest?.id ?? ''}:${r.newest?.text.length ?? 0}:${r.count}`).join('|') + `#${ctx.fontPx}`;
+  const key = rows.map((r) => `${r.author.id}:${r.newest?.id ?? ''}:${r.newest?.text.length ?? 0}${r.newest?.drawing ? 'd' : ''}:${r.count}`).join('|') + `#${ctx.fontPx}`;
   const visible = useFitCount(listRef, key, ctx.fontPx * MORE_LINE_EM);
   const drawn = visible === null ? rows : rows.slice(0, visible);
   return (
@@ -71,12 +71,13 @@ export function ByPersonView({ ctx, all, roster }: { ctx: NotesContext; all: Not
               {row.newest ? (
                 <span
                   data-testid="notes-note"
+                  data-note={row.newest.id}
                   data-important={imp ? '' : undefined}
                   className="flex items-center flex-1 min-w-0"
                   style={{ gap: '0.3em', fontSize: '0.8em', color: imp ? DANGER_INK : ink(0.85) }}
                 >
                   {imp && <WarnGlyph />}
-                  <span className="truncate">{row.newest.text}</span>
+                  <span className="truncate"><NoteLine note={row.newest} t={ctx.t} /></span>
                 </span>
               ) : (
                 <span className="truncate flex-1 min-w-0" style={{ fontSize: '0.8em', color: ink(0.35) }}>{ctx.t('notes.noNotes')}</span>
@@ -93,7 +94,7 @@ export function ByPersonView({ ctx, all, roster }: { ctx: NotesContext; all: Not
           );
         })}
       </ul>
-      <MoreLine n={rows.length - drawn.length} t={ctx.t} />
+      <MoreLine n={rows.length - drawn.length} ctx={ctx} />
     </>
   );
 }

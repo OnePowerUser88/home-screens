@@ -5,9 +5,8 @@ import { formatEventTime } from '@/lib/calendar-utils';
 import type { TranslateFn } from '@/i18n';
 import type { CalendarFetchStatus, CalendarSourceStatus, TimeFormat } from '@/types/config';
 import { householdTimeFormat } from '@/lib/clock-time';
-
-/** Per-source `messageKey` the calendar route emits for a missing or expired Google sign-in. */
-export const GOOGLE_NOT_SIGNED_IN_KEY = 'googleNotSignedIn';
+import { settingsPlaceText } from '@/lib/settings-route';
+import { needsGoogleSignIn } from '@/lib/calendar-trouble';
 
 /** A refresh that has been failing this long gets the loud badge and the tinted card edge. */
 export const LOUD_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -97,17 +96,19 @@ export function calendarStatusView(opts: {
   now: Date;
   today: Date;
   t: TranslateFn;
+  /** Reads `core`, for the settings page the setup card points at. */
+  tCore: TranslateFn;
 }): CalendarStatusView {
   const { calendarStatus, failingSources, t } = opts;
+  const place = settingsPlaceText(opts.tCore, 'calendar');
   const since = (fetchedAt: number) => formatSince(fetchedAt, opts);
   const setupCard = (setup: CalendarSetupNeed): CalendarStatusView => (setup === 'noSources'
-    ? { kind: 'setup', setup, title: t('calendar.noSourcesYet'), hint: t('calendar.noSourcesYetHint') }
-    : { kind: 'setup', setup, title: t('calendar.signInAgain'), hint: t('calendar.signInAgainHint') });
+    ? { kind: 'setup', setup, title: t('calendar.noSourcesYet'), hint: t('calendar.noSourcesYetHint', { place }) }
+    : { kind: 'setup', setup, title: t('calendar.signInAgain'), hint: t('calendar.signInAgainHint', { place }) });
 
   if (opts.calendarSetup === 'noSources') return setupCard('noSources');
 
-  const needsSignIn = failingSources.length > 0
-    && failingSources.every((s) => s.messageKey === GOOGLE_NOT_SIGNED_IN_KEY);
+  const needsSignIn = needsGoogleSignIn(failingSources);
   if (needsSignIn && !opts.hasLiveSource) return setupCard('signIn');
 
   if (opts.calendarLoading) return { kind: 'loading' };
@@ -144,7 +145,7 @@ export function calendarStatusView(opts: {
 /**
  * Shared derivation of the per-source failure presentation both calendar
  * modules render: which sources are failing (honoring the module's source
- * filter — a filtered-out source's outage is not this module's problem),
+ * filter: a filtered-out source's outage is not this module's problem),
  * whether any source it uses is still updating, and the id set for legend
  * rings and row "saved" suffixes.
  */

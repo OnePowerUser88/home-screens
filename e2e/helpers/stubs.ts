@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { readFileSync } from 'fs';
 import path from 'path';
+import { PNG_1X1 } from './library';
 
 /**
  * Network stubbing for display-module data. All module data is fetched
@@ -15,11 +16,8 @@ import path from 'path';
 
 const FIXTURE_DIR = path.resolve(__dirname, '..', 'fixtures', 'module-data');
 
-/** 1×1 transparent PNG for radar tile stubs. */
-const TILE_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-  'base64',
-);
+/** The picture every radar tile stub answers with. */
+const TILE_PNG = PNG_1X1;
 
 function fixture(name: string): unknown {
   return JSON.parse(readFileSync(path.join(FIXTURE_DIR, `${name}.json`), 'utf8'));
@@ -71,7 +69,7 @@ const STUBS: Record<string, { glob: string; file: string }> = {
  */
 const PHOTO_MEDIA_STUBS: Record<string, { key: string; file: string }> = {
   library: { key: 'backgrounds', file: 'backgrounds' },
-  // Real Immich and iCloud lists carry hub serve URLs and Apple CDN URLs;
+  // Real Immich and iCloud lists carry hub serve URLs;
   // data: URLs keep the render fully offline under blockExternal.
   immich: { key: 'immich', file: 'backgrounds' },
   icloud: { key: 'icloud', file: 'backgrounds' },
@@ -79,6 +77,7 @@ const PHOTO_MEDIA_STUBS: Record<string, { key: string; file: string }> = {
   // Unsplash items carry the photographer, which the slideshow credits.
   unsplash: { key: 'unsplash', file: 'unsplash' },
   nasa: { key: 'nasa', file: 'nasa' },
+  art: { key: 'art', file: 'art' },
 };
 
 type Override =
@@ -95,6 +94,13 @@ export interface StubOptions {
    * are collected in the returned handle's `externalHits`.
    */
   blockExternal?: boolean;
+  /**
+   * Answer `/api/calendar` the way the hub does: only the events inside the
+   * window the display asked for (`timeMin` / `timeMax`, or today through the
+   * next seven days when it sent none). Off, the stub hands back every event
+   * whatever was asked, which hides a view drawing days nobody fetched.
+   */
+  calendarWindow?: boolean;
 }
 
 export interface StubHandle {
@@ -118,7 +124,7 @@ function isAppHost(url: string): boolean {
 }
 
 export async function stubModuleData(page: Page, opts: StubOptions = {}): Promise<StubHandle> {
-  const { overrides = {}, blockExternal = true } = opts;
+  const { overrides = {}, blockExternal = true, calendarWindow = false } = opts;
   const handle: StubHandle = { externalHits: [] };
   radarTileUrls = [];
 
@@ -148,7 +154,8 @@ export async function stubModuleData(page: Page, opts: StubOptions = {}): Promis
           body: JSON.stringify(override.body ?? {}),
         });
       }
-      const body = override !== undefined ? override : fixture(file);
+      const whole = override !== undefined ? override : fixture(file);
+      const body = key === 'calendar' && calendarWindow ? insideCalendarWindow(whole, route.request().url()) : whole;
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -161,6 +168,8 @@ export async function stubModuleData(page: Page, opts: StubOptions = {}): Promis
     const kind = new URL(route.request().url()).searchParams.get('kind') ?? 'library';
     const stub = PHOTO_MEDIA_STUBS[kind];
     if (!stub) return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"Unknown photo source"}' });
+    const info = new URL(route.request().url()).searchParams.get('info');
+    if (info === 'count') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 3200 }) });
     const override = overrides[stub.key];
     if (override !== undefined && isStatusOverride(override)) {
       return route.fulfill({ status: override.status, contentType: 'application/json', body: JSON.stringify(override.body ?? {}) });
@@ -180,6 +189,34 @@ export async function stubModuleData(page: Page, opts: StubOptions = {}): Promis
   });
 
   return handle;
+}
+
+/**
+ * The hub's own window rule for `/api/calendar`: an event is sent when it
+ * overlaps `timeMin` to `timeMax`; with no `timeMin` the window opens at the
+ * start of today, and with no `timeMax` it closes seven days after today
+ * (the fixtures' `daysAhead`). Handles both answers the route gives, a bare
+ * list and `{ events }`.
+ */
+function insideCalendarWindow(body: unknown, url: string): unknown {
+  const params = new URL(url).searchParams;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const at = (name: string, fallback: number) => {
+    const ms = Date.parse(params.get(name) ?? '');
+    return Number.isFinite(ms) ? ms : fallback;
+  };
+  const min = at('timeMin', today.getTime());
+  const max = at('timeMax', today.getTime() + 8 * 86_400_000);
+  const inside = (events: unknown[]) => events.filter((e) => {
+    const { start, end } = e as { start: string; end: string };
+    return Date.parse(end) > min && Date.parse(start) < max;
+  });
+  if (Array.isArray(body)) return inside(body);
+  if (body && typeof body === 'object' && Array.isArray((body as { events?: unknown }).events)) {
+    return { ...(body as object), events: inside((body as { events: unknown[] }).events) };
+  }
+  return body;
 }
 
 function isStatusOverride(o: Override): o is { status: number; body?: unknown } {

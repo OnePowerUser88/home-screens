@@ -1,17 +1,29 @@
 'use client';
 
 import React from 'react';
+import { Lock } from 'lucide-react';
 import type { RewardDefinition } from '@/lib/reward-data';
+import { redeemGoalEffect, ticketsAfterRedeeming } from '@/lib/reward-rules';
 import ChoreIcon from '@/components/modules/chore-chart/ChoreIcon';
 import { useTranslate } from '@/i18n';
+import { WallButton } from '@/components/modules/shared/WallButton';
+import { WallNotice } from '@/components/modules/shared/WallNotice';
+import { useWallSheet, type WallSheetOptions } from '@/components/modules/shared/useWallSheet';
 
 interface RedeemConfirmProps {
   reward: RewardDefinition;
   memberName: string;
+  /** The person's tickets before the spend. */
+  balance: number;
+  /** What they are saving for, when the chart shows it. */
+  goal?: RewardDefinition | null;
   error?: string | null;
   busy?: boolean;
+  /** Spending needs the grown-up code: the yes says so, with a lock, before it is pressed. */
+  asksGrownUp?: boolean;
   onConfirm: () => void;
-  onCancel: () => void;
+  /** Closing it (Cancel, a scrim tap, nobody touching it), from `useRedeemReward`. */
+  sheet: WallSheetOptions;
   k: number;
   t: number;
   d: number;
@@ -21,10 +33,16 @@ interface RedeemConfirmProps {
 /**
  * "Spend your tickets?" sheet. Sized like the cards behind it (t for text,
  * k for tap targets) so it reads from where the kid is standing, not like a
- * phone dialog dropped on a wall.
+ * phone dialog dropped on a wall. It holds the screen while it is up, goes
+ * away by itself with nobody touching it, and a scrim tap within a double tap
+ * of opening is the tap that opened it.
  */
-export default function RedeemConfirm({ reward, memberName, error, busy, onConfirm, onCancel, k, t, d, onAccent }: RedeemConfirmProps) {
+export default function RedeemConfirm({ reward, memberName, balance, goal = null, error, busy, asksGrownUp = false, onConfirm, sheet, k, t, d, onAccent }: RedeemConfirmProps) {
+  const { touched, settled } = useWallSheet(sheet);
   const tr = useTranslate('modules');
+  const trCore = useTranslate('core');
+  const left = ticketsAfterRedeeming(balance, reward);
+  const goalEffect = redeemGoalEffect(balance, reward, goal);
   const buttonText = 26 * t;
   const buttonHeight = Math.max(60 * k, buttonText * 1.2 + 20 * k);
 
@@ -45,7 +63,8 @@ export default function RedeemConfirm({ reward, memberName, error, busy, onConfi
   return (
     <div
       data-testid="fcc-redeem-confirm"
-      onClick={onCancel}
+      onClick={settled(sheet.onClose)}
+      onPointerDown={touched}
       style={{
         position: 'absolute',
         inset: 0,
@@ -86,17 +105,29 @@ export default function RedeemConfirm({ reward, memberName, error, busy, onConfi
 
         <div style={{ fontSize: 26 * t, fontWeight: 500, color: 'var(--fcc-text-2)', lineHeight: 1.35 }}>
           {tr('fullscreen-chore-chart.rewardsStore.confirmBody', { member: memberName, reward: reward.name, count: reward.cost })}
+          {' '}
+          <span data-testid="fcc-redeem-left">{tr('fullscreen-chore-chart.rewardsStore.confirmLeft', { member: memberName, count: left })}</span>
         </div>
 
-        {error && (
-          <div style={{ fontSize: 22 * t, color: '#ef4444', fontWeight: 600 }}>
-            {error}
+        {/* What the spend does to the thing they are saving for; nothing when the goal stays in reach. */}
+        {goalEffect && goal && (
+          <div data-testid="fcc-redeem-goal" style={{ fontSize: 22 * t, fontWeight: 600, color: 'var(--fcc-accent)', lineHeight: 1.35 }}>
+            {goalEffect.kind === 'clears'
+              ? tr('fullscreen-chore-chart.rewardsStore.confirmGoalClears', { name: memberName })
+              : tr('fullscreen-chore-chart.rewardsStore.confirmGoalFurther', { goal: goal.name, count: goalEffect.stillNeeded })}
           </div>
         )}
 
+        {/* The notice's 26-unit text lands at the sheet's 22 px small text. */}
+        {error && (
+          <WallNotice tone="error" P={(n) => (n * 22 * t) / 26} surface="var(--fcc-surface)" text="var(--fcc-text)" testId="fcc-redeem-error">
+            {error}
+          </WallNotice>
+        )}
+
         <div style={{ display: 'flex', gap: 16 * k * d, marginTop: 8 * k * d, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button
-            onClick={onCancel}
+          <WallButton
+            onClick={sheet.onClose}
             style={{
               ...buttonBase,
               color: 'var(--fcc-text)',
@@ -105,9 +136,9 @@ export default function RedeemConfirm({ reward, memberName, error, busy, onConfi
             }}
           >
             {tr('fullscreen-chore-chart.rewardsStore.confirmCancel')}
-          </button>
+          </WallButton>
 
-          <button
+          <WallButton
             onClick={onConfirm}
             disabled={busy}
             style={{
@@ -118,8 +149,10 @@ export default function RedeemConfirm({ reward, memberName, error, busy, onConfi
               opacity: busy ? 0.7 : 1,
             }}
           >
-            {tr('fullscreen-chore-chart.rewardsStore.confirmYes')}
-          </button>
+            {asksGrownUp
+              ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4em' }}><Lock size="1em" strokeWidth={2.6} aria-hidden="true" />{trCore('grownUp.ask')}</span>
+              : tr('fullscreen-chore-chart.rewardsStore.confirmYes')}
+          </WallButton>
         </div>
       </div>
     </div>

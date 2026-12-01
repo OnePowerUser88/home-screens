@@ -14,6 +14,10 @@ import { v15ToV16 } from './v15-to-v16';
 import { v16ToV17 } from './v16-to-v17';
 import { v17ToV18 } from './v17-to-v18';
 import { v18ToV19 } from './v18-to-v19';
+import { v19ToV20 } from './v19-to-v20';
+import { v20ToV21 } from './v20-to-v21';
+import { v21ToV22 } from './v21-to-v22';
+import { v22ToV23 } from './v22-to-v23';
 
 interface Migration {
   version: number;
@@ -114,6 +118,18 @@ const migrations: Migration[] = [
   v17ToV18,
   // Migration 019: open buttons on modules; screens that show only when opened.
   v18ToV19,
+  // Migration 020: the full-screen calendar's week numbers and location
+  // switches stop belonging to one view each.
+  v19ToV20,
+  // Migration 021: a full-screen news front page of several feeds keeps its
+  // heading as a title of its own.
+  v20ToV21,
+  // Migration 022: the screensaver's Off choice, which looked and behaved
+  // exactly like Blank, is written down as Blank.
+  v21ToV22,
+  // Migration 023: card and screen conditions with no key picked, which hid
+  // the card or screen until a key was chosen, are removed.
+  v22ToV23,
 ];
 
 /** @internal Get all migrations sorted by version */

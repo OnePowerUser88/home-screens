@@ -3,19 +3,20 @@ import ical from 'node-ical';
 import type { VEvent } from 'node-ical';
 import type { ICalSource } from '@/types/config';
 import type { CalendarEvent } from '@/types/config';
-import { fetchWithTimeout } from '@/lib/api-utils';
 import { CALENDAR_MAX_WINDOW_MS } from '@/lib/constants';
 import { compareEventStarts, householdDayStart, parseEventInstant } from '@/lib/calendar-utils';
 import { eventOverlapsWindow, settleSourceFetches, type SourceFetchResult } from '@/lib/calendar-source-status';
 import { normalizeIcsTimezones } from '@/lib/ics-timezones';
-import { isoDateInTZ } from '@/lib/timezone';
-import { isSafeExternalUrl, isSafeLocalOrExternalUrl } from '@/lib/url-safety';
+import { isoDateInTZ, localISODate } from '@/lib/timezone';
+import { fetchWithAllowedRedirects } from '@/lib/guarded-fetch';
 import { logger } from '@/lib/logger';
 
 const log = logger('ical');
 
 const FETCH_TIMEOUT_MS = 15_000;
 const MAX_REDIRECTS = 5;
+/** Tries after the first, per hop, on a timeout or a 5xx. */
+const FETCH_RETRIES = 2;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 /** Extract the string value from a node-ical ParameterValue (string | {val, params}). */
@@ -23,14 +24,6 @@ function paramValue(v: unknown): string {
   if (typeof v === 'string') return v;
   if (v && typeof v === 'object' && 'val' in v) return String((v as { val: unknown }).val);
   return '';
-}
-
-/** Format a Date as YYYY-MM-DD (local, not UTC — avoids timezone shift for all-day events). */
-function toDateString(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
 }
 
 /** The slice of a source the ICS parser needs to label events (shared with the CalDAV path). */
@@ -84,9 +77,12 @@ export function parseICSEvents(
         excludeExdates: true,
         expandOngoing: true,
       });
+      const onlyMonth = yearlyRuleStartMonth(vevent);
 
       for (const instance of instances) {
-        const ev = instanceToCalendarEvent(instance.event, instance.start, instance.end, instance.isFullDay, source);
+        if (onlyMonth && !instance.isOverride && wallDate(instance.start, vevent).slice(5, 7) !== onlyMonth) continue;
+        const [start, end, isAllDay] = changedDayOwnBounds(instance) ?? [instance.start, instance.end, instance.isFullDay];
+        const ev = instanceToCalendarEvent(instance.event, start, end, isAllDay, source);
         if (ev) events.push(ev);
       }
     } else {
@@ -103,7 +99,7 @@ export function parseICSEvents(
       // all-day event otherwise ends at 7 pm and drops out of an evening
       // fetch while it is still today at home.
       const [overlapStart, overlapEnd] = isAllDay
-        ? [parseEventInstant(toDateString(evStart), timezone), parseEventInstant(toDateString(evEnd), timezone)]
+        ? [parseEventInstant(localISODate(evStart), timezone), parseEventInstant(localISODate(evEnd), timezone)]
         : [evStart, evEnd];
       if (overlapEnd > from && overlapStart < to) {
         const ev = instanceToCalendarEvent(vevent, evStart, evEnd, isAllDay, source);
@@ -131,9 +127,8 @@ type FeedDownload =
 /**
  * Download one ICS feed. Never rejects on a bad feed: an unusable link, an
  * HTTP error, or a document that is not a calendar becomes a failing outcome
- * with plain-language wording (and an i18n `messageKey`). Network failures
- * inside `fetchWithTimeout` still reject; callers map those to
- * `linkUnreachable`. With `validators`, a host that still has the same
+ * with plain-language wording (and an i18n `messageKey`), and so does a host
+ * that cannot be reached. With `validators`, a host that still has the same
  * document answers 304 and nothing is downloaded.
  *
  * Links that point into the home network are refused unless the source has
@@ -165,62 +160,52 @@ async function downloadFeed(source: ICalSource, validators?: FeedValidators): Pr
   // at the router, the hub itself, or a cloud metadata address. Public links
   // go through the strict check; a household that runs its own calendar server
   // turns on "Home network" for that one feed to reach a private address.
-  // Redirects are followed by hand so every hop is checked the same way:
-  // letting fetch follow them would let an allowed public host send us to
-  // http://169.254.169.254/ or http://192.168.1.1/ and have us fetch it.
-  const isSafe = (url: string) =>
-    source.homeNetwork === true ? isSafeLocalOrExternalUrl(url) : isSafeExternalUrl(url);
-
-  const blocked = () => {
-    log.warn(`Refused to fetch the link for source "${source.name}" (${source.id})`);
-    return fail("That link can't be used. Check it and try again.", 'linkBlocked');
-  };
-
-  if (!(await isSafe(fetchUrl))) return blocked();
-
+  // The shared fetch follows redirects by hand so every hop is checked the
+  // same way, and stops reading at the cap so a link to something huge
+  // cannot fill the hub's memory.
   const headers: Record<string, string> = {};
   if (validators?.etag) headers['If-None-Match'] = validators.etag;
   if (validators?.lastModified) headers['If-Modified-Since'] = validators.lastModified;
 
-  let current = fetchUrl;
-  let res!: Response;
-  for (let hop = 0; ; hop++) {
-    res = await fetchWithTimeout(current, { timeout: FETCH_TIMEOUT_MS, redirect: 'manual', headers });
-    if (res.status === 304 && validators) return { kind: 'not-modified' };
-    if (res.status < 300 || res.status >= 400) break;
-    const location = res.headers.get('location');
-    if (!location) break;
-    if (hop === MAX_REDIRECTS) {
-      log.warn(`Too many redirects for source "${source.name}" (${source.id})`);
-      return fail('Could not reach the link', 'linkUnreachable');
+  const result = await fetchWithAllowedRedirects(fetchUrl, {
+    allowHosts: ['*'],
+    allowPrivateNetwork: source.homeNetwork === true,
+    maxHops: MAX_REDIRECTS,
+    maxBytes: MAX_BODY_BYTES,
+    timeoutMs: FETCH_TIMEOUT_MS,
+    retries: FETCH_RETRIES,
+    headers,
+  });
+
+  const httpError = (status: number) => {
+    log.warn(`Fetch failed for source "${source.name}" (${source.id}): HTTP ${status}`);
+    return fail(`Could not reach the link (HTTP ${status})`, 'linkHttpError', { status });
+  };
+
+  if (!result.ok) {
+    // An error page that is also too big is still an error page.
+    if (result.status !== undefined && (result.status < 200 || result.status >= 300)) return httpError(result.status);
+    switch (result.reason) {
+      case 'too-large':
+        log.warn(`Source "${source.name}" (${source.id}) returned too much data`);
+        return fail("The link didn't return a readable calendar", 'linkUnreadable');
+      case 'too-many-redirects':
+        log.warn(`Too many redirects for source "${source.name}" (${source.id})`);
+        return fail('Could not reach the link', 'linkUnreachable');
+      case 'timeout':
+      case 'unreachable':
+        log.warn(`Could not reach the link for source "${source.name}" (${source.id}): ${result.reason}`);
+        return fail('Could not reach the link', 'linkUnreachable');
+      default:
+        log.warn(`Refused to fetch the link for source "${source.name}" (${source.id})`);
+        return fail("That link can't be used. Check it and try again.", 'linkBlocked');
     }
-    let next: string;
-    try {
-      next = new URL(location, current).toString();
-    } catch {
-      return blocked();
-    }
-    if (!(await isSafe(next))) return blocked();
-    current = next;
   }
 
-  if (!res.ok) {
-    log.warn(`Fetch failed for source "${source.name}" (${source.id}): HTTP ${res.status}`);
-    return fail(`Could not reach the link (HTTP ${res.status})`, 'linkHttpError', { status: res.status });
-  }
+  if (result.status === 304 && validators) return { kind: 'not-modified' };
+  if (result.status < 200 || result.status >= 300) return httpError(result.status);
 
-  // Cap the download so a link pointing at something huge cannot exhaust memory.
-  const declaredLength = Number(res.headers.get('content-length') ?? 0);
-  if (declaredLength > MAX_BODY_BYTES) {
-    log.warn(`Source "${source.name}" (${source.id}) returned too much data`);
-    return fail("The link didn't return a readable calendar", 'linkUnreadable');
-  }
-  const bytes = await res.arrayBuffer();
-  if (bytes.byteLength > MAX_BODY_BYTES) {
-    log.warn(`Source "${source.name}" (${source.id}) returned too much data`);
-    return fail("The link didn't return a readable calendar", 'linkUnreadable');
-  }
-  const icsText = new TextDecoder('utf-8').decode(bytes);
+  const icsText = new TextDecoder('utf-8').decode(result.body);
 
   // A login page or an HTML 200 from a portal is the usual wrong paste; the
   // parser would quietly find no components in it, so require the calendar
@@ -230,7 +215,7 @@ async function downloadFeed(source: ICalSource, validators?: FeedValidators): Pr
     return fail("The link didn't return a readable calendar", 'linkUnreadable');
   }
 
-  return { kind: 'body', text: icsText, etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified') };
+  return { kind: 'body', text: icsText, etag: result.responseHeaders.get('etag'), lastModified: result.responseHeaders.get('last-modified') };
 }
 
 function failedOutcome(
@@ -498,6 +483,21 @@ export async function checkICalUrl(
   }
 }
 
+/**
+ * The bounds of a changed day (RECURRENCE-ID) that is all day while its
+ * series is timed, or timed while the series is all day. node-ical times
+ * every changed day the series' way, which showed an all-day day as a
+ * midnight-to-midnight timed event and dropped the times of a timed one.
+ * Such a day keeps its own start and end; null for every other instance.
+ */
+function changedDayOwnBounds(instance: { isOverride?: boolean; isFullDay: boolean; event: VEvent }): [Date, Date, boolean] | null {
+  if (!instance.isOverride) return null;
+  const own = instance.event;
+  const ownAllDay = own.datetype === 'date';
+  if (ownAllDay === instance.isFullDay || !own.start) return null;
+  return [own.start, own.end ?? computeFallbackEnd(own.start, ownAllDay), ownAllDay];
+}
+
 /** Compute a fallback end date when DTEND is missing. */
 function computeFallbackEnd(start: Date, isAllDay: boolean): Date {
   if (isAllDay) {
@@ -510,6 +510,40 @@ function computeFallbackEnd(start: Date, isAllDay: boolean): Date {
   return start;
 }
 
+/**
+ * The day a start falls on where the event lives, as `YYYY-MM-DD`: an all-day
+ * date as written, a timed one in its own zone (the hub's zone is not the
+ * event's, and a Pi left at UTC would put an evening start on the next day).
+ */
+function wallDate(date: Date, vevent: VEvent): string {
+  return vevent.datetype === 'date' ? localISODate(date) : isoDateInTZ(date, vevent.start?.tz);
+}
+
+const YEARLY_SHAPING_PARTS = ['byMonth', 'byDay', 'byweekday', 'byYearDay', 'byWeekNo', 'bySetPos'] as const;
+
+/**
+ * The month (`MM`) a yearly rule really means, for a rule that restates its
+ * own start day in BYMONTHDAY but leaves out BYMONTH, or null for any other
+ * rule. Some older phone calendar apps write a birthday as
+ * `FREQ=YEARLY;BYMONTHDAY=2` starting on 2 October. The standard reads that as
+ * the 2nd of every month and node-ical expands it so, while the app that wrote
+ * it, and Google's own calendar, show it once a year. Only that exact shape
+ * counts: a single BYMONTHDAY equal to the start's day and no other part that
+ * picks months or weekdays, so a rule that really does repeat through the
+ * year (`BYMONTHDAY=1,3`, or every Friday the 13th) is left alone. node-ical's
+ * `options` carry only the parts the feed wrote, so a missing BYMONTH is
+ * certain.
+ */
+function yearlyRuleStartMonth(vevent: VEvent): string | null {
+  const options = vevent.rrule?.options;
+  if (!options || !vevent.start || options.freq !== 'YEARLY') return null;
+  const monthDays = options.byMonthDay;
+  if (!Array.isArray(monthDays) || monthDays.length !== 1) return null;
+  if (YEARLY_SHAPING_PARTS.some((part) => options[part] != null)) return null;
+  const start = wallDate(vevent.start, vevent);
+  return Number(start.slice(8, 10)) === Number(monthDays[0]) ? start.slice(5, 7) : null;
+}
+
 /** Convert a VEvent (or instance) into our CalendarEvent format. */
 function instanceToCalendarEvent(
   vevent: VEvent,
@@ -519,13 +553,13 @@ function instanceToCalendarEvent(
   source: EventSourceMeta,
 ): CalendarEvent | null {
   const uid = vevent.uid ?? '';
-  const occurrenceKey = isAllDay ? toDateString(start) : start.toISOString();
+  const occurrenceKey = isAllDay ? localISODate(start) : start.toISOString();
 
   return {
     id: `${source.id}:${uid}:${occurrenceKey}`,
     title: paramValue(vevent.summary) || '(No title)',
-    start: isAllDay ? toDateString(start) : start.toISOString(),
-    end: isAllDay ? toDateString(end) : end.toISOString(),
+    start: isAllDay ? localISODate(start) : start.toISOString(),
+    end: isAllDay ? localISODate(end) : end.toISOString(),
     location: paramValue(vevent.location) || undefined,
     description: paramValue(vevent.description) || undefined,
     allDay: isAllDay,

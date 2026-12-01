@@ -71,6 +71,9 @@ describe('settings-form transforms', () => {
         daysAhead: 14,
         holidayCountry: 'US',
         hideDeclined: true,
+        eventEntry: { enabled: true, calendarIds: ['cal-a'], defaultCalendarId: 'cal-a', defaultMinutes: 90 },
+        wallEntry: false,
+        calendarOverrides: { 'cal-a': { name: 'Family', color: '#10b981' }, 'ic-1': { name: 'Our home' } },
       },
       sleep: {
         sleepEnabled: true,
@@ -102,6 +105,12 @@ describe('settings-form transforms', () => {
     expect(back).toEqual(custom);
   });
 
+  it('leaves calendar names and colours out of the config until there are some', () => {
+    expect(toConfigSettings(FORM_DEFAULTS).calendar).not.toHaveProperty('calendarOverrides');
+    const emptied = toConfigSettings({ ...FORM_DEFAULTS, calendar: { ...FORM_DEFAULTS.calendar, calendarOverrides: {} } });
+    expect(emptied.calendar).not.toHaveProperty('calendarOverrides');
+  });
+
   it('panelPowerOff is absent by default, absent when off, and true when on', () => {
     // Absent means false, and configs that never touched it stay byte-identical.
     const legacy = toConfigSettings(FORM_DEFAULTS) as GlobalSettings;
@@ -123,5 +132,37 @@ describe('settings-form transforms', () => {
     const config = toConfigSettings(noSchedule);
     expect(config.sleep).not.toHaveProperty('dimSchedule');
     expect(config.sleep).not.toHaveProperty('schedule');
+  });
+
+  it('"Walls can add events" turns back on after it was turned off', async () => {
+    // The save merges the form's settings over the stored ones, so a key the
+    // form only leaves out keeps whatever was stored before.
+    await import('@/lib/module-registry');
+    const { useEditorStore } = await import('@/stores/editor-store');
+    const start = toConfigSettings(FORM_DEFAULTS) as GlobalSettings;
+    useEditorStore.setState({ config: { version: 1, settings: start, screens: [] } });
+
+    const save = (wallEntry: boolean) => {
+      const form = toFormState(useEditorStore.getState().config!.settings);
+      useEditorStore.getState().updateSettings(toConfigSettings({ ...form, calendar: { ...form.calendar, wallEntry } }));
+      const stored = useEditorStore.getState().config!.settings;
+      // What the save sends to the hub, and what the page shows after a reload.
+      const sent = JSON.parse(JSON.stringify(stored)) as GlobalSettings;
+      return { stored: stored.calendarWallEntry, sent, reloaded: toFormState(sent).calendar.wallEntry };
+    };
+
+    const on = save(true);
+    expect(on.sent).not.toHaveProperty('calendarWallEntry');
+    expect(on.reloaded).toBe(true);
+
+    const off = save(false);
+    expect(off.stored).toBe(false);
+    expect(off.sent.calendarWallEntry).toBe(false);
+    expect(off.reloaded).toBe(false);
+
+    const onAgain = save(true);
+    expect(onAgain.stored).toBeUndefined();
+    expect(onAgain.sent).not.toHaveProperty('calendarWallEntry');
+    expect(onAgain.reloaded).toBe(true);
   });
 });

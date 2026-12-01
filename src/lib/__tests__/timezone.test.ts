@@ -5,14 +5,19 @@ import {
   localISODate,
   localISODateTime,
   formatTimeInTZ,
+  formatTimeOfDay,
+  tightHourLabel,
   formatDateInTZ,
   parseDateInTZ,
+  toTZWallTime,
   listTimezoneValues,
   isKnownTimezone,
   canonicalTimezone,
   sameTimezone,
   COMMON_TIMEZONES,
 } from '@/lib/timezone';
+import { formatEventTime } from '@/lib/calendar-utils';
+import { NO_VALUE } from '@/lib/constants';
 
 describe('createTZDate', () => {
   it('returns a Date close to now when no timezone is provided', () => {
@@ -153,108 +158,145 @@ function walk(dir: string): string[] {
   });
 }
 
-describe('formatTimeInTZ', () => {
-  it('returns "—" (em dash) for an invalid/NaN Date', () => {
-    const nanDate = new Date('not-a-date');
-    expect(formatTimeInTZ(nanDate, { locale: 'en-US', hour12: true })).toBe('—');
+describe('formatTimeOfDay', () => {
+  const LOCALES = ['en-US', 'de-DE', 'fr-FR', 'es-ES', 'nl-NL', 'pt-BR', 'da-DK'];
+  // 08:05 in Berlin on a winter morning.
+  const morning = new Date('2024-01-15T07:05:00Z');
+
+  // What each shipped language writes, from Intl's data for it (CLDR): the
+  // 24-hour time, the 12-hour time, the padded 12-hour time, the hour alone on
+  // each clock, and the tight forecast label on each clock.
+  const READS: Array<{
+    locale: string; at: string; h24: string; h12: string; pad: string;
+    hour24: string; hour12: string; tight24: string; tight12: string;
+  }> = [
+    { locale: 'en-US', at: '08:05', h24: '08:05', h12: '8:05 AM', pad: '08:05 AM', hour24: '08', hour12: '8 AM', tight24: '08', tight12: '8AM' },
+    { locale: 'en-US', at: '15:30', h24: '15:30', h12: '3:30 PM', pad: '03:30 PM', hour24: '15', hour12: '3 PM', tight24: '15', tight12: '3PM' },
+    { locale: 'en-US', at: '00:05', h24: '00:05', h12: '12:05 AM', pad: '12:05 AM', hour24: '00', hour12: '12 AM', tight24: '00', tight12: '12AM' },
+    { locale: 'de-DE', at: '08:05', h24: '08:05', h12: '8:05 AM', pad: '08:05 AM', hour24: '08 Uhr', hour12: '8 AM', tight24: '08', tight12: '8AM' },
+    { locale: 'de-DE', at: '15:30', h24: '15:30', h12: '3:30 PM', pad: '03:30 PM', hour24: '15 Uhr', hour12: '3 PM', tight24: '15', tight12: '3PM' },
+    { locale: 'fr-FR', at: '08:05', h24: '08:05', h12: '8:05 AM', pad: '08:05 AM', hour24: '08 h', hour12: '8 AM', tight24: '08', tight12: '8AM' },
+    { locale: 'es-ES', at: '08:05', h24: '8:05', h12: '8:05 a. m.', pad: '08:05 a. m.', hour24: '8', hour12: '8 a. m.', tight24: '8', tight12: '8a.m.' },
+    { locale: 'es-ES', at: '15:30', h24: '15:30', h12: '3:30 p. m.', pad: '03:30 p. m.', hour24: '15', hour12: '3 p. m.', tight24: '15', tight12: '3p.m.' },
+    { locale: 'es-ES', at: '00:05', h24: '0:05', h12: '12:05 a. m.', pad: '12:05 a. m.', hour24: '0', hour12: '12 a. m.', tight24: '0', tight12: '12a.m.' },
+    { locale: 'nl-NL', at: '08:05', h24: '08:05', h12: '8:05 a.m.', pad: '08:05 a.m.', hour24: '08', hour12: '8 a.m.', tight24: '08', tight12: '8a.m.' },
+    { locale: 'nl-NL', at: '15:30', h24: '15:30', h12: '3:30 p.m.', pad: '03:30 p.m.', hour24: '15', hour12: '3 p.m.', tight24: '15', tight12: '3p.m.' },
+    { locale: 'pt-BR', at: '08:05', h24: '08:05', h12: '8:05 AM', pad: '08:05 AM', hour24: '08', hour12: '8 AM', tight24: '08', tight12: '8AM' },
+    { locale: 'da-DK', at: '08:05', h24: '08.05', h12: '8.05 AM', pad: '08.05 AM', hour24: '08', hour12: '8 AM', tight24: '08', tight12: '8AM' },
+    { locale: 'da-DK', at: '15:30', h24: '15.30', h12: '3.30 PM', pad: '03.30 PM', hour24: '15', hour12: '3 PM', tight24: '15', tight12: '3PM' },
+  ];
+
+  it.each(READS)('$locale at $at reads $h24 / $h12, hour $hour24 / $hour12', (row) => {
+    const instant = new Date(`2026-06-08T${row.at}:00Z`);
+    const clock = { locale: row.locale, timezone: 'UTC' };
+    expect(formatTimeOfDay(instant, { ...clock, timeFormat: '24h' })).toBe(row.h24);
+    expect(formatTimeOfDay(instant, { ...clock, timeFormat: '12h' })).toBe(row.h12);
+    expect(formatTimeOfDay(instant, { ...clock, timeFormat: '12h', pad: true })).toBe(row.pad);
+    // Padding is a 12-hour option: the 24-hour time is the language's own.
+    expect(formatTimeOfDay(instant, { ...clock, timeFormat: '24h', pad: true })).toBe(row.h24);
+    expect(formatTimeOfDay(instant, { ...clock, timeFormat: '24h', hourOnly: true })).toBe(row.hour24);
+    expect(formatTimeOfDay(instant, { ...clock, timeFormat: '12h', hourOnly: true })).toBe(row.hour12);
+    expect(tightHourLabel(instant, { ...clock, timeFormat: '24h' })).toBe(row.tight24);
+    expect(tightHourLabel(instant, { ...clock, timeFormat: '12h' })).toBe(row.tight12);
   });
 
-  it('returns "—" for NaN Date even when timezone and options are provided', () => {
-    const nanDate = new Date(NaN);
-    expect(formatTimeInTZ(nanDate, { timezone: 'America/Chicago', locale: 'en-US', hour12: false })).toBe('—');
+  it('covers every shipped language in the table', () => {
+    expect(new Set(READS.map((row) => row.locale))).toEqual(new Set(LOCALES));
   });
 
-  it('formats a valid date with a specific timezone', () => {
-    // Use a known UTC instant: 2024-01-15T12:30:00Z (noon UTC)
-    const date = new Date('2024-01-15T12:30:00Z');
-    const result = formatTimeInTZ(date, { timezone: 'America/New_York', locale: 'en-US', hour12: true });
-
-    // New York is UTC-5 in January, so 12:30 UTC → 7:30 AM ET
-    expect(result).toMatch(/7:30/);
-    expect(result).toMatch(/AM/);
+  it('keeps the numbers alone with bare, in the language\'s own separator', () => {
+    const at = new Date('2026-06-08T15:30:00Z');
+    const bare = (locale: string, timeFormat: '12h' | '24h', hourOnly = false) =>
+      formatTimeOfDay(at, { timeFormat, locale, timezone: 'UTC', bare: true, hourOnly });
+    expect(bare('en-US', '12h')).toBe('3:30');
+    expect(bare('es-ES', '12h')).toBe('3:30');
+    expect(bare('da-DK', '12h')).toBe('3.30');
+    expect(bare('da-DK', '24h')).toBe('15.30');
+    expect(bare('de-DE', '24h', true)).toBe('15');
+    expect(bare('fr-FR', '24h', true)).toBe('15');
+    expect(bare('nl-NL', '12h', true)).toBe('3');
   });
 
-  it('formats a valid date without timezone (uses system default)', () => {
-    const date = new Date('2024-06-15T18:45:00Z');
-    const result = formatTimeInTZ(date, { locale: 'en-US', hour12: true });
-
-    // Should return a formatted string, not "—"
-    expect(result).not.toBe('—');
-    expect(result).toMatch(/\d{1,2}:\d{2}/);
+  it('closes up only a two-letter day period in a tight label', () => {
+    // A day period longer than two letters keeps its space, since `8vorm.` reads as a typo.
+    const at = new Date('2026-06-08T08:05:00Z');
+    expect(tightHourLabel(at, { timeFormat: '12h', locale: 'en-GB', timezone: 'UTC' })).toBe('8am');
+    expect(tightHourLabel(at, { timeFormat: '12h', locale: 'ja-JP', timezone: 'UTC' })).toBe('午前8時');
   });
 
-  it('falls back gracefully for an invalid timezone (does NOT throw)', () => {
-    const date = new Date('2024-01-15T12:30:00Z');
-    const result = formatTimeInTZ(date, { timezone: 'Invalid/Timezone_Zone', locale: 'en-US', hour12: true });
-
-    // Should still format, just without timezone override
-    expect(result).not.toBe('—');
-    expect(result).toMatch(/\d{1,2}:\d{2}/);
+  it('writes plain spaces, never the narrow no-break space some engines put before the day period', () => {
+    for (const locale of LOCALES) {
+      const text = formatTimeOfDay(morning, { timeFormat: '12h', locale, timezone: 'Europe/Berlin' });
+      expect(text, locale).not.toMatch(/[\u00a0\u202f]/);
+    }
   });
 
-  it('passes through custom Intl options (hour12: false)', () => {
-    const date = new Date('2024-01-15T15:30:00Z');
-    const result = formatTimeInTZ(date, { timezone: 'UTC', locale: 'en-US', hour12: false });
-
-    // With hour12: false and UTC, should show 15:30 (no AM/PM)
-    expect(result).toMatch(/15:30/);
-    expect(result).not.toMatch(/AM|PM/);
+  it('matches formatEventTime on a shifted Date, in every language and both modes', () => {
+    const wall = toTZWallTime(morning, 'Europe/Berlin');
+    for (const locale of LOCALES) {
+      for (const timeFormat of ['12h', '24h'] as const) {
+        expect(formatTimeOfDay(morning, { timeFormat, locale, timezone: 'Europe/Berlin' })).toBe(formatEventTime(wall, timeFormat, locale));
+      }
+    }
   });
 
-  it('passes through custom Intl options (second display)', () => {
-    const date = new Date('2024-01-15T12:30:45Z');
-    const result = formatTimeInTZ(date, { timezone: 'UTC', locale: 'en-US', hour12: true }, { second: '2-digit' });
-
-    // Should include seconds
-    expect(result).toMatch(/45/);
-  });
-
-  it('correctly applies timezone for dates across different hemispheres', () => {
-    // 2024-07-15T00:00:00Z — midnight UTC
+  it('reads the instant in the zone it is given', () => {
+    // 07:05 UTC is 08:05 in Berlin in winter.
+    expect(formatTimeOfDay(morning, { timeFormat: '24h', locale: 'da-DK', timezone: 'Europe/Berlin' })).toBe('08.05');
+    expect(formatTimeOfDay(morning, { timeFormat: '12h', locale: 'es-ES', timezone: 'America/Chicago' })).toBe('1:05 a. m.');
+    // Sydney is UTC+10 in July, so midnight UTC is 10:00.
     const date = new Date('2024-07-15T00:00:00Z');
-
-    const sydney = formatTimeInTZ(date, { timezone: 'Australia/Sydney', locale: 'en-US', hour12: true });
-    // Sydney is UTC+10 in July (AEST, no DST), so midnight UTC → 10:00 AM
-    expect(sydney).toMatch(/10:00/);
-    expect(sydney).toMatch(/AM/);
+    expect(formatTimeOfDay(date, { timeFormat: '24h', locale: 'en-US', timezone: 'Australia/Sydney' })).toBe('10:00');
+    expect(formatTimeOfDay(date, { timeFormat: '12h', locale: 'en-US', timezone: 'America/New_York' })).toBe('8:00 PM');
+    expect(formatTimeOfDay(date, { timeFormat: '24h', locale: 'de-DE', timezone: 'Australia/Sydney', hourOnly: true })).toBe('10 Uhr');
   });
 
-  it('honors the locale argument when caller opts into 24h time (proving the tag flows through Intl)', () => {
-    // Regression guard for the en-US literal cutover. With an explicit
-    // `hour12: false` the German short time is "17:30" while the en-US
-    // form would still emit "17:30" too — that proves nothing.
-    // Instead, drop hour12 entirely so each locale picks its convention:
-    // de-DE uses 24h, en-US uses 12h with " AM/PM". Comparing the two
-    // outputs (rather than asserting an exact string) keeps the test
-    // resilient to ICU version drift while still proving the locale
-    // flowed end-to-end.
-    const date = new Date('2024-07-15T15:30:00Z');
-    const de = formatTimeInTZ(date, { timezone: 'Europe/Berlin', locale: 'de-DE', hour12: false });
-    const en = formatTimeInTZ(date, { timezone: 'Europe/Berlin', locale: 'en-US', hour12: false });
-    // Both should hit the locale-default 24h path with Berlin = UTC+2
-    // in July, so 15:30 UTC → 17:30 Berlin. The exact separator/spacing
-    // can differ between locales (de-DE may include narrow no-break
-    // spaces, en-US uses ASCII colons), so assert the digit pattern
-    // and the locale-divergence rather than exact string equality.
-    expect(de).toMatch(/17:30/);
-    expect(en).toMatch(/17:30/);
-    // Now read the user-facing weekday format — that one IS locale-
-    // sensitive in every locale, so we can compare distinct outputs.
-    const dateOptions: Intl.DateTimeFormatOptions = {
-      weekday: 'long',
-      hour: 'numeric',
-      minute: '2-digit',
-    };
-    const deLong = formatTimeInTZ(date, { timezone: 'Europe/Berlin', locale: 'de-DE', hour12: false }, dateOptions);
-    const enLong = formatTimeInTZ(date, { timezone: 'Europe/Berlin', locale: 'en-US', hour12: false }, dateOptions);
-    expect(deLong).not.toBe(enLong);
+  it('writes a household time that falls in another zone\'s spring-forward gap as itself', () => {
+    // 02:30 in London on 2026-03-08 is an hour Chicago skips that night.
+    const london = new Date('2026-03-08T02:30:00Z');
+    expect(formatTimeOfDay(london, { timeFormat: '24h', locale: 'da-DK', timezone: 'Europe/London' })).toBe('02.30');
+  });
+
+  it('reads the Date as it is with no zone, and with one this runtime does not know', () => {
+    const local = new Date(2024, 0, 15, 20, 5);
+    expect(formatTimeOfDay(local, { timeFormat: '24h', locale: 'da-DK' })).toBe('20.05');
+    expect(formatTimeOfDay(local, { timeFormat: '24h', locale: 'da-DK', timezone: 'Not/A_Zone' })).toBe('20.05');
+  });
+
+  it('writes a tag Intl cannot read in US English rather than throwing', () => {
+    expect(formatTimeOfDay(morning, { timeFormat: '12h', locale: 'not a tag', timezone: 'UTC' })).toBe('7:05 AM');
+    expect(formatTimeOfDay(morning, { timeFormat: '24h', locale: '', timezone: 'UTC' })).toBe('07:05');
+  });
+
+  it('follows a regional tag, not only its language', () => {
+    // formattingLocale can name a region: British English writes 24-hour time and a lower-case day period.
+    expect(formatTimeOfDay(morning, { timeFormat: '12h', locale: 'en-GB', timezone: 'UTC' })).toBe('7:05 am');
+    expect(formatTimeOfDay(morning, { timeFormat: '24h', locale: 'fr-CA', timezone: 'UTC' })).toBe('07 h 05');
+  });
+
+  it('writes the no-value mark for an invalid Date', () => {
+    expect(formatTimeOfDay(new Date(NaN), { timeFormat: '24h', locale: 'en-US', timezone: 'UTC' })).toBe(NO_VALUE);
+  });
+});
+
+describe('formatTimeInTZ', () => {
+  it('is formatTimeOfDay for a ClockFormat', () => {
+    const date = new Date('2024-01-15T12:30:00Z');
+    expect(formatTimeInTZ(date, { timezone: 'America/New_York', locale: 'en-US', hour12: true })).toBe('7:30 AM');
+    expect(formatTimeInTZ(date, { timezone: 'Europe/Berlin', locale: 'de-DE', hour12: false })).toBe('13:30');
+    expect(formatTimeInTZ(new Date('2024-01-15T07:05:00Z'), { timezone: 'UTC', locale: 'da-DK', hour12: false })).toBe('07.05');
+  });
+
+  it('writes the no-value mark for an invalid Date', () => {
+    expect(formatTimeInTZ(new Date('not-a-date'), { locale: 'en-US', hour12: true })).toBe(NO_VALUE);
+    expect(formatTimeInTZ(new Date(NaN), { timezone: 'America/Chicago', locale: 'en-US', hour12: false })).toBe(NO_VALUE);
   });
 });
 
 describe('formatDateInTZ', () => {
-  it('returns "—" (em dash) for an invalid/NaN Date', () => {
+  it('writes the no-value mark for an invalid/NaN Date', () => {
     const nan = new Date('not-a-date');
-    expect(formatDateInTZ(nan, 'UTC', { weekday: 'long' })).toBe('—');
+    expect(formatDateInTZ(nan, 'UTC', { weekday: 'long' })).toBe(NO_VALUE);
   });
 
   it('formats a date in a specific timezone (en-US default)', () => {
@@ -276,8 +318,8 @@ describe('formatDateInTZ', () => {
   it('falls back gracefully when the timezone is invalid (does NOT throw)', () => {
     const date = new Date('2024-07-15T12:30:00Z');
     const result = formatDateInTZ(date, 'Not/A_Real_Zone', { weekday: 'long' });
-    // Should still format using the host TZ, not return "—".
-    expect(result).not.toBe('—');
+    // Should still format using the host TZ, not return the no-value mark.
+    expect(result).not.toBe(NO_VALUE);
     expect(result.length).toBeGreaterThan(0);
   });
 

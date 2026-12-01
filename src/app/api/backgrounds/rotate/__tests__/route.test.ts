@@ -221,6 +221,42 @@ describe('GET /api/backgrounds/rotate: picking from the sources', () => {
     expect(String(fsMock.rename.mock.calls[0][1])).toMatch(/[\\/]rotation-immich-asset-1\.png$/);
   });
 
+  it('passes a source\'s credit on to the wall and keeps it for the next ask', async () => {
+    mockFindScreen.mockReturnValue(screen(rotating([NASA])));
+    const credit = { name: 'Irises, Vincent van Gogh, 1889', source: 'J. Paul Getty Museum' };
+    mockPick.mockResolvedValue({ kind: 'download', id: 'art-1', open: async () => imageResponse(), credit });
+
+    expect(await (await GET(rotateReq())).json()).toEqual({ path: '/api/backgrounds/serve?file=rotation-nasa-art-1.jpg', fresh: true, credit });
+
+    const again = await (await GET(rotateReq())).json();
+    expect(again).toMatchObject({ fresh: false, credit });
+  });
+
+  it('saves a download the server did not name as the picture its bytes say it is', async () => {
+    // A newer iCloud album and some archives answer every file this way.
+    mockFindScreen.mockReturnValue(screen(rotating([{ kind: 'icloud', albumUrl: 'https://photos.icloud.com/shared/album/0f0a3hdUxHZ0-C8uQ7Dq1JxLw' }])));
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48]);
+    mockPick.mockResolvedValue({
+      kind: 'download', id: 'asset-1',
+      open: async () => new Response(png, { headers: { 'content-type': 'application/octet-stream' } }),
+    });
+
+    const json = await (await GET(rotateReq())).json();
+
+    expect(json).toEqual({ path: '/api/backgrounds/serve?file=rotation-icloud-asset-1.png', fresh: true });
+    expect(String(fsMock.rename.mock.calls[0][1])).toMatch(/[\\/]rotation-icloud-asset-1\.png$/);
+  });
+
+  it('declines a download that is neither named as a picture nor one by its bytes', async () => {
+    mockFindScreen.mockReturnValue(screen(rotating()));
+    mockPick.mockResolvedValue({ kind: 'download', id: 'asset-1', open: async () => imageResponse('application/octet-stream') });
+
+    const json = await (await GET(rotateReq())).json();
+
+    expect(json).toEqual({ path: null, fresh: false, declined: [{ kind: 'immich', reason: 'empty' }] });
+    expect(createWriteStreamMock).not.toHaveBeenCalled();
+  });
+
   it('turns odd characters in an id into underscores in the file name', async () => {
     mockFindScreen.mockReturnValue(screen(rotating([{ kind: 'icloud', albumUrl: 'https://www.icloud.com/sharedalbum/#B0aGcD12' }])));
     mockPick.mockResolvedValue({ kind: 'download', id: 'a/b c', open: async () => imageResponse() });
@@ -424,8 +460,50 @@ describe('GET /api/backgrounds/rotate?force=true', () => {
 
     const json = await (await GET(rotateReq('?screenId=s1&force=true'))).json();
 
-    // `spaced` tells the editor to say "wait a moment", not "nothing new".
-    expect(json).toEqual({ path: '/api/backgrounds/serve?file=rotation-immich-now.jpg', fresh: false, spaced: true });
+    // `spaced` tells the editor to say "wait a moment", not "nothing new",
+    // and `retryAfterMs` tells the phone how long that moment is.
+    expect(json).toEqual({ path: '/api/backgrounds/serve?file=rotation-immich-now.jpg', fresh: false, spaced: true, retryAfterMs: expect.any(Number) });
+    expect(json.retryAfterMs).toBeGreaterThan(0);
+    expect(json.retryAfterMs).toBeLessThanOrEqual(1_000);
+    expect(mockPick).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/backgrounds/rotate: a painting the household hid', () => {
+  const ART: PhotoSource = { kind: 'art' };
+  const painting = (id: string) => ({
+    name: 'Solitary Tree, Caspar David Friedrich, 1822', source: 'Alte Nationalgalerie',
+    art: { id, file: 'Tree.jpg', title: 'Solitary Tree', label: 'brief', place: { style: 'printed', x: 0, y: 0, w: 1, tone: 'dark', unit: 1 } },
+  });
+  const hiding = (ids: string[]) => vi.mocked(readConfig).mockResolvedValue({ settings: { artHidden: ids } } as ScreenConfiguration);
+
+  it('replaces it on a forced ask moments after the last one', async () => {
+    mockFindScreen.mockReturnValue(screen(rotating([ART])));
+    seedCache({ s1: entry('rotation-art-Q1.jpg', [ART], Date.now(), 60, { forcedAt: Date.now() - 1_000, credit: painting('Q1') }) });
+    hiding(['Q1']);
+    mockPick.mockResolvedValue(picked('Q2'));
+
+    const json = await (await GET(rotateReq('?screenId=s1&force=true'))).json();
+
+    expect(json).toMatchObject({ path: '/api/backgrounds/serve?file=rotation-art-Q2.jpg', fresh: true });
+    expect(mockPick).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces it on a wall\'s ordinary ask inside the interval', async () => {
+    mockFindScreen.mockReturnValue(screen(rotating([ART])));
+    seedCache({ s1: entry('rotation-art-Q1.jpg', [ART], Date.now(), 60, { credit: painting('Q1') }) });
+    hiding(['Q1']);
+    mockPick.mockResolvedValue(picked('Q2'));
+
+    expect(await (await GET(rotateReq())).json()).toMatchObject({ path: '/api/backgrounds/serve?file=rotation-art-Q2.jpg', fresh: true });
+  });
+
+  it('keeps a painting nobody hid inside the spacing', async () => {
+    mockFindScreen.mockReturnValue(screen(rotating([ART])));
+    seedCache({ s1: entry('rotation-art-Q1.jpg', [ART], Date.now(), 60, { forcedAt: Date.now() - 1_000, credit: painting('Q1') }) });
+    hiding(['Q9']);
+
+    expect(await (await GET(rotateReq('?screenId=s1&force=true'))).json()).toMatchObject({ path: '/api/backgrounds/serve?file=rotation-art-Q1.jpg', fresh: false, spaced: true });
     expect(mockPick).not.toHaveBeenCalled();
   });
 });

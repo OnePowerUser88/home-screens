@@ -7,6 +7,7 @@ import { DEFAULT_MEAL_SETTINGS } from '@/lib/meal-constants';
 import { MealClientError, saveMealSettings, type MealEdit, type MealSnapshot } from '@/lib/meal-client';
 import { HubUnreachableError } from '@/lib/hub-request';
 import type { MealieWireBlock } from '@/lib/meal-sources';
+import type { FamilyMealRating } from '@/types/meal-ratings';
 import { groceryTapDirection, setGroceryCheck, type GroceryChecked } from '@/lib/grocery-checks';
 import { editorFetch, isSessionExpired } from '@/lib/editor-fetch';
 import { isRepeatTap, type LastTap } from '@/lib/sheet-tap-guard';
@@ -15,9 +16,11 @@ import { mealieSaveFailedWords } from '../components/MealsMealieStatus';
 
 export function useMealsData() {
   const t = useTranslate('remote');
+  const tCore = useTranslate('core');
   const [savedMeals, setSavedMeals] = useState<SavedMeal[]>([]);
   const [plan, setPlan] = useState<PlannedMeal[]>([]);
   const [groceryChecked, setGroceryChecked] = useState<GroceryChecked>({});
+  const [familyRatings, setFamilyRatings] = useState<FamilyMealRating[]>([]);
   const [settings, setSettings] = useState<MealSettings>({ ...DEFAULT_MEAL_SETTINGS });
   // Household GlobalSettings.timeFormat, reported alongside the meal settings
   // (always present in the GET response). Meal surfaces resolve their effective
@@ -37,6 +40,7 @@ export function useMealsData() {
     setSavedMeals(snapshot.savedMeals);
     setPlan(snapshot.plan);
     setGroceryChecked(snapshot.groceryChecked);
+    setFamilyRatings(snapshot.familyRatings);
     setSource(snapshot.source);
     setMealie(snapshot.mealie);
     setMealieConnected(snapshot.mealieConnected);
@@ -70,8 +74,11 @@ export function useMealsData() {
       // by trying again. Suggest says Mealie having trouble its own way.
       const problem = err instanceof MealClientError ? err.problem : undefined;
       if (what === 'suggest') setSaveError(t((problem !== 'unreachable' && mealieSaveFailedWords(problem)) || 'mealie.suggest.failed'));
-      else if (err instanceof HubUnreachableError) setSaveError(t('mealsTab.saveFailedConnection'));
-      else setSaveError(t(mealieSaveFailedWords(problem) ?? 'mealsTab.saveFailed'));
+      else if (err instanceof HubUnreachableError) setSaveError(tCore('refusals.hubUnreachable'));
+      else {
+        const mealieWords = mealieSaveFailedWords(problem);
+        setSaveError(mealieWords ? t(mealieWords) : tCore('refusals.saveFailed'));
+      }
     },
   }, { poll: true });
 
@@ -110,10 +117,10 @@ export function useMealsData() {
       return true;
     } catch (err) {
       if (isSessionExpired(err)) return false;
-      setSaveError(t(err instanceof HubUnreachableError ? 'mealsTab.saveFailedConnection' : 'mealsSettings.save.saveFailed'));
+      setSaveError(err instanceof HubUnreachableError ? tCore('refusals.hubUnreachable') : tCore('refusals.saveFailed'));
       return false;
     }
-  }, [t]);
+  }, [tCore]);
 
   const groceryRef = useRef(groceryChecked);
   groceryRef.current = groceryChecked;
@@ -137,9 +144,9 @@ export function useMealsData() {
     } catch (err) {
       if (isSessionExpired(err)) return;
       setGroceryChecked((prev) => setGroceryCheck(prev, week, itemName, direction === 'check' ? 'uncheck' : 'check'));
-      setSaveError(t('mealsTab.saveFailed'));
+      setSaveError(tCore('refusals.saveFailed'));
     }
-  }, [session, adoptData, t]);
+  }, [session, adoptData, tCore]);
 
   return {
     savedMeals,
@@ -148,6 +155,7 @@ export function useMealsData() {
     setPlan,
     groceryChecked,
     setGroceryChecked,
+    familyRatings,
     settings,
     setSettings,
     globalTimeFormat,

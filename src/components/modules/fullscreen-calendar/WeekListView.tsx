@@ -5,7 +5,7 @@ import { isSameDay } from 'date-fns';
 import {
   parseEventWallTime, weekStartsOnFor, formatEventTime, eventEndLabel,
   bucketEventsForDay, eventStatusSlot, eventKindLabel, isWeekendDay,
-  eventRowTimeLabel, withSavedSuffix,
+  eventRowTimeLabel, isPastInAgendaGroup, withSavedSuffix,
   type EventDaySegment,
 } from '@/lib/calendar-utils';
 import { sanitizeEventDescription } from '@/lib/event-description';
@@ -22,7 +22,8 @@ import { DayArtLayer } from '../shared/DayArtLayer';
 import { CountdownPill, EventProgressBar, EVENT_TIME_TEXT, eventAriaLabel } from './list-view-bits';
 import { formatMealTime, getMealSlotLabelKey, resolveMealTimeFormat, toISODate } from '@/lib/meal-constants';
 import { EVERYONE_COLOR, eventOwner } from '@/lib/calendar-people';
-import { memberInitials, memberInk } from '@/lib/family-avatar';
+import { getUniqueInitials, memberInitials } from '@/lib/family-avatar';
+import { MemberBadge } from '../shared/MemberBadge';
 import { EventMarker } from '../shared/EventMarker';
 import { weekMealLabels, type DayExtras, type ExtrasIndex } from '@/lib/calendar-extras';
 import type { MealSlotType, TimeFormat } from '@/types/config';
@@ -149,12 +150,15 @@ export function WeekListView({ events, timezone, config, scale, today, anchor = 
 
           {/* Timed events */}
           {timedEvs.map(({ ev, segment }) => (
-            <EventRow key={ev.id} event={ev} segment={segment} rowDate={day} now={now} ctx={rowCtx} weather={weather} showDescription={showDescription} failingSourceIds={failingSourceIds} />
+            <EventRow
+              key={ev.id} event={ev} segment={segment} rowDate={day} now={now} ctx={rowCtx} weather={weather} showDescription={showDescription} failingSourceIds={failingSourceIds}
+              fadeFinished={isToday && !stepped && config.dimPastEvents}
+            />
           ))}
 
           {/* Household rows: planned meals, then the day's chore progress */}
           {dayExtras && extras && (
-            <DayExtrasRows day={dayExtras} members={extras.members} fontSize={fontSize} scale={scale} hasEvents={dayEvents.length > 0} band={decor.background ?? dayFill} mealLabels={mealLabels} mealTimeFormat={mealTimeFormat} t={t} />
+            <DayExtrasRows day={dayExtras} members={extras.members} fontSize={fontSize} scale={scale} hasEvents={dayEvents.length > 0} band={decor.background ?? dayFill} mealLabels={mealLabels} mealTimeFormat={mealTimeFormat} locale={locale} t={t} />
           )}
 
           {/* Empty day: a note alone already says something */}
@@ -228,7 +232,7 @@ export function WeekListView({ events, timezone, config, scale, today, anchor = 
  * that day): the household has five kids, and a per-kid line each would
  * crowd out the events.
  */
-function DayExtrasRows({ day, members, fontSize, scale, hasEvents, band, mealLabels, mealTimeFormat, t }: {
+function DayExtrasRows({ day, members, fontSize, scale, hasEvents, band, mealLabels, mealTimeFormat, locale, t }: {
   day: DayExtras;
   members: ExtrasIndex['members'];
   fontSize: number;
@@ -239,6 +243,8 @@ function DayExtrasRows({ day, members, fontSize, scale, hasEvents, band, mealLab
   /** Every slot and serving time the week's meal rows name (see `weekMealLabels`). */
   mealLabels: { slots: MealSlotType[]; times: string[] } | null;
   mealTimeFormat: TimeFormat;
+  /** The formatting language the serving times are written in. */
+  locale: string;
   t: TranslateFn;
 }) {
   const rowStyle: React.CSSProperties = {
@@ -253,6 +259,8 @@ function DayExtrasRows({ day, members, fontSize, scale, hasEvents, band, mealLab
   };
   const chores = day.chores;
   const avatarSize = fontSize * 1.3;
+  // The stack has no names beside it, so two people never share a letter.
+  const initials = useMemo(() => getUniqueInitials(Object.entries(members).map(([id, m]) => ({ id, name: m.name }))), [members]);
   return (
     <div data-day-extras="" style={{ marginTop: hasEvents ? scale.bu * 0.5 : 0, borderTop: hasEvents ? '1px solid var(--cal-border-subtle)' : undefined, paddingTop: hasEvents ? scale.bu * 0.3 : 0 }}>
       {day.meals.map((meal) => {
@@ -270,7 +278,7 @@ function DayExtrasRows({ day, members, fontSize, scale, hasEvents, band, mealLab
               border: '1px dashed var(--cal-border)',
             }}
           >
-            <MealSlotLabel slot={meal.slot} time={meal.time} labels={mealLabels} timeFormat={mealTimeFormat} fontSize={fontSize} t={t} />
+            <MealSlotLabel slot={meal.slot} time={meal.time} labels={mealLabels} timeFormat={mealTimeFormat} locale={locale} fontSize={fontSize} t={t} />
             {pictured && (
               <MealPicture meal={meal.meal} photoSize={`${fontSize * 1.75}px`} emojiStyle={{ fontSize, lineHeight: 1 }} />
             )}
@@ -296,14 +304,14 @@ function DayExtrasRows({ day, members, fontSize, scale, hasEvents, band, mealLab
             {chores.memberIds.map((id, i) => {
               const m = members[id];
               return (
-                <span key={id} style={{
-                  width: avatarSize, height: avatarSize, borderRadius: '50%',
-                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                  background: m?.color ?? EVERYONE_COLOR, color: memberInk(m?.color ?? EVERYONE_COLOR), fontSize: fontSize * 0.55, fontWeight: 700,
-                  border: '1.5px solid var(--cal-bg)', marginLeft: i === 0 ? 0 : -avatarSize * 0.3,
-                }}>
-                  {memberInitials(m?.name ?? '', { max: 2 })}
-                </span>
+                <MemberBadge
+                  key={id}
+                  initials={initials.get(id) ?? memberInitials(m?.name ?? '')}
+                  color={m?.color ?? EVERYONE_COLOR}
+                  size={avatarSize}
+                  fontSize={fontSize * 0.55}
+                  style={{ border: '1.5px solid var(--cal-bg)', marginLeft: i === 0 ? 0 : -avatarSize * 0.3 }}
+                />
               );
             })}
           </span>
@@ -334,11 +342,12 @@ const WIDTH_ONLY: React.CSSProperties = { gridArea: '1 / 1', visibility: 'hidden
  * height, so the column is as wide as the longest in every row and the
  * pictures and names line up down the week.
  */
-function MealSlotLabel({ slot, time, labels, timeFormat, fontSize, t }: {
+function MealSlotLabel({ slot, time, labels, timeFormat, locale, fontSize, t }: {
   slot: MealSlotType;
   time?: string;
   labels: { slots: MealSlotType[]; times: string[] } | null;
   timeFormat: TimeFormat;
+  locale: string;
   fontSize: number;
   t: TranslateFn;
 }) {
@@ -354,9 +363,9 @@ function MealSlotLabel({ slot, time, labels, timeFormat, fontSize, t }: {
       </span>
       {(time || (labels?.times.length ?? 0) > 0) && (
         <span style={{ display: 'grid' }}>
-          {time && <span data-day-meal-time="" style={{ ...timeStyle, gridArea: '1 / 1' }}>{formatMealTime(time, timeFormat)}</span>}
+          {time && <span data-day-meal-time="" style={{ ...timeStyle, gridArea: '1 / 1' }}>{formatMealTime(time, timeFormat, locale)}</span>}
           {labels?.times.filter((other) => other !== time).map((other) => (
-            <span key={other} aria-hidden="true" style={{ ...timeStyle, ...WIDTH_ONLY }}>{formatMealTime(other, timeFormat)}</span>
+            <span key={other} aria-hidden="true" style={{ ...timeStyle, ...WIDTH_ONLY }}>{formatMealTime(other, timeFormat, locale)}</span>
           ))}
         </span>
       )}
@@ -364,7 +373,7 @@ function MealSlotLabel({ slot, time, labels, timeFormat, fontSize, t }: {
   );
 }
 
-function EventRow({ event, segment, rowDate, now, ctx, weather, isAllDay, showDescription, failingSourceIds }: {
+function EventRow({ event, segment, rowDate, now, ctx, weather, isAllDay, showDescription, failingSourceIds, fadeFinished = false }: {
   event: CalendarEvent;
   segment: EventDaySegment;
   rowDate: Date;
@@ -374,6 +383,8 @@ function EventRow({ event, segment, rowDate, now, ctx, weather, isAllDay, showDe
   isAllDay?: boolean;
   showDescription?: boolean;
   failingSourceIds?: ReadonlySet<string>;
+  /** Today's rows with "Dim past events" on: one that has ended fades, as in the Agenda. */
+  fadeFinished?: boolean;
 }) {
   const { t, locale, timeFormat, timezone, scale, fontSize, config } = ctx;
   const color = event.calendarColor ?? DEFAULT_EVENT_COLOR;
@@ -394,6 +405,7 @@ function EventRow({ event, segment, rowDate, now, ctx, weather, isAllDay, showDe
     eventRowTimeLabel({ segment, startLabel, endLabel, t, ns: 'fullscreen-calendar' }),
     event, failingSourceIds, t,
   );
+  const finished = fadeFinished && isPastInAgendaGroup(end, rowDate, now, true, isAllDay === true);
   const glyph = eventGlyph(event);
   const owner = eventOwner(event, ctx.owners);
   const kindLabel = eventKindLabel(event, start.getFullYear(), t, 'fullscreen-calendar');
@@ -418,7 +430,7 @@ function EventRow({ event, segment, rowDate, now, ctx, weather, isAllDay, showDe
         padding: filled ? `${scale.bu * 0.7}px ${scale.bu * 0.8}px` : `${scale.bu * 0.7}px 0`,
         marginBottom: filled ? scale.bu * 0.35 : undefined,
         ...eventSurface(color, scale, 'row', { radius: 8 }),
-        opacity: eventOpacity(event, 1),
+        opacity: eventOpacity(event, finished ? 0.4 : 1),
       }}
     >
       {glyph ? (
@@ -441,7 +453,7 @@ function EventRow({ event, segment, rowDate, now, ctx, weather, isAllDay, showDe
               letterSpacing: '0.04em',
               fontSize: fontSize * 0.7,
             }}>
-              {kindLabel ?? t('fullscreen-calendar.allDay')}
+              {kindLabel ?? t('calendar.allDay')}
             </span>
           ) : (
             timeLabel
@@ -455,7 +467,7 @@ function EventRow({ event, segment, rowDate, now, ctx, weather, isAllDay, showDe
         }}>
           {event.title}
         </div>
-        {event.location && (
+        {ctx.config.showLocation !== false && event.location && (
           <div style={{
             fontSize: fontSize * 0.75,
             color: 'var(--cal-text-tertiary)',

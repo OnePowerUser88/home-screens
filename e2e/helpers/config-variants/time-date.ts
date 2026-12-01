@@ -1,11 +1,13 @@
 import { expect } from '@playwright/test';
 import type { ConfigVariant } from './types';
-import { has, lacks, matches, notMatches, child, count, redBackground, redStyle, localIso, localDate } from './shared';
+import { has, lacks, matches, notMatches, child, count, redBackground, redStyle, localIso } from './shared';
+import { localDate } from '../dates';
+import { todayCalendarEvents } from '../api';
 import { parseDateInTZ } from '@/lib/timezone';
 
 /** Config-variant rows for the time and date modules. */
 
-// --- Date helpers: localIso / localDate come from ./shared -----------------
+// --- Date helpers: localIso comes from ./shared, localDate from ../dates ----
 
 /**
  * A timed calendar event that spans all of today (00:01 → tomorrow 23:59), so
@@ -83,6 +85,23 @@ export const TIME_DATE_VARIANTS: ConfigVariant[] = [
     type: 'clock', name: 'minimal-ampm', kind: 'network-free',
     config: { view: 'minimal', hourFormat: '12h', showAmPm: true },
     expect: matches(/\d{1,2}:\d{2}\s?[AP]M/),
+  },
+  {
+    // Digital, Flip and Dot matrix draw digits as segments, cards and dots,
+    // so their AM/PM is a small mark of its own beside them.
+    type: 'clock', name: 'digital-ampm', kind: 'network-free',
+    config: { view: 'digital', hourFormat: '12h', showAmPm: true },
+    expect: async (mod) => { await expect(mod.locator('[data-testid="clock-ampm"]')).toHaveText(/^[AP]M$/); },
+  },
+  {
+    type: 'clock', name: 'flip-ampm', kind: 'network-free',
+    config: { view: 'flip', hourFormat: '12h', showAmPm: true },
+    expect: async (mod) => { await expect(mod.locator('[data-testid="clock-ampm"]')).toHaveText(/^[AP]M$/); },
+  },
+  {
+    type: 'clock', name: 'dot-matrix-ampm', kind: 'network-free',
+    config: { view: 'dot-matrix', hourFormat: '12h', showAmPm: true },
+    expect: async (mod) => { await expect(mod.locator('[data-testid="clock-ampm"]')).toHaveText(/^[AP]M$/); },
   },
   {
     // Analog face with hour numerals: 12 <text> glyphs render only when
@@ -415,6 +434,46 @@ export const TIME_DATE_VARIANTS: ConfigVariant[] = [
     },
   },
 
+  // Marks and taps read the shared calendar events. The shared fixture's one
+  // event spans today and tomorrow, so both days carry one dot.
+  {
+    type: 'multi-month', name: 'event-marks', kind: 'networked', stubKey: 'calendar', stubBody: todayCalendarEvents(),
+    // Marks alone (taps off, as on a wall without a touchscreen): nothing to tap.
+    config: { monthCount: 1, showEventMarks: true, eventTapDetails: false },
+    expect: async (mod) => {
+      await expect(mod.locator(`[data-day-marks="1"]`).first()).toBeAttached();
+      await expect(mod.locator('[data-day-cell]')).toHaveCount(0);
+    },
+  },
+  {
+    // Calendars the card is not set to show leave no mark.
+    type: 'multi-month', name: 'event-marks-source-filter', kind: 'networked', stubKey: 'calendar', stubBody: todayCalendarEvents(),
+    config: { monthCount: 1, showEventMarks: true, sourceFilter: ['cal-someone-else'] },
+    expect: async (mod) => {
+      await has(new Date().toLocaleString('en-US', { month: 'long' }))(mod);
+      await expect(mod.locator('[data-day-marks]')).toHaveCount(0);
+    },
+  },
+  {
+    // A tap on a busy day opens the Calendar card's day sheet for it.
+    type: 'multi-month', name: 'tap-a-day', kind: 'networked', stubKey: 'calendar', stubBody: todayCalendarEvents(),
+    config: { monthCount: 1, eventTapDetails: true },
+    expect: async (mod) => {
+      const day = mod.locator(`[data-day-cell="${localIso(0, 0).slice(0, 10)}"]`);
+      await expect(day).toBeAttached();
+      await day.click();
+      await expect(mod.page().getByRole('dialog')).toContainText('Dentist Appointment');
+    },
+  },
+  {
+    // Day notes on: a day with only a note is marked too.
+    type: 'multi-month', name: 'day-notes-marks', kind: 'networked', stubKey: 'calendar', stubBody: [], seed: 'dayNotes',
+    config: { monthCount: 1, showEventMarks: true, showDayNotes: true },
+    expect: async (mod) => {
+      await expect(mod.locator(`[data-day-marks="0"]`).first()).toBeAttached();
+    },
+  },
+
   // Today-marker styles. Each row paints the marker pure red so the assertion
   // can find today's cell by color: `data-today` marks the cell, and which CSS
   // property carries the red is what separates one style from the next.
@@ -516,7 +575,10 @@ export const TIME_DATE_VARIANTS: ConfigVariant[] = [
     // on Next out-rendered scale 4 on All). Keep the expected value here
     // identical to the 'scale' row's — that equality IS the assertion.
     type: 'countdown', name: 'scale-view-independent', kind: 'network-free',
-    config: { view: 'next', scale: 1.5, events: [{ id: 'cd-next-scale', name: 'CD NEXT SCALE', date: '2099-06-01' }] },
+    // Days only, and a near date: the Next view shrinks an event wider than
+    // its box, and four flip groups at this size are wider than the fixture's
+    // card. One group fits, so the size read back is the scale's own.
+    config: { view: 'next', scale: 1.5, precision: 'days', events: [{ id: 'cd-next-scale', name: 'CD NEXT SCALE', date: `${localDate(40)}T00:00` }] },
     expect: async (mod) => {
       await has('CD NEXT SCALE')(mod);
       const block = mod.locator('.items-start.justify-center').first();
@@ -1010,6 +1072,33 @@ export const TIME_DATE_VARIANTS: ConfigVariant[] = [
     },
   },
   {
+    // An event look's icon leads the title in the modern pills too, as it
+    // does in the Banner look and the lists.
+    type: 'calendar', name: 'grid-pill-rule-icon', kind: 'networked', stubKey: 'calendar',
+    stubBody: [{ id: 'cgi-1', title: 'CAL ICON PILL', start: localIso(1, 8), end: localIso(1, 9), allDay: false }],
+    config: { viewMode: 'multi-week', gridTheme: 'clean', eventRules: [{ id: 'r1', match: { text: 'icon pill' }, icon: '🚮' }] },
+    size: ROOMY_GRID_SIZE,
+    expect: async (mod) => {
+      await expect(mod.locator('[data-event-id="cgi-1"]')).toContainText('🚮');
+    },
+  },
+  {
+    // A timed event over three days: its start on the first, no time on the
+    // middle day, and when it ends on the last. Never the start on all three.
+    type: 'calendar', name: 'grid-pill-multi-day-time', kind: 'networked', stubKey: 'calendar',
+    stubBody: [{ id: 'cgm-1', title: 'CAL CAMPING', start: localIso(0, 23, 5), end: localIso(2, 16), allDay: false }],
+    config: { viewMode: 'multi-week', gridTheme: 'clean' },
+    size: ROOMY_GRID_SIZE,
+    expect: async (mod) => {
+      const pills = mod.locator('[data-event-id="cgm-1"]');
+      await expect(pills).toHaveCount(3);
+      await expect(pills.nth(0)).toContainText('11:05p');
+      await expect(pills.nth(1)).toHaveText('CAL CAMPING');
+      await expect(pills.nth(2)).toContainText('Until 4p');
+      await expect(pills.nth(2)).not.toContainText('11:05p');
+    },
+  },
+  {
     // Vivid paints timed pills solid in the calendar color with the same
     // auto-contrast text rule the all-day pills use (yellow -> near-black).
     type: 'calendar', name: 'multi-week-theme-vivid', kind: 'networked', stubKey: 'calendar',
@@ -1037,6 +1126,33 @@ export const TIME_DATE_VARIANTS: ConfigVariant[] = [
     config: { viewMode: 'month', showLegend: 'footer' },
     expect: async (mod) => {
       await expect(mod.locator('[role="list"][aria-label="Calendar sources"]')).toContainText('Personal');
+    },
+  },
+  // -- quick-timer --
+  // The lengths are the module: a different list is a different set of
+  // buttons, named by the aria-label a wall tap would read out.
+  {
+    type: 'quick-timer', name: 'preset-lengths', kind: 'network-free',
+    config: { presetMinutes: [3, 20] },
+    expect: async (mod) => {
+      await count('[data-testid="quick-timer-preset"]', 2)(mod);
+      await child('button[aria-label="Start a 3 minute timer"]')(mod);
+      await child('button[aria-label="Start a 20 minute timer"]')(mod);
+      await expect(mod.locator('button[aria-label="Start a 1 minute timer"]')).toHaveCount(0);
+    },
+  },
+  // Six is the most it takes, and the grid goes three across rather than six
+  // so the numbers stay readable (see metrics.ts).
+  {
+    type: 'quick-timer', name: 'preset-six', kind: 'network-free',
+    config: { presetMinutes: [1, 2, 3, 5, 10, 15] },
+    size: { w: 420, h: 260 },
+    expect: async (mod) => {
+      await count('[data-testid="quick-timer-preset"]', 6)(mod);
+      const first = (await mod.locator('[data-testid="quick-timer-preset"]').first().boundingBox())!;
+      const fourth = (await mod.locator('[data-testid="quick-timer-preset"]').nth(3).boundingBox())!;
+      // Fourth button starts a new row, so it sits below the first.
+      expect(fourth.y).toBeGreaterThan(first.y);
     },
   },
 ];

@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
-import { postHeartbeat, putConfig } from '../helpers/api';
+import { postHeartbeat, putConfig, startQuickTimer } from '../helpers/api';
 import { confirmSheet } from '../helpers/remote';
 import { baseConfig } from '../helpers/config-fixtures';
 import type { MaterializedTimerSession, Routine } from '@/types/timers';
@@ -52,12 +52,8 @@ async function seedRoutines(request: APIRequestContext, routines: Routine[]): Pr
 }
 
 /** Start a session server-side so control specs don't depend on the start UI. */
-async function startQuick(request: APIRequestContext, durationSec = QUICK_LONG_SEC): Promise<void> {
-  const res = await request.post('/api/timers/session', {
-    data: { action: 'start', kind: 'quick', durationSec, targets: 'all', view: 'face', sound: false },
-  });
-  expect(res.ok()).toBe(true);
-}
+const startQuick = (request: APIRequestContext, durationSec = QUICK_LONG_SEC) =>
+  startQuickTimer(request, { durationSec, view: 'face' });
 
 async function startRoutine(request: APIRequestContext, routineId: string): Promise<void> {
   const res = await request.post('/api/timers/session', {
@@ -127,11 +123,11 @@ test('the running card confirms once the display reports the timer on screen', a
   await openTimers(page);
 
   const ack = page.getByTestId('timer-ack');
-  await expect(ack).toHaveText('Waiting for a display to pick it up…');
+  await expect(ack).toHaveText('Waiting for a wall to pick it up…');
 
   // The (single, legacy) display heartbeats with the session it is showing.
   await postHeartbeat(request, { timerSessionId: session!.id });
-  await expect(ack).toHaveText('Showing on the display', { timeout: 10000 });
+  await expect(ack).toHaveText('Showing on the wall', { timeout: 10000 });
 });
 
 test('a custom minutes-and-seconds quick timer starts', async ({ page, request }) => {
@@ -203,7 +199,7 @@ test('a routine created through the form persists and survives a reload', async 
   // goto that starts under it is cancelled (net::ERR_ABORTED under a loaded
   // parallel run), so reload only once the entry is gone.
   await expect
-    .poll(() => page.evaluate(() => (window.history.state as { hsSheet?: string } | null)?.hsSheet ?? null))
+    .poll(() => page.evaluate(() => (window.history.state as { hsSheets?: string[] } | null)?.hsSheets ?? null))
     .toBeNull();
 
   // Routines are family data on disk, not editor config — a fresh load shows it.
@@ -238,9 +234,9 @@ test('a routine can be deleted from the list', async ({ page, request }) => {
   await openTimers(page);
 
   await page.getByRole('button', { name: 'Edit routine' }).click();
-  // Delete is a two-tap arm on one button: the label flips to "Really delete?".
+  // Delete asks in a confirm sheet, as every other thing a person built does.
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await page.getByRole('button', { name: 'Really delete?' }).click();
+  await confirmSheet(page).getByRole('button', { name: 'Delete', exact: true }).click();
 
   await expect.poll(async () => (await getRoutines(request)).length).toBe(0);
   await expect(page.getByText('Bedtime routine')).toHaveCount(0);
@@ -288,15 +284,16 @@ test('+1 min gives the running step another minute', async ({ page, request }) =
   await expect(page.getByRole('button', { name: '+1 min' })).toBeVisible();
 
   const before = await remainingSeconds(page);
-  const startedAtBefore = (await getSession(request))!.stepStartedAt;
+  const lengthBefore = (await getSession(request))!.steps[0].durationSec;
 
   await page.getByRole('button', { name: '+1 min' }).click();
 
-  // Exactly one minute of anchor shift, and the readout grows to match — an
-  // assertion on the timestamp, so no wall-clock waiting is involved.
+  // The step itself grows by exactly one minute and the readout grows to
+  // match: an assertion on the saved length, so no wall-clock waiting is
+  // involved.
   await expect
-    .poll(async () => (await getSession(request))!.stepStartedAt - startedAtBefore)
-    .toBe(60_000);
+    .poll(async () => (await getSession(request))!.steps[0].durationSec - lengthBefore)
+    .toBe(60);
   await expect.poll(async () => remainingSeconds(page)).toBeGreaterThan(before);
 });
 
@@ -311,6 +308,22 @@ test('skip advances a routine to the next step', async ({ page, request }) => {
   await expect(page.getByText('Step 2 of 2')).toBeVisible();
   await expect(page.getByText('Brush teeth')).toBeVisible();
   await expect.poll(async () => (await getSession(request))?.stepIndex).toBe(1);
+});
+
+test('a finished timer a wall still shows offers Stop on the phone, which clears it everywhere', async ({ page, request }) => {
+  await startQuick(request, 5);
+  await expect.poll(async () => (await getSession(request))?.status, { timeout: 15_000 }).toBe('done');
+  const session = await getSession(request);
+  // A wall without a touchscreen holds "Time's up!" and says so in its heartbeat.
+  await postHeartbeat(request, { timerSessionId: session!.id });
+  await openTimers(page);
+
+  const card = page.getByTestId('timer-times-up');
+  await expect(card).toContainText("Time's up!", { timeout: 10_000 });
+  await card.getByRole('button', { name: 'Stop' }).click();
+  await expect.poll(async () => (await getSession(request))?.status ?? 'cleared').not.toBe('done');
+  await postHeartbeat(request, { timerSessionId: null });
+  await expect(card).toHaveCount(0);
 });
 
 test('stop ends the session and removes the control card', async ({ page, request }) => {

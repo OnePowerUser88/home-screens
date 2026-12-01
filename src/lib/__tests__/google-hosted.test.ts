@@ -39,10 +39,9 @@ const {
   exchangePickerCode,
   isPickerConnected,
   hasPickerCredentials,
-  REDIRECT_URI,
 } = await import('@/lib/google-picker');
 const { googleCalendarTokenStore, googlePickerTokenStore } = await import('@/lib/google-token-stores');
-const { clearPendingSignIn } = await import('@/lib/google-picker-sign-in');
+const { clearPendingSignIn, REDIRECT_URI } = await import('@/lib/google-web-sign-in');
 
 const CALENDAR_TOKENS = 'data/google-tokens.json';
 const PICKER_TOKENS = 'data/google-picker-tokens.json';
@@ -57,7 +56,13 @@ function answerWith(body: Record<string, unknown>, status = 200) {
   const calls: Call[] = [];
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(input), body: new URLSearchParams(String(init?.body ?? '')) });
-    return { ok: status < 400, status, json: async () => body };
+    return {
+      ok: status < 400,
+      status,
+      headers: new Headers({ 'Content-Type': 'application/json' }),
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+    };
   }));
   return calls;
 }
@@ -126,7 +131,7 @@ describe('switched off with HS_GOOGLE_HOSTED=0', () => {
 
     expect(await hasPickerCredentials()).toBe(false);
     expect(await hasGoogleCredentials()).toBe(false);
-    await expect(getPickerAuthUrl()).rejects.toThrow('Photos Import Client ID and Secret');
+    await expect(getPickerAuthUrl()).rejects.toThrow('Web sign-in Client ID and Secret');
     await expect(requestDeviceCode()).rejects.toThrow('Client ID is not configured');
     expect(calls).toHaveLength(0);
   });
@@ -138,7 +143,7 @@ describe('switched off with HS_GOOGLE_HOSTED=0', () => {
   });
 });
 
-describe("the household's own Google app always wins", () => {
+describe("the household's own Google app is used unless the switch picks Home Screens' app", () => {
   it('Photos signs in with the saved app and writes the same tokens file as before', async () => {
     enableHosted();
     saveOwnPhotosApp();
@@ -176,7 +181,7 @@ describe("the household's own Google app always wins", () => {
     secrets.set('google_client_id', 'own-tv-id');
     const calls = answerWith({ device_code: 'dc', user_code: 'ABCD-EFGH' });
 
-    await expect(getPickerAuthUrl()).rejects.toThrow('Photos Import Client ID and Secret');
+    await expect(getPickerAuthUrl()).rejects.toThrow('Web sign-in Client ID and Secret');
     expect(await hasPickerCredentials()).toBe(false);
     // Starting a device flow needs only the id, exactly as before.
     await requestDeviceCode();

@@ -1,18 +1,31 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import type { ModuleStyle, NotesConfig, NotesFilter, NotesView } from '@/types/config';
 import type { Note } from '@/types/notes';
 import ModuleWrapper from '../ModuleWrapper';
-import { ModuleEmptyState } from '../ModuleStates';
+import { ModuleEmptyState, ModuleNotUpdatingState } from '../ModuleStates';
 import { useScaledFontSize } from '@/hooks/useScaledFontSize';
 import { useFetchData } from '@/hooks/useFetchData';
 import { useFamilyData } from '@/hooks/useFamilyData';
 import { useRealClock } from '@/hooks/useTZClock';
 import { useFormattingLocale, useTranslate } from '@/i18n';
 import { FETCH_KEY_REGISTRY, notesUrl } from '@/lib/fetch-keys';
-import { arrangeNotes, isMaterialView } from '@/lib/notes-rules';
-import { NotesHeader, clampSetting, type NotesContext } from './shared';
+import { arrangeNotes, isLive, isMaterialView, NOTES_TITLE_ROW_VIEWS } from '@/lib/notes-rules';
+import { notesCardDoor } from '@/lib/notes-wall';
+import { createDrawingRequest, createWallNoteRequest, deleteNoteRequest, sendNotesWrite } from '@/lib/notes-client';
+import { displayCache } from '@/lib/display-cache';
+import { displayFetch } from '@/lib/display-fetch';
+import type { NoteSurface } from '@/lib/note-drawing';
+import { TAP_CHECKBOX_ACCENT } from '../shared/TapCheckbox';
+import { NoteDrawDoor } from './NoteDrawDoor';
+import { NoteDrawSheet, type NoteDrawPost } from './NoteDrawSheet';
+import { NoteDrawingOverlay, NotePostedNotice } from './NoteDrawingOverlay';
+import { NotesAllSheet } from './NotesAllSheet';
+import { currentKeptNote, forgetKeptNote, keepNote, useKeptNote, type KeptNote } from './keptNote';
+import { ageOf, authorOf } from './shared';
+import { clampSetting, type NotesContext } from './shared';
+import { ModuleTitleRow } from '../shared/ModuleTitleRow';
 import { STEP_SECONDS } from './useStepper';
 import { BoardView } from './BoardView';
 import { CardsView } from './CardsView';
@@ -37,13 +50,30 @@ import { ReceiptView } from './materials/ReceiptView';
 import { NeonView } from './materials/NeonView';
 import { HeadlineView } from './materials/HeadlineView';
 import { MATERIAL_SURFACE } from './materials/surface';
+import { useHouseholdTimeFormat } from '@/hooks/useHouseholdTimeFormat';
+import type { TimeFormat } from '@/types/config';
 
 interface NotesModuleProps {
   config: NotesConfig;
   style: ModuleStyle;
   /** The display's IANA timezone (Settings), applied to every module by buildModuleProps. */
   timezone?: string;
+  /** The household's saved 12/24-hour choice, applied to every module the same way. */
+  timeFormat?: TimeFormat;
+  /** The card's address on a wall. Absent in the editor's canvas, where the card takes no touch. */
+  screenId?: string;
+  moduleId?: string;
 }
+
+/** The page a view's drawings are made on and drawn in: the whiteboard's marker, the chalkboard's chalk, paper, or the plain card. */
+const VIEW_SURFACE: Partial<Record<NotesView, NoteSurface>> = {
+  whiteboard: 'marker',
+  chalkboard: 'chalk',
+  fridge: 'paper',
+  notebook: 'paper',
+  receipt: 'paper',
+  headline: 'paper',
+};
 
 type NotesPayload = { notes: Note[] };
 
@@ -90,10 +120,6 @@ const FIT: Record<NotesView, { height: number; width: number }> = {
 
 /** Views that draw at most `maxNotes` in wall order. Timeline and Pinned and new cap in their own order. */
 const CAPPED_VIEWS: ReadonlySet<NotesView> = new Set(['board', 'cards', 'sticky', 'bubbles', 'compact', 'focus', 'chalkboard', 'whiteboard', 'fridge', 'notebook', 'receipt', 'headline']);
-/** Views with the title row. Spotlight, Strip, Ticker, Count and Latest have none. */
-const HEADED_VIEWS: ReadonlySet<NotesView> = new Set([
-  'board', 'cards', 'sticky', 'bubbles', 'compact', 'timeline', 'focus', 'by-person', 'pinned-new',
-]);
 /** Views that show the whole board whatever the filter says. */
 const WHOLE_BOARD_VIEWS: ReadonlySet<NotesView> = new Set(['timeline', 'by-person']);
 
@@ -104,7 +130,8 @@ function resolveFilter(filter: unknown): NotesFilter {
   return filter === 'pinned' || filter === 'important' ? filter : 'all';
 }
 
-export default function NotesModule({ config, style, timezone }: NotesModuleProps) {
+export default function NotesModule({ config, style, timezone, timeFormat: savedTimeFormat, screenId, moduleId }: NotesModuleProps) {
+  const timeFormat = useHouseholdTimeFormat(savedTimeFormat);
   const t = useTranslate('modules');
   const locale = useFormattingLocale();
   const view: NotesView = Object.hasOwn(FIT, config.view) ? config.view : 'board';
@@ -137,8 +164,97 @@ export default function NotesModule({ config, style, timezone }: NotesModuleProp
     [payload, now, filter, max, capped],
   );
 
-  // First fetch still in flight: a plain card, never a crash. A failed fetch
-  // falls through to the empty state rather than a blank card forever.
+  // A touch wall: the card knows its own address. The editor's canvas does
+  // not, and stays a picture.
+  const onWall = !!screenId && !!moduleId;
+  // The same rules the hub holds the wall to (`notesCardDraws`, `notesCardWrites`):
+  // a page and pens, a keyboard, or one button for both.
+  // The editor's canvas draws the button too, as a picture: the card then
+  // fits the same notes there as on the wall, and the switch visibly does something.
+  const wallDoor = notesCardDoor({ ...config, view });
+  const surface: NoteSurface = VIEW_SURFACE[view] ?? 'card';
+  const kept = useKeptNote();
+  const [drawing, setDrawing] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
+  // `sent`: what went up, so Undo can hand it back to be finished.
+  const [posted, setPosted] = useState<{ id: string; words: string; detail?: string; sent: KeptNote } | null>(null);
+  const openDrawing = useCallback((note: Note) => setOpened(note.id), []);
+  // Every note in one sheet: what "and N more" opens.
+  const [seeingAll, setSeeingAll] = useState(false);
+  const seeAll = useCallback(() => setSeeingAll(true), []);
+
+  // What the hub answered is every note, gone ones too; the wall's read holds only the live ones.
+  const showAnswer = useCallback((notes: Note[]) => {
+    const at = new Date();
+    displayCache.replace(notesUrl(), { notes: notes.filter((n) => isLive(n, at)) }, FETCH_KEY_REGISTRY.notes.ttlMs);
+  }, []);
+  const post = useCallback(async ({ drawing: lines, text = '', authorId, life, left }: NoteDrawPost) => {
+    const request = lines ? createDrawingRequest({ drawing: lines, authorId, life }) : createWallNoteRequest({ text, authorId, life });
+    const { notes, created, madeRoom = 0 } = await sendNotesWrite(displayFetch, request, t(lines ? 'notes.draw.failed' : 'notes.write.failed'));
+    showAnswer(notes);
+    // The side that did not go up (a page drawn before the words were typed) waits on the button.
+    if (left) keepNote(left);
+    else forgetKeptNote();
+    setDrawing(false);
+    if (created) {
+      const who = authorId ? roster.find((m) => m.id === authorId)?.name : undefined;
+      setPosted({
+        id: created.id,
+        words: who ? t('notes.wallPost.posted', { name: who }) : t('notes.wallPost.postedNobody'),
+        // The board was full of drawings: say that one came down, so nobody wonders where it went.
+        detail: [
+          madeRoom > 0 ? t('notes.draw.madeRoom') : '',
+          // One side went up and the other did not: say it is not lost, since the button is the only other sign.
+          left ? t(left.lines.length > 0 ? 'notes.leave.pageWaits' : 'notes.leave.wordsWait') : '',
+        ].filter(Boolean).join(' ') || undefined,
+        sent: lines ? { lines: lines.lines, text: '', mode: 'draw' } : { lines: [], text, mode: 'write' },
+      });
+    }
+  }, [t, roster, showAnswer]);
+  const undoPost = useCallback(async (id: string, sent: KeptNote) => {
+    const { notes } = await sendNotesWrite(displayFetch, deleteNoteRequest(id), t('notes.wallPost.undoFailed'));
+    showAnswer(notes);
+    // Off the board, not thrown away: a child who taps Undo wants the page
+    // or the words back, the way Undo works while drawing. The button reads
+    // "Finish your drawing" or "Finish your note" and opens on it, beside
+    // whatever was already waiting on the other side.
+    const waiting = currentKeptNote();
+    keepNote(sent.mode === 'draw' ? { ...sent, text: waiting?.text ?? '' } : { ...sent, lines: waiting?.lines ?? [] });
+  }, [t, showAnswer]);
+
+  const overlays = (
+    <>
+      {drawing && wallDoor && (
+        <NoteDrawSheet
+          surface={surface}
+          accent={TAP_CHECKBOX_ACCENT}
+          members={roster}
+          door={wallDoor}
+          startWith={kept ?? undefined}
+          onPost={post}
+          onClose={(left) => {
+            if (left) keepNote(left);
+            else forgetKeptNote();
+            setDrawing(false);
+          }}
+        />
+      )}
+      {posted && (
+        <NotePostedNotice key={posted.id} words={posted.words} detail={posted.detail} onUndo={() => undoPost(posted.id, posted.sent)} onDone={() => setPosted(null)} />
+      )}
+    </>
+  );
+  // An unfinished note names the button, as long as this card offers the side it is on.
+  const waitingWords = wallDoor !== 'draw' && !!kept && kept.text.trim() !== '';
+  const waitingPage = wallDoor !== 'write' && !!kept && kept.lines.length > 0;
+  const doorLabel = waitingWords && (kept.mode === 'write' || !waitingPage) ? 'notes.write.rowFinish'
+    : waitingPage ? 'notes.draw.rowFinish'
+      : wallDoor === 'both' ? 'notes.leave.row' : wallDoor === 'write' ? 'notes.write.row' : 'notes.draw.row';
+  const door = wallDoor
+    ? { label: t(doorLabel), onPress: () => { if (!onWall) return; setPosted(null); setDrawing(true); } }
+    : undefined;
+
+  // First fetch still in flight: a plain card, never a crash.
   if (!payload && !fetchError) {
     return (
       <ModuleWrapper style={style}>
@@ -146,6 +262,8 @@ export default function NotesModule({ config, style, timezone }: NotesModuleProp
       </ModuleWrapper>
     );
   }
+  // The first read failed: say so, not "No notes", which would be a guess.
+  if (!payload) return <ModuleNotUpdatingState style={style} error={fetchError} />;
 
   const emptyMessage = filter === 'pinned'
     ? t('notes.emptyPinned')
@@ -158,7 +276,20 @@ export default function NotesModule({ config, style, timezone }: NotesModuleProp
   // nothing to paint without notes, and its ink on a bare surface is
   // invisible on a dark wall.
   if (arranged.all.length === 0 && view !== 'count') {
-    return <ModuleEmptyState style={style} type="notes" message={emptyMessage} />;
+    // An empty board on a wall that draws still offers the button: the first
+    // note can be a drawing.
+    if (!door) return <ModuleEmptyState style={style} type="notes" message={emptyMessage} />;
+    return (
+      <ModuleWrapper style={style}>
+        <div ref={containerRef} data-testid="notes-empty-draw" data-view={view} className="flex flex-col h-full min-h-0 overflow-hidden" style={{ fontSize: `${scaledFontSize}px`, lineHeight: 1.2 }}>
+          <div className="flex flex-1 min-h-0 items-center justify-center text-center" style={{ fontSize: '0.8em', opacity: 0.6, padding: '0 0.5em' }}>
+            {filter === 'all' ? t(wallDoor === 'both' ? 'notes.emptyLeave' : wallDoor === 'write' ? 'notes.emptyWrite' : 'notes.emptyDraw') : emptyMessage}
+          </div>
+          <NoteDrawDoor label={door.label} accent={TAP_CHECKBOX_ACCENT} onPress={door.onPress} />
+        </div>
+        {overlays}
+      </ModuleWrapper>
+    );
   }
 
   const ctx: NotesContext = {
@@ -168,8 +299,11 @@ export default function NotesModule({ config, style, timezone }: NotesModuleProp
     now,
     locale,
     timezone,
+    timeFormat,
     t,
     fontPx: scaledFontSize,
+    onOpenDrawing: onWall ? openDrawing : undefined,
+    onSeeAll: onWall ? seeAll : undefined,
   };
   const stepSeconds = clampSetting(config.stepSeconds, STEP_SECONDS.min, STEP_SECONDS.max, STEP_SECONDS.fallback);
   const { all, shown, hidden } = arranged;
@@ -177,7 +311,7 @@ export default function NotesModule({ config, style, timezone }: NotesModuleProp
   const showTitle = config.showTitle !== false;
   // What every material view takes: the surface is the card, so it also
   // gets the card's padding and the width to lay out against.
-  const material = { ctx, all, shown, hidden, max, stepSeconds, title, heading: config.title?.trim() ?? '', showTitle, padding: style.padding, width: boxWidth, height: boxHeight };
+  const material = { ctx, all, shown, hidden, max, stepSeconds, title, heading: config.title?.trim() ?? '', showTitle, padding: style.padding, width: boxWidth, height: boxHeight, door };
 
   let body: ReactNode;
   switch (view) {
@@ -210,6 +344,20 @@ export default function NotesModule({ config, style, timezone }: NotesModuleProp
   }
 
   const count = all.length;
+  // The drawing opened large, while its note is still on the wall.
+  const openedNote = opened ? all.find((n) => n.id === opened) : undefined;
+  // A tap anywhere on a note opens it large: a card shows two or three lines
+  // of a typed note, and this is where the rest is read. One listener for
+  // every view, found through the row each view already marks, so no view
+  // changes its layout to become a button. The card's own buttons (a
+  // drawing, "Leave a note") keep their taps.
+  const openFromTap = (e: MouseEvent) => {
+    const target = e.target as Element;
+    if (target.closest('button, a')) return;
+    const row = target.closest('[data-testid="notes-note"]');
+    const id = row?.getAttribute('data-note') ?? row?.getAttribute('data-fit');
+    if (id && all.some((n) => n.id === id)) setOpened(id);
+  };
   // A material is its own card: the wrapper draws no surface, border, blur
   // or padding of its own and takes the material's ink and face, the way the
   // Sticky Note module replaces its paper. Radius, opacity and shadow stay.
@@ -222,22 +370,47 @@ export default function NotesModule({ config, style, timezone }: NotesModuleProp
         ref={containerRef}
         data-testid="notes-module"
         data-view={view}
+        onClick={onWall ? openFromTap : undefined}
         className="flex flex-col h-full min-h-0 overflow-hidden"
         // Normal line height, as the mockup draws: the page's 1.5 would make
         // every metadata line and one-line row half as tall again and push
         // notes into "and N more" for nothing.
         style={{ fontSize: `${scaledFontSize}px`, lineHeight: 1.2 }}
       >
-        {HEADED_VIEWS.has(view) && (
-          <NotesHeader
-            title={config.title?.trim() || t('notes.defaultTitle')}
-            showTitle={config.showTitle !== false}
+        {NOTES_TITLE_ROW_VIEWS.has(view) && (
+          <ModuleTitleRow
+            title={config.showTitle !== false ? config.title?.trim() || t('notes.defaultTitle') : undefined}
             // Compact keeps its header short: the bare number.
-            meta={view === 'compact' ? count : t('notes.count', { count })}
+            right={view === 'compact' ? count : t('notes.count', { count })}
           />
         )}
         {body}
+        {door && !isMaterialView(view) && <NoteDrawDoor label={door.label} accent={TAP_CHECKBOX_ACCENT} onPress={door.onPress} />}
       </div>
+      {overlays}
+      {seeingAll && (
+        <NotesAllSheet
+          notes={all}
+          ctx={ctx}
+          title={title}
+          count={t('notes.count', { count })}
+          surface={surface}
+          accent={TAP_CHECKBOX_ACCENT}
+          paused={!!openedNote}
+          onOpen={openDrawing}
+          onClose={() => setSeeingAll(false)}
+        />
+      )}
+      {openedNote && (
+        <NoteDrawingOverlay
+          note={openedNote}
+          author={authorOf(openedNote, members, t)}
+          age={ageOf(openedNote, ctx)}
+          surface={surface}
+          accent={TAP_CHECKBOX_ACCENT}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </ModuleWrapper>
   );
 }

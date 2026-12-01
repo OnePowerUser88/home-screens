@@ -6,9 +6,11 @@ import type { HostedGoogleClient } from './google-token-store';
  *
  * On by default now that Google has approved the apps; HS_GOOGLE_HOSTED=0
  * switches it off, which leaves a hub exactly as it was before the hosted
- * apps existed. Either way a household's own Google app, saved in Settings,
- * always wins (google-token-store.ts), so the hosted apps change nothing for
- * a household that already set one up.
+ * apps existed. A household's own Google app, saved in Settings, is used
+ * while `settings.googleApp` is `own` (the default) or whenever the hosted
+ * apps are switched off, so they change nothing for a household that already
+ * set one up until it flips the switch to Home Screens' app. The rule is
+ * `chooseGoogleApp` (google-app-choice.ts).
  *
  * Client ids are public (they appear in every sign-in link). Both secrets
  * stay in the sign-in helper (infrastructure/google-oauth-worker), never in
@@ -42,6 +44,18 @@ export function hostedCalendarClient(): HostedGoogleClient | null {
   return { clientId: HOSTED_CALENDAR_CLIENT_ID, tokenUrl };
 }
 
+/**
+ * Whether Home Screens' own app may offer adding calendar events. It takes a
+ * wider Google sign-in ("View and edit events"), which Google has approved,
+ * so it is on by default; `HS_GOOGLE_HOSTED_EVENTS=0` switches it off and
+ * leaves Home Screens' app only reading calendars. Households on their own
+ * Google app are not affected.
+ */
+export function hostedEventsEnabled(): boolean {
+  return process.env.HS_GOOGLE_HOSTED_EVENTS?.trim() !== '0';
+}
+
+/** Home Screens' web app: Google Photos import signs in with it, and so does Calendar when it adds events. */
 export function hostedPhotosClient(): HostedGoogleClient | null {
   if (!hostedEnabled()) return null;
   const tokenUrl = process.env.HS_GOOGLE_PHOTOS_TOKEN_URL?.trim() || PHOTOS_TOKEN_URL;

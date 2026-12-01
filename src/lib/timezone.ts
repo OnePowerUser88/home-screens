@@ -14,6 +14,9 @@
  * locale-independent integers.
  */
 import { DEFAULT_LOCALE } from '@/i18n/manifest';
+import type { TimeFormat } from '@/types/config';
+import { NO_VALUE } from './constants';
+import { DAY_MS } from './iso-date';
 
 /**
  * Curated list of common IANA zones used as the shared source of truth for
@@ -395,32 +398,141 @@ export interface ClockFormat {
   hour12: boolean;
 }
 
+/** How a time of day is written: 12 or 24 hour, in which language, read in which zone. */
+export interface TimeOfDayFormat {
+  timeFormat: TimeFormat;
+  /** BCP-47 tag for the language (`useFormattingLocale()` on the client). */
+  locale: string;
+  /**
+   * The zone to read the instant in. Unset reads the Date's own local
+   * getters, which is also right for a shifted Date (`toTZWallTime`).
+   */
+  timezone?: string;
+  /** 12-hour only: a leading zero on the hour (`08:05 AM`), for times that line up in a column. */
+  pad?: boolean;
+  /**
+   * The hour alone, with no minutes, as the language writes it: `8 AM`,
+   * `8 a. m.` in Spanish and `8 a.m.` in Dutch in 12-hour mode; `08` in
+   * 24-hour mode, which German writes `08 Uhr`, French `08 h` and Spanish `8`.
+   */
+  hourOnly?: boolean;
+  /**
+   * The numbers alone: no day period in 12-hour mode (`8:05`, `8` with
+   * `hourOnly`) and no word after a 24-hour hour (`08`, never `08 Uhr`). For a
+   * place too narrow for the words, where the hour cannot be mistaken or the
+   * caller adds its own short day period.
+   */
+  bare?: boolean;
+}
+
+type TimeOfDayShape = '24h' | '12h' | '12h-pad' | '24h-hour' | '12h-hour' | '12h-pad-hour';
+
 /**
- * Format a Date's time in the given timezone using Intl.
- * Useful for modules that display times from external sources (SunCalc, APIs)
- * where the Date is already a real UTC instant.
+ * The Intl options for each way `formatTimeOfDay` writes a time. They read a
+ * UTC probe, so the zone is added when the formatter is built.
+ *
+ * 24-hour is the language's short time style with a 24-hour clock rather than
+ * `hour: 'numeric', minute: '2-digit'`: Chromium, Safari and Node take
+ * `numeric` as "no leading zero" and write German `8:05` and Danish `8.05`,
+ * where the language's own pattern (and Firefox) writes `08:05` and `08.05`.
+ * The short style is the language's pattern in all of them, Spanish `8:05`
+ * included. In 12-hour mode it is the other way round (Chromium keeps the
+ * German leading zero in the short style, `08:05 AM`), so 12-hour asks for
+ * the fields.
  */
-export function formatTimeInTZ(
-  date: Date,
-  fmt: ClockFormat,
-  options?: Intl.DateTimeFormatOptions,
-): string {
-  if (isNaN(date.getTime())) return '—';
-  const base: Intl.DateTimeFormatOptions = {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: fmt.hour12,
-    ...options,
-  };
-  try {
-    return date.toLocaleTimeString(fmt.locale, {
-      ...base,
-      ...(fmt.timezone ? { timeZone: fmt.timezone } : {}),
-    });
-  } catch {
-    // Invalid timezone — format without timezone override
-    return date.toLocaleTimeString(fmt.locale, base);
+const TIME_OF_DAY_OPTIONS: Record<TimeOfDayShape, Intl.DateTimeFormatOptions> = {
+  '24h': { timeStyle: 'short', hourCycle: 'h23' },
+  '12h': { hour: 'numeric', minute: '2-digit', hour12: true },
+  '12h-pad': { hour: '2-digit', minute: '2-digit', hour12: true },
+  '24h-hour': { hour: 'numeric', hourCycle: 'h23' },
+  '12h-hour': { hour: 'numeric', hour12: true },
+  '12h-pad-hour': { hour: '2-digit', hour12: true },
+};
+
+// Building a formatter is the slow half of Intl, and a wall formats times
+// every second (the screensaver) and on every forecast and calendar render.
+const timeOfDayFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function timeOfDayFormatter(shape: TimeOfDayShape, locale: string): Intl.DateTimeFormat {
+  const key = `${shape}|${locale}`;
+  let formatter = timeOfDayFormatters.get(key);
+  if (!formatter) {
+    const options: Intl.DateTimeFormatOptions = { ...TIME_OF_DAY_OPTIONS[shape], timeZone: 'UTC' };
+    try {
+      formatter = new Intl.DateTimeFormat(locale, options);
+    } catch {
+      // A tag Intl cannot read (a hand-edited formattingLocale) writes in the default language.
+      formatter = new Intl.DateTimeFormat(DEFAULT_LOCALE, options);
+    }
+    timeOfDayFormatters.set(key, formatter);
   }
+  return formatter;
+}
+
+/**
+ * A time of day, written the way the household's formatting language writes
+ * it (the Unicode CLDR pattern Intl has for it), so every surface reads the
+ * same as the language's own calendars and clocks:
+ *
+ * | | 24-hour | 12-hour | hour only, 24 / 12 |
+ * |---|---|---|---|
+ * | en-US, pt-BR | `08:05` | `8:05 AM` | `08` / `8 AM` |
+ * | de-DE | `08:05` | `8:05 AM` | `08 Uhr` / `8 AM` |
+ * | fr-FR | `08:05` | `8:05 AM` | `08 h` / `8 AM` |
+ * | es-ES | `8:05` | `8:05 a. m.` | `8` / `8 a. m.` |
+ * | nl-NL | `08:05` | `8:05 a.m.` | `08` / `8 a.m.` |
+ * | da-DK | `08.05` | `8.05 AM` | `08` / `8 AM` |
+ *
+ * `pad` writes `08:05 AM` in 12-hour mode, and `bare` keeps the numbers
+ * alone (`8:05`, `08`). Spaces come back as plain spaces: engines disagree on
+ * whether the one before the day period is a narrow no-break space, and the
+ * server's render has to match the wall's.
+ *
+ * The hour and minute come from the zone's wall clock as plain numbers and are
+ * written from a UTC probe, so a household time that falls in the machine's
+ * own spring-forward gap still prints as itself.
+ */
+export function formatTimeOfDay(
+  instant: Date,
+  { timeFormat, locale, timezone, pad = false, hourOnly = false, bare = false }: TimeOfDayFormat,
+): string {
+  if (isNaN(instant.getTime())) return NO_VALUE;
+  const { minuteOfDay } = wallClockParts(instant, timezone);
+  const probe = new Date(minuteOfDay * 60_000);
+  const shape: TimeOfDayShape = timeFormat === '24h'
+    ? (hourOnly ? '24h-hour' : '24h')
+    : `12h${pad ? '-pad' : ''}${hourOnly ? '-hour' : ''}` as TimeOfDayShape;
+  const formatter = timeOfDayFormatter(shape, locale);
+  const text = bare ? numbersOnly(formatter.formatToParts(probe)) : formatter.format(probe);
+  return text.replace(/[\u00a0\u202f]/g, ' ');
+}
+
+/** The hour through the minute, with whatever the language puts between them (`8:05`, `8.05`, `8 h 05`). */
+function numbersOnly(parts: Intl.DateTimeFormatPart[]): string {
+  const first = parts.findIndex((part) => part.type === 'hour');
+  const last = parts.findLastIndex((part) => part.type === 'hour' || part.type === 'minute');
+  return parts.slice(first, last + 1).map((part) => part.value).join('');
+}
+
+/**
+ * An hour label for a forecast strip too tight for the words: the number alone
+ * in 24-hour mode (`08`, `8` in Spanish, where `08 Uhr` under every column
+ * runs together), and in 12-hour mode the day period closed up to the hour
+ * when it is two letters, with or without points (`8AM`, `8am`, `8a.m.` for
+ * Spanish `8 a. m.`). A longer one keeps its space, since `8vorm.` reads as a
+ * typo.
+ */
+export function tightHourLabel(instant: Date, fmt: Omit<TimeOfDayFormat, 'hourOnly' | 'bare'>): string {
+  if (fmt.timeFormat === '24h') return formatTimeOfDay(instant, { ...fmt, hourOnly: true, bare: true });
+  return formatTimeOfDay(instant, { ...fmt, hourOnly: true }).replace(/^(\d+)\s(\p{L}\.?)\s?(\p{L}\.?)$/u, '$1$2$3');
+}
+
+/**
+ * `formatTimeOfDay` for code that holds a `ClockFormat`: times from external
+ * sources (SunCalc, APIs) where the Date is a real instant.
+ */
+export function formatTimeInTZ(date: Date, fmt: ClockFormat): string {
+  return formatTimeOfDay(date, { timeFormat: fmt.hour12 ? '12h' : '24h', locale: fmt.locale, timezone: fmt.timezone });
 }
 
 /**
@@ -440,7 +552,7 @@ export function formatDateInTZ(
   options: Intl.DateTimeFormatOptions,
   locale: string = DEFAULT_LOCALE,
 ): string {
-  if (isNaN(date.getTime())) return '—';
+  if (isNaN(date.getTime())) return NO_VALUE;
   try {
     return date.toLocaleDateString(locale, {
       ...options,
@@ -487,9 +599,8 @@ function zoneOffsetMs(instantMs: number, timezone: string): number {
  * night is moved on by the size of the skip (02:30 in a skipped hour is 03:30).
  */
 function wallTimeToInstant(wallAsUtc: number, timezone: string): number {
-  const DAY = 86_400_000;
-  const before = zoneOffsetMs(wallAsUtc - DAY, timezone);
-  const after = zoneOffsetMs(wallAsUtc + DAY, timezone);
+  const before = zoneOffsetMs(wallAsUtc - DAY_MS, timezone);
+  const after = zoneOffsetMs(wallAsUtc + DAY_MS, timezone);
   const early = wallAsUtc - before;
   const late = wallAsUtc - after;
   const earlyHolds = zoneOffsetMs(early, timezone) === before;

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeLocalStorage } from '@/test-utils';
 import { act, cleanup, fireEvent, render as renderUI, screen, within } from '@testing-library/react';
 import core from '@/translations/en-US/core.json';
 import editor from '@/translations/en-US/editor.json';
@@ -98,19 +99,6 @@ function fakeHub(url: string, init?: RequestInit): Promise<Response> {
     const status = e instanceof NotesError ? e.status : 500;
     return Promise.resolve(reply(status, e instanceof NotesError ? refusalBody(e) : { error: (e as Error).message }));
   }
-}
-
-/** jsdom's localStorage is non-functional under this setup; stub an in-memory one. */
-function makeLocalStorage(): Storage {
-  const store = new Map<string, string>();
-  return {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => { store.set(k, String(v)); },
-    removeItem: (k: string) => { store.delete(k); },
-    clear: () => store.clear(),
-    key: (i: number) => [...store.keys()][i] ?? null,
-    get length() { return store.size; },
-  } as Storage;
 }
 
 function render() {
@@ -363,6 +351,33 @@ describe('NotesBoardModal', () => {
     expect(screen.getAllByTestId('notes-modal-gone-row').map((r) => r.getAttribute('data-note-id'))).toEqual(['old']);
   });
 
+  it('shows a note taken down, posted again or deleted at once, before the hub answers', async () => {
+    const released: Array<() => void> = [];
+    state.request.mockImplementation((url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return fakeHub(url, init);
+      return new Promise<Response>((resolve) => { released.push(() => { void fakeHub(url, init).then(resolve); }); });
+    });
+    render();
+    await settle();
+
+    fireEvent.click(within(rowFor('Dentist at four today')).getByTestId('notes-modal-take-down'));
+    await settle();
+    expect(writes).toEqual([]);
+    expect(rows()).toHaveLength(2);
+    expect(screen.getByText('2 on the wall · 2 gone')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('notes-modal-gone-toggle'));
+    const gone = () => screen.getAllByTestId('notes-modal-gone-row');
+    fireEvent.click(within(gone()[1]).getByTestId('notes-modal-repost'));
+    await settle();
+    expect(rows()).toHaveLength(3);
+    expect(gone().map((r) => r.getAttribute('data-note-id'))).toEqual(['important']);
+
+    while (released.length) { released.shift()?.(); await settle(); }
+    expect(writes.map((w) => w.body)).toEqual([{ action: 'take-down' }, { action: 'repost' }]);
+    expect(rows()).toHaveLength(3);
+  });
+
   it('deletes a gone note only after the confirm says yes', async () => {
     render();
     await settle();
@@ -370,7 +385,7 @@ describe('NotesBoardModal', () => {
 
     fireEvent.click(screen.getByTestId('notes-modal-delete'));
     await settle();
-    expect(useConfirmStore.getState().options.title).toBe('Delete note');
+    expect(useConfirmStore.getState().options.title).toBe('Delete this note?');
     act(() => useConfirmStore.getState().respond(false));
     await settle();
     expect(writes).toEqual([]);

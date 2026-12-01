@@ -46,7 +46,7 @@ test('setting a password from the Security page enables auth and shows a display
   // The display token, signed-in devices and the IP allowlist live under one
   // "Advanced network access" disclosure: the page leads with what the
   // password covers, not with network administration.
-  await page.getByText('Advanced network access').click();
+  await page.getByText('Advanced network access', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Reveal' })).toBeVisible();
 });
 
@@ -61,7 +61,7 @@ test('logging in and changing the password works end to end', async ({ page, con
   await modal.getByPlaceholder('Current password').fill(PASSWORD);
   await modal.getByPlaceholder('New password (min 8 characters)').fill(NEW_PASSWORD);
   await modal.getByPlaceholder('Confirm new password').fill(NEW_PASSWORD);
-  await modal.getByRole('button', { name: 'Change Password', exact: true }).click();
+  await modal.getByRole('button', { name: 'Change password', exact: true }).click();
 
   await expect(page.getByText(/changed/i)).toBeVisible();
 });
@@ -70,7 +70,7 @@ test('the display token can be revealed and regenerated', async ({ page }) => {
   await login(page, NEW_PASSWORD);
   await page.goto(SECURITY_URL);
 
-  await page.getByText('Advanced network access').click();
+  await page.getByText('Advanced network access', { exact: true }).click();
   // The panel shows two code blocks, the key and the example bookmark link,
   // so each carries its own test id. Styling classes are not an address.
   const tokenCode = page.getByTestId('display-key-value');
@@ -84,9 +84,8 @@ test('the display token can be revealed and regenerated', async ({ page }) => {
   const before = await tokenCode.innerText();
 
   await page.getByRole('button', { name: 'Make a new key' }).click();
-  // The confirm button reads "Confirm" (not "Regenerate"); it's the only
-  // Confirm on screen since session-revocation confirm isn't triggered.
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  // The first press swaps in the second step, whose button names the action too.
+  await page.getByRole('button', { name: 'Make a new key' }).click();
 
   await expect
     .poll(async () => tokenCode.innerText())
@@ -98,15 +97,15 @@ test('the IP allowlist rejects a malformed entry with an inline error', async ({
   await page.goto(SECURITY_URL);
 
   // The allowlist sits under the "Advanced network access" disclosure.
-  await page.getByText('Advanced network access').click();
+  await page.getByText('Advanced network access', { exact: true }).click();
   const entryInput = page.getByPlaceholder('192.168.1.0/24');
   await expect(entryInput).toBeVisible();
 
-  // A value that fails the dotted-quad shape → "That isn't an address". The bad
+  // A value that fails the dotted-quad shape → "That isn't an IP address". The bad
   // entry is never added to the list, so nothing gets saved.
   await entryInput.fill('not-an-ip');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByText("That isn't an address")).toBeVisible();
+  await expect(page.getByText("That isn't an IP address.")).toBeVisible();
   await expect(page.getByText('not-an-ip')).toHaveCount(0);
 
   // A valid IP with an out-of-range prefix → the slash-number explanation.
@@ -119,7 +118,7 @@ test('the IP allowlist accepts an entry and saves', async ({ page }) => {
   await login(page, NEW_PASSWORD);
   await page.goto(SECURITY_URL);
 
-  await page.getByText('Advanced network access').click();
+  await page.getByText('Advanced network access', { exact: true }).click();
 
   const entryInput = page.getByPlaceholder('192.168.1.0/24');
   await expect(entryInput).toBeVisible();
@@ -130,7 +129,7 @@ test('the IP allowlist accepts an entry and saves', async ({ page }) => {
   const saved = page.waitForResponse(
     (r) => r.url().includes('/api/auth/ip-allowlist') && r.request().method() === 'PUT',
   );
-  // Save button appears only once the list is dirty; label is "Save Changes".
+  // Save button appears only once the list is dirty; label is "Save".
   await page.getByRole('button', { name: /^Save/ }).click();
   const res = await saved;
   expect(res.ok()).toBe(true);
@@ -140,13 +139,12 @@ test('disabling auth from the Security page removes the login gate', async ({ pa
   await login(page, NEW_PASSWORD);
   await page.goto(SECURITY_URL);
 
-  // Section trigger says what it does to the password; the modal submit is
-  // still the short "Disable".
+  // The section's button and the window's own both say what happens to the password.
   await page.getByRole('button', { name: 'Turn the password off' }).click();
 
   const modal = passwordModal(page);
   await modal.getByPlaceholder('Current password').fill(NEW_PASSWORD);
-  await modal.getByRole('button', { name: 'Disable', exact: true }).click();
+  await modal.getByRole('button', { name: 'Turn it off', exact: true }).click();
 
   await expect(page.getByText('No password yet')).toBeVisible();
 

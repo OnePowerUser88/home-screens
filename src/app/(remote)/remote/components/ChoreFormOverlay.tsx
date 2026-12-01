@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Check, Users, X } from 'lucide-react';
+import { Check, Plus, Users, X } from 'lucide-react';
 import type { FamilyGroup, FamilyMember } from '@/types/family';
 import type {
   ChoreBonusClaim,
@@ -14,20 +14,22 @@ import type {
 import { getTimeOfDayLabelKey } from '@/components/modules/chore-chart/types';
 import { getLocalizedDayNames } from '@/lib/meal-constants';
 import { groupMembers } from '@/lib/family-groups';
-import FamilyManager from '@/components/family/FamilyManager';
-import ChoreIcon, { CHORE_ICONS } from '@/components/modules/chore-chart/ChoreIcon';
-import IconPicker from '@/components/modules/chore-chart/IconPicker';
+import PhoneFamilyManager from '@/components/family/PhoneFamilyManager';
+import { CHORE_ICONS } from '@/components/modules/chore-chart/ChoreIcon';
+import PhoneIconPicker from '@/components/custom-icons/PhoneIconPicker';
 import { useChoreForm, useChoreLabelMaps } from '@/components/modules/chore-chart/form-hooks';
 import { CHORE_STEPS_MAX_CHARS, comesBackHintKey, describeStepsCount } from '@/components/modules/chore-chart/chore-form-presentation';
-import { REMOTE_ACCENT, INPUT_STYLE, SELECT_STYLE, LABEL_STYLE } from './chore-form-styles';
-import { CHORE_FREQUENCIES, CHORE_ROTATIONS } from '@/lib/chore-constants';
+import { FIELD, FIELD_LABEL, FIELD_SELECT, REMOTE_ACCENT, REMOTE_ACCENT_INK, REMOTE_ON_ACCENT } from './remote-styles';
+import { CHORE_CLAIMS, CHORE_COMES_BACK, CHORE_FREQUENCIES, CHORE_KINDS, CHORE_ROTATIONS } from '@/lib/chore-constants';
+import { CHORE_TIME_ORDER } from '@/lib/chore-rows';
 import { useTranslate, useFormattingLocale } from '@/i18n';
 import FormOverlay from './FormOverlay';
+import { MemberFace } from './PersonChip';
 import SaveDeleteFooter from './SaveDeleteFooter';
-import { useFormDirty } from '@/hooks/useFormDirty';
 import ConfirmSheet from './ConfirmSheet';
 import { ChoiceList, Segmented } from './chore-choice-controls';
 import { memberInitials, memberInk } from '@/lib/family-avatar';
+import { buildDeleteConfirm, sheetQuestion } from '@/lib/delete-confirmations';
 
 const SUB_LABEL_STYLE = { fontSize: 12, fontWeight: 600, color: 'var(--hs-text-faint)', margin: '0 0 6px' } as const;
 
@@ -89,7 +91,7 @@ function ScheduleRow({ testId, name, color, days, dayNames, removeLabel, onToggl
                 fontSize: 13, fontWeight: 700, flexShrink: 0,
                 border: isOn ? 'none' : '1px solid var(--hs-border)',
                 background: isOn ? color : 'var(--hs-bg-panel)',
-                color: isOn ? '#fff' : 'var(--hs-text-faint)',
+                color: isOn ? memberInk(color) : 'var(--hs-text-faint)',
                 cursor: 'pointer', transition: 'all 0.15s',
               }}
             >
@@ -101,8 +103,6 @@ function ScheduleRow({ testId, name, color, days, dayNames, removeLabel, onToggl
     </div>
   );
 }
-
-const COMES_BACK: ChoreBonusComesBack[] = ['daily', 'weekly', 'manual'];
 
 /** The people in a group as overlapping initials; a group has no color of its own. */
 function GroupAvatarStack({ members }: { members: FamilyMember[] }) {
@@ -163,6 +163,7 @@ export default function ChoreFormOverlay({
 }) {
   const t = useTranslate('remote');
   const tModules = useTranslate('modules');
+  const tCore = useTranslate('core');
   const formattingLocale = useFormattingLocale();
   // Day-of-week labels follow the formatting locale, not the UI language.
   // Memoize so re-renders during day toggles don't redo seven
@@ -182,14 +183,11 @@ export default function ChoreFormOverlay({
     toggleDay, toggleAssignee, toggleGroup, toggleScheduleDay, addMemberToSchedule, toggleGroupScheduleDay, addGroupToSchedule,
     removeMemberFromSchedule, removeGroupFromSchedule,
     scheduleMembers, scheduleGroups, scheduleDays, unscheduledMembers, unscheduledGroups,
-    canSave, validationHintKind,
+    canSave, validationHintKind, dirty,
   } = f;
   const isBonus = kind === 'bonus';
   const onSchedule = !isBonus && rotation === 'schedule';
   const stepsCount = describeStepsCount(steps, tModules);
-  const dirty = useFormDirty([
-    kind, bonusClaim, comesBack, name, emoji, points, frequency, daysOfWeek, specificDate, timeOfDay, assigneeIds, assigneeGroupIds, rotation, schedule, groupSchedule,
-  ]);
   // "Enter a chore name" on a form nobody has touched yet reads as an error
   // before anything went wrong. Latch on the first edit and leave it on, so
   // clearing the name back to empty still shows the hint.
@@ -213,7 +211,7 @@ export default function ChoreFormOverlay({
         onBack={onBack}
         footer={
           <SaveDeleteFooter
-            saveLabel={isEdit ? t('choresManage.choreForm.saveSubmit') : t('choresManage.choreForm.addSubmit')}
+            saveLabel={isEdit ? undefined : t('choresManage.choreForm.addSubmit')}
             canSave={canSave}
             onSave={handleSubmit}
             notice={touched && validationHintKind ? tModules(`chore-chart.choreForm.validation.${validationHintKind}`) : null}
@@ -223,20 +221,20 @@ export default function ChoreFormOverlay({
         }
       >
         <div style={{ marginBottom: 24 }}>
-          <div style={LABEL_STYLE}>{t('choresManage.choreForm.nameLabel')}</div>
+          <div style={FIELD_LABEL}>{t('choresManage.choreForm.nameLabel')}</div>
           <input
             type="text"
             placeholder={t('choresManage.choreForm.namePlaceholder')}
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
-            style={INPUT_STYLE}
+            style={FIELD}
             autoFocus
           />
         </div>
 
         <div style={{ marginBottom: 24 }}>
-          <div style={LABEL_STYLE}>{tModules('chore-chart.choreForm.stepsLabel')}</div>
+          <div style={FIELD_LABEL}>{tModules('chore-chart.choreForm.stepsLabel')}</div>
           <textarea
             data-testid="chore-steps"
             placeholder={tModules('chore-chart.choreForm.stepsPlaceholder')}
@@ -244,7 +242,7 @@ export default function ChoreFormOverlay({
             onChange={(e) => setSteps(e.target.value)}
             rows={5}
             maxLength={CHORE_STEPS_MAX_CHARS}
-            style={{ ...INPUT_STYLE, minHeight: 120, resize: 'vertical', lineHeight: 1.4, fontFamily: 'inherit' }}
+            style={{ ...FIELD, minHeight: 120, resize: 'vertical', lineHeight: 1.4, fontFamily: 'inherit' }}
           />
           <p style={{ fontSize: 12, color: 'var(--hs-text-faint)', margin: '6px 0 0' }}>
             {tModules('chore-chart.choreForm.stepsHint')}
@@ -254,16 +252,16 @@ export default function ChoreFormOverlay({
         </div>
 
         <div style={{ marginBottom: 24 }}>
-          <div style={LABEL_STYLE}>{tModules('chore-chart.choreForm.kindLabel')}</div>
+          <div style={FIELD_LABEL}>{tModules('chore-chart.choreForm.kindLabel')}</div>
           <Segmented
             testId="chore-kind"
             label={tModules('chore-chart.choreForm.kindLabel')}
             value={kind}
             onChange={setKind}
-            options={[
-              { value: 'regular', label: tModules('chore-chart.choreForm.kindRegular') },
-              { value: 'bonus', label: tModules('chore-chart.choreForm.kindBonus') },
-            ]}
+            options={CHORE_KINDS.map((value) => ({
+              value,
+              label: tModules(value === 'regular' ? 'chore-chart.choreForm.kindRegular' : 'chore-chart.choreForm.kindBonus'),
+            }))}
           />
           {isBonus && (
             <p style={{ fontSize: 12, color: 'var(--hs-text-faint)', margin: '6px 0 0' }}>
@@ -272,12 +270,11 @@ export default function ChoreFormOverlay({
           )}
         </div>
 
-        <IconPicker
+        <PhoneIconPicker
           value={emoji}
           onChange={setEmoji}
-          icons={CHORE_ICONS}
+          choices={{ kind: 'icons', names: CHORE_ICONS }}
           label={t('choresManage.choreForm.iconLabel')}
-          variant="mobile"
           suggestedName={name}
         />
 
@@ -287,23 +284,23 @@ export default function ChoreFormOverlay({
             frequency next to it. */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 6 }}>
           <div>
-            <div style={LABEL_STYLE}>{t('choresManage.choreForm.ticketsLabel')}</div>
+            <div style={FIELD_LABEL}>{t('choresManage.choreForm.ticketsLabel')}</div>
             <input
               type="number"
               value={points}
               onChange={(e) => setPoints(e.target.value)}
               inputMode="numeric"
               min={0}
-              style={{ ...INPUT_STYLE, textAlign: 'center' }}
+              style={{ ...FIELD, textAlign: 'center' }}
             />
           </div>
           {isBonus ? null : (
             <div>
-              <div style={LABEL_STYLE}>{t('choresManage.choreForm.frequencyLabel')}</div>
+              <div style={FIELD_LABEL}>{t('choresManage.choreForm.frequencyLabel')}</div>
               <select
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value as ChoreResetFrequency)}
-                style={SELECT_STYLE}
+                style={FIELD_SELECT}
               >
                 {CHORE_FREQUENCIES.map((opt) => (
                   <option key={opt.value} value={opt.value}>{frequencyLabelMap[opt.value]}</option>
@@ -319,14 +316,14 @@ export default function ChoreFormOverlay({
         {/* Full width: "When I put it back" does not fit half a phone in any language. */}
         {isBonus && (
           <div style={{ marginBottom: 24 }}>
-            <div style={LABEL_STYLE}>{tModules('chore-chart.choreForm.comesBackLabel')}</div>
+            <div style={FIELD_LABEL}>{tModules('chore-chart.choreForm.comesBackLabel')}</div>
             <select
               value={comesBack}
               onChange={(e) => setComesBack(e.target.value as ChoreBonusComesBack)}
-              style={SELECT_STYLE}
+              style={FIELD_SELECT}
               data-testid="chore-comes-back"
             >
-              {COMES_BACK.map((value) => (
+              {CHORE_COMES_BACK.map((value) => (
                 <option key={value} value={value}>{tModules(`chore-chart.bonus.comesBack.${value}`)}</option>
               ))}
             </select>
@@ -341,20 +338,19 @@ export default function ChoreFormOverlay({
           </div>
         )}
 
-        {members.length === 0 && <div style={{ marginBottom: 24 }}><FamilyManager variant="mobile" /></div>}
+        {members.length === 0 && <div style={{ marginBottom: 24 }}><PhoneFamilyManager /></div>}
 
         {isBonus && (
           <div style={{ marginBottom: 24 }}>
-            <div style={LABEL_STYLE}>{tModules('chore-chart.choreForm.claimLabel')}</div>
+            <div style={FIELD_LABEL}>{tModules('chore-chart.choreForm.claimLabel')}</div>
             <ChoiceList<ChoreBonusClaim>
               testId="chore-bonus-claim"
               label={tModules('chore-chart.choreForm.claimLabel')}
               value={bonusClaim}
               onChange={setBonusClaim}
-              options={[
-                { value: 'first', label: tModules('chore-chart.bonus.upForGrabs'), hint: tModules('chore-chart.choreForm.claimFirstHint') },
-                { value: 'each', label: tModules('chore-chart.bonus.everyoneCan'), hint: tModules('chore-chart.choreForm.claimEachHint') },
-              ]}
+              options={CHORE_CLAIMS.map((value) => (value === 'first'
+                ? { value, label: tModules('chore-chart.bonus.upForGrabs'), hint: tModules('chore-chart.choreForm.claimFirstHint') }
+                : { value, label: tModules('chore-chart.bonus.everyoneCan'), hint: tModules('chore-chart.choreForm.claimEachHint') }))}
             />
             {/* The grab limit and when a grab ends are household-wide, set elsewhere. */}
             {bonusClaim === 'first' && (
@@ -367,7 +363,7 @@ export default function ChoreFormOverlay({
 
         {!onSchedule && (
           <div style={{ marginBottom: 24 }}>
-            <div style={LABEL_STYLE}>{isBonus ? tModules('chore-chart.choreForm.whoCanLabel') : t('choresManage.choreForm.assignToLabel')}</div>
+            <div style={FIELD_LABEL}>{isBonus ? tModules('chore-chart.choreForm.whoCanLabel') : t('choresManage.choreForm.assignToLabel')}</div>
             {/* A household that never made a group sees the form it always had. */}
             {groups.length > 0 && (
               <>
@@ -411,7 +407,7 @@ export default function ChoreFormOverlay({
                             background: isPicked ? REMOTE_ACCENT : 'transparent',
                           }}
                         >
-                          {isPicked && <Check size={14} color="white" strokeWidth={3} />}
+                          {isPicked && <Check size={14} color={REMOTE_ON_ACCENT} strokeWidth={3} />}
                         </div>
                         <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--hs-text-body)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {group.name}
@@ -421,7 +417,7 @@ export default function ChoreFormOverlay({
                     );
                   })}
                 </div>
-                <p style={{ fontSize: 12, color: goesToNobody ? 'var(--hs-warning)' : 'var(--hs-text-faint)', margin: '0 0 14px' }}>
+                <p style={{ fontSize: 12, color: goesToNobody ? 'var(--hs-warning-ink)' : 'var(--hs-text-faint)', margin: '0 0 14px' }}>
                   {tModules(goesToNobody ? 'chore-chart.choreForm.emptyGroupNote' : isBonus ? 'chore-chart.choreForm.groupsHintBonus' : 'chore-chart.choreForm.groupsHint')}
                 </p>
                 <div style={SUB_LABEL_STYLE}>{tModules('chore-chart.choreForm.peopleLabel')}</div>
@@ -464,7 +460,7 @@ export default function ChoreFormOverlay({
                         background: isAssigned ? m.color : 'transparent',
                       }}
                     >
-                      {isAssigned && <Check size={14} color="white" strokeWidth={3} />}
+                      {isAssigned && <Check size={14} color={memberInk(m.color)} strokeWidth={3} />}
                     </div>
                     <div
                       style={{
@@ -478,11 +474,7 @@ export default function ChoreFormOverlay({
                         background: `color-mix(in srgb, ${m.color} 15%, transparent)`,
                       }}
                     >
-                      {m.emoji ? (
-                        <ChoreIcon value={m.emoji} size={18} color={m.color} fallback={<span style={{ fontSize: 14, fontWeight: 600, color: m.color }}>{memberInitials(m.name)}</span>} />
-                      ) : (
-                        <span style={{ fontSize: 14, fontWeight: 600, color: m.color }}>{memberInitials(m.name)}</span>
-                      )}
+                      <MemberFace member={m} size={18} initialsSize={14} color={m.color} />
                     </div>
                     <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--hs-text-body)', flex: 1 }}>
                       {m.name}
@@ -502,7 +494,7 @@ export default function ChoreFormOverlay({
 
         {onSchedule && (
           <div style={{ marginBottom: 24 }}>
-            <div style={LABEL_STYLE}>{t('choresManage.choreForm.weeklyScheduleLabel')}</div>
+            <div style={FIELD_LABEL}>{t('choresManage.choreForm.weeklyScheduleLabel')}</div>
             <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid var(--hs-border)' }}>
               {/* A group's row is everyone in it, whoever that is on the day. */}
               {scheduleGroups.map((group) => (
@@ -510,7 +502,7 @@ export default function ChoreFormOverlay({
                   key={group.id}
                   testId={`schedule-group-${group.id}`}
                   name={group.name}
-                  color={REMOTE_ACCENT}
+                  color={REMOTE_ACCENT_INK}
                   days={groupSchedule[group.id] ?? []}
                   dayNames={dayNamesShort}
                   removeLabel={tModules('chore-chart.choreForm.removeFromSchedule', { name: group.name })}
@@ -541,11 +533,7 @@ export default function ChoreFormOverlay({
                           flexShrink: 0, background: `color-mix(in srgb, ${member.color} 15%, transparent)`,
                         }}
                       >
-                        {member.emoji ? (
-                          <ChoreIcon value={member.emoji} size={16} color={member.color} fallback={<span style={{ fontSize: 13, fontWeight: 600, color: member.color }}>{memberInitials(member.name)}</span>} />
-                        ) : (
-                          <span style={{ fontSize: 13, fontWeight: 600, color: member.color }}>{memberInitials(member.name)}</span>
-                        )}
+                        <MemberFace member={member} size={16} initialsSize={13} color={member.color} />
                       </div>
                     }
                   />
@@ -553,7 +541,7 @@ export default function ChoreFormOverlay({
               })}
             </div>
             {goesToNobody && (
-              <p style={{ fontSize: 12, color: 'var(--hs-warning)', margin: '8px 0 0' }}>
+              <p style={{ fontSize: 12, color: 'var(--hs-warning-ink)', margin: '8px 0 0' }}>
                 {tModules('chore-chart.choreForm.emptyGroupNote')}
               </p>
             )}
@@ -565,6 +553,7 @@ export default function ChoreFormOverlay({
                     type="button"
                     className="press-scale-xs"
                     onClick={() => addGroupToSchedule(group.id)}
+                    aria-label={tModules('chore-chart.choreForm.addToSchedule', { name: group.name })}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 6,
                       padding: '8px 12px', minHeight: 44, borderRadius: 10, maxWidth: '100%',
@@ -573,7 +562,7 @@ export default function ChoreFormOverlay({
                       color: 'var(--hs-text-faint)', fontSize: 13, cursor: 'pointer',
                     }}
                   >
-                    <span style={{ fontSize: 14 }}>+</span>
+                    <Plus size={14} aria-hidden />
                     <Users size={14} aria-hidden />
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{group.name}</span>
                   </button>
@@ -584,25 +573,27 @@ export default function ChoreFormOverlay({
                     type="button"
                     className="press-scale-xs"
                     onClick={() => addMemberToSchedule(m.id)}
+                    aria-label={tModules('chore-chart.choreForm.addToSchedule', { name: m.name })}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 6,
-                      padding: '8px 12px', minHeight: 44, borderRadius: 10,
+                      padding: '8px 12px', minHeight: 44, borderRadius: 10, maxWidth: '100%',
                       background: 'var(--hs-bg-panel)',
                       border: '1px dashed var(--hs-border)',
                       color: 'var(--hs-text-faint)', fontSize: 13, cursor: 'pointer',
                     }}
                   >
-                    <span style={{ fontSize: 14 }}>+</span> {m.name}
+                    <Plus size={14} aria-hidden />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
                   </button>
                 ))}
               </div>
             )}
             <div style={{ marginTop: 10, fontSize: 12, color: 'var(--hs-text-faint)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span>{t('choresManage.choreForm.coverageLabel', { covered: scheduleDays.length })}</span>
+              <span>{tCore('chores.coverage', { covered: scheduleDays.length })}</span>
               {scheduleDays.length < 7 && (
                 <>
                   {' · '}
-                  <span style={{ color: 'var(--hs-warning)', fontSize: 12 }}>
+                  <span style={{ color: 'var(--hs-warning-ink)', fontSize: 12 }}>
                     {tModules('chore-chart.choreForm.coverageUncovered', {
                       days: [0,1,2,3,4,5,6].filter((d) => !scheduleDays.includes(d)).map((d) => dayNamesShort[d]).join(', '),
                     })}
@@ -615,7 +606,7 @@ export default function ChoreFormOverlay({
 
         {frequency !== 'once' && canRotate && (
           <div style={{ marginBottom: 24 }}>
-            <div style={LABEL_STYLE}>{t('choresManage.choreForm.rotationLabel')}</div>
+            <div style={FIELD_LABEL}>{t('choresManage.choreForm.rotationLabel')}</div>
             <select
               value={rotation}
               onChange={(e) => {
@@ -624,7 +615,7 @@ export default function ChoreFormOverlay({
                 else if (rotation === 'schedule') switchFromSchedule(val);
                 else setRotation(val);
               }}
-              style={SELECT_STYLE}
+              style={FIELD_SELECT}
             >
               {CHORE_ROTATIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>{rotationLabelMap[opt.value]}</option>
@@ -636,7 +627,7 @@ export default function ChoreFormOverlay({
         {/* Days — date picker for one-time, day-of-week toggles for recurring */}
         {!onSchedule && (
           <div style={{ marginBottom: 24 }}>
-            <div style={LABEL_STYLE}>
+            <div style={FIELD_LABEL}>
               {frequency === 'once' && !isBonus
                 ? t('choresManage.choreForm.dateLabel')
                 : t('choresManage.choreForm.daysLabel')}
@@ -646,7 +637,7 @@ export default function ChoreFormOverlay({
                 type="date"
                 value={specificDate}
                 onChange={(e) => setSpecificDate(e.target.value)}
-                style={INPUT_STYLE}
+                style={FIELD}
               />
             ) : (
               <div style={{ display: 'flex', gap: 6 }}>
@@ -692,13 +683,13 @@ export default function ChoreFormOverlay({
         {/* A bonus chore sits in its own section on every screen, never in a time of day. */}
         {!isBonus && (
           <div style={{ marginBottom: 24 }}>
-            <div style={LABEL_STYLE}>{t('choresManage.choreForm.timeOfDayLabel')}</div>
+            <div style={FIELD_LABEL}>{t('choresManage.choreForm.timeOfDayLabel')}</div>
             <select
               value={timeOfDay}
               onChange={(e) => setTimeOfDay(e.target.value as ChoreTimeOfDay)}
-              style={SELECT_STYLE}
+              style={FIELD_SELECT}
             >
-              {(['morning', 'afternoon', 'evening', 'anytime'] as const).map((tod) => (
+              {CHORE_TIME_ORDER.map((tod) => (
                 <option key={tod} value={tod}>
                   {tModules(getTimeOfDayLabelKey(tod))}
                 </option>
@@ -710,9 +701,7 @@ export default function ChoreFormOverlay({
 
       {showConfirm && onDelete && (
         <ConfirmSheet
-          title={t('choresManage.choreDelete.title', { name })}
-          description={t('choresManage.choreDelete.description')}
-          confirmLabel={t('choresManage.choreDelete.confirmLabel')}
+          {...sheetQuestion(buildDeleteConfirm({ verb: 'delete', name, consequence: tCore('chores.deleteBody') }, tCore))}
           onConfirm={() => { onDelete(); }}
           onCancel={() => setShowConfirm(false)}
         />

@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DayNotesError, NO_DAY_NOTES, LAST_DAY_NOTES_PAGE, addDayNote, addIsoDays, clampDayNoteText, dayNoteLength, dayNotesFor,
-  hasDayNoteIn, indexDayNotes, isIsoDate, normalizeDayNoteText, notesOnDay, removeDayNote, sweepDayNotes, updateDayNote,
-  upcomingDays, validateDayNotesData,
+  DayNotesError,
+  NO_DAY_NOTES,
+  LAST_DAY_NOTES_PAGE,
+  addDayNote,
+  dayNotesFor,
+  hasDayNoteInWindow,
+  indexDayNotes,
+  notesOnDay,
+  removeDayNote,
+  sweepDayNotes,
+  updateDayNote,
+  upcomingDays,
+  validateDayNotesData,
 } from '../day-notes';
 import { DAY_NOTES_LIMITS, type DayNote, type DayNotesData } from '@/types/day-notes';
+import { addIsoDays } from '../iso-date';
 
 const TODAY = '2026-11-02';
 const note = (id: string, date: string, text = `Note ${id}`): DayNote => ({ id, date, text });
@@ -20,36 +31,6 @@ function refused(fn: () => unknown, status: number): string {
   }
   throw new Error('expected a refusal');
 }
-
-describe('dates', () => {
-  it('takes real calendar days only', () => {
-    expect(isIsoDate('2026-11-02')).toBe(true);
-    expect(isIsoDate('2028-02-29')).toBe(true);
-    expect(isIsoDate('2026-02-29')).toBe(false);
-    expect(isIsoDate('2026-11-2')).toBe(false);
-    expect(isIsoDate(20261102)).toBe(false);
-  });
-  it('counts calendar days across months, years and the daylight-saving change', () => {
-    expect(addIsoDays('2026-10-31', 1)).toBe('2026-11-01');
-    expect(addIsoDays('2026-12-31', 1)).toBe('2027-01-01');
-    expect(addIsoDays('2026-03-01', -1)).toBe('2026-02-28');
-  });
-});
-
-describe('words', () => {
-  it('makes one tidy line', () => {
-    expect(normalizeDayNoteText('  Picture   day\n bring\tboots  ')).toBe('Picture day bring boots');
-  });
-  it('counts characters as people see them: an emoji is one', () => {
-    expect(dayNoteLength('Costume party \u{1F383}')).toBe(15);
-    expect('Costume party \u{1F383}'.length).toBe(16);
-  });
-  it('cuts to the cap by that count, never through an emoji', () => {
-    const long = '\u{1F383}'.repeat(DAY_NOTES_LIMITS.maxTextLength + 5);
-    expect(dayNoteLength(clampDayNoteText(long))).toBe(DAY_NOTES_LIMITS.maxTextLength);
-    expect(clampDayNoteText('short')).toBe('short');
-  });
-});
 
 describe('addDayNote', () => {
   it('writes a tidied note for today or a later day, after the ones already there', () => {
@@ -130,9 +111,11 @@ describe('the view index', () => {
     expect(dayNotesFor(undefined, new Date(2026, 10, 4))).toEqual([]);
   });
   it('says whether any day in view has a note', () => {
-    expect(hasDayNoteIn(index, [new Date(2026, 10, 3), new Date(2026, 10, 4)])).toBe(true);
-    expect(hasDayNoteIn(index, [new Date(2026, 10, 6)])).toBe(false);
-    expect(hasDayNoteIn(NO_DAY_NOTES, [new Date(2026, 10, 4)])).toBe(false);
+    expect(hasDayNoteInWindow(index, new Date(2026, 10, 3), new Date(2026, 10, 5))).toBe(true);
+    // The end day is not part of the window.
+    expect(hasDayNoteInWindow(index, new Date(2026, 10, 3), new Date(2026, 10, 4))).toBe(false);
+    expect(hasDayNoteInWindow(index, new Date(2026, 10, 6), new Date(2026, 10, 7))).toBe(false);
+    expect(hasDayNoteInWindow(NO_DAY_NOTES, new Date(2026, 10, 4), new Date(2026, 10, 5))).toBe(false);
     expect(indexDayNotes([])).toBe(NO_DAY_NOTES);
   });
 });

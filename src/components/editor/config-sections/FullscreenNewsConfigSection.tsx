@@ -3,6 +3,7 @@
 import Toggle from '@/components/ui/Toggle';
 import Slider from '@/components/ui/Slider';
 import ColorPicker from '@/components/ui/ColorPicker';
+import LabeledInput from '@/components/ui/LabeledInput';
 import LabeledSelect from '@/components/ui/LabeledSelect';
 import RefreshIntervalSlider from './RefreshIntervalSlider';
 import FullscreenThemeSelect from './FullscreenThemeSelect';
@@ -11,12 +12,14 @@ import { NewsSourcesFields } from './news/NewsSourcesFields';
 import { NewsFiltersFields } from './news/NewsFiltersFields';
 import { useModuleConfig } from '@/hooks/useModuleConfig';
 import { useTranslate } from '@/i18n';
+import { mastheadTitle } from '@/components/modules/fullscreen-news/news-canvas';
 import type { FullscreenNewsConfig, FullscreenNewsView, ModuleInstance } from '@/types/config';
 
 type Config = Partial<FullscreenNewsConfig>;
 
 export function FullscreenNewsConfigSection({ mod, screenId }: { mod: ModuleInstance; screenId: string }) {
   const t = useTranslate('editor');
+  const tModules = useTranslate('modules');
   const { config: c, set } = useModuleConfig<Config>(mod, screenId);
   const typographySizeOptions = useTypographySizeOptions();
 
@@ -42,8 +45,20 @@ export function FullscreenNewsConfigSection({ mod, screenId }: { mod: ModuleInst
         options={VIEWS}
       />
 
+      {/* Only the front page has a masthead. */}
+      {c.view === 'front-page' && (
+        <LabeledInput
+          label={t('configSections.news.headerText')}
+          value={c.title ?? ''}
+          onChange={(v) => set({ title: v || undefined })}
+          // What the page is headed with when the box is left empty: the one feed's name, or News for several.
+          placeholder={mastheadTitle({ feeds: c.feeds ?? [] }, tModules)}
+        />
+      )}
+
       <Slider
-        label={t('configSections.fullscreen-news.rotateSeconds')}
+        // The front page turns pages of stories, in the news tile's words; the story view changes its one story.
+        label={c.view === 'front-page' ? t('configSections.sports.rotateSeconds') : t('configSections.fullscreen-news.rotateSeconds')}
         value={(c.rotateIntervalMs ?? 15000) / 1000}
         min={5}
         max={60}
@@ -79,6 +94,16 @@ export function FullscreenNewsConfigSection({ mod, screenId }: { mod: ModuleInst
         onChange={(v) => set({ showTimestamp: v })}
       />
       <Toggle
+        label={t('configSections.news.highlightBreaking')}
+        checked={c.highlightBreaking !== false}
+        onChange={(v) => set({ highlightBreaking: v })}
+      />
+      <Toggle
+        label={t('configSections.news.showNewMarker')}
+        checked={c.showNewMarker === true}
+        onChange={(v) => set({ showNewMarker: v })}
+      />
+      <Toggle
         label={t('configSections.fullscreen-news.showTime')}
         checked={c.showTime !== false}
         onChange={(v) => set({ showTime: v })}
@@ -101,6 +126,7 @@ export function FullscreenNewsConfigSection({ mod, screenId }: { mod: ModuleInst
       {c.accentColor ? (
         <ColorPicker
           label={t('configSections.fullscreen-news.accentColor')}
+          swatches="accent"
           value={c.accentColor}
           onChange={(v) => set({ accentColor: v })}
         />

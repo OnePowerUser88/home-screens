@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, ChevronRight, CloudOff, Pencil, Search } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, CloudOff, Pencil, Search, UtensilsCrossed } from 'lucide-react';
 import type { SavedMeal } from '@/types/config';
 import { DEFAULT_MEAL_EMOJI, LIBRARY_FILTERS, getMealSlotLabelKey, type LibraryFilter } from '@/lib/meal-constants';
 import type { MealPickTarget } from '@/lib/meal-courses';
@@ -13,18 +13,21 @@ import {
   pickerMealGroups,
 } from '@/lib/meal-dish-rules';
 import { editorFetch } from '@/lib/editor-fetch';
-import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { useSheetTapGuard } from '@/hooks/useSheetTapGuard';
 import { useTranslate } from '@/i18n';
 import { useMealieRecipeBrowser } from '@/components/meals/useMealieRecipeBrowser';
 import Glyph from '@/components/ui/Glyph';
 import { useMealieRecipeCount } from '../hooks/useMealieRecipeCount';
 import MealThumb from './MealThumb';
-import { mealieSearchFailedWords, RetryButton } from './MealsMealieStatus';
-import { CenterMessage, FilterChip, RecipeSearchBox, RecipeShortcutChips, RecipeSkeletonRows } from './MealieRecipeParts';
+import TallSheet from './TallSheet';
+import { mealieSearchFailedWords } from './MealsMealieStatus';
+import { RecipeSearchBox, RecipeShortcutChips, RecipeSkeletonRows } from './MealieRecipeParts';
+import { RetryButton } from './RetryButton';
+import EmptyState from './EmptyState';
+import ChipButton from './ChipButton';
 import { formatShownMinutes } from './meals-shared';
-import { REMOTE_ACCENT } from './chore-form-styles';
+import { REMOTE_ACCENT, REMOTE_ACCENT_INK, SECTION_HEADING } from './remote-styles';
 import { withAlpha } from '@/lib/hex-color';
+import { mealiePlaces } from '@/components/meals/mealie-places';
 
 interface MealPickerSheetProps {
   target: MealPickTarget;
@@ -62,87 +65,41 @@ function useTitle(target: MealPickTarget): string {
  */
 export default function MealPickerSheet(props: MealPickerSheetProps) {
   const { fromMealie, library, onClose, subtitle, target } = props;
-  const t = useTranslate('remote');
   const title = useTitle(target);
-  const dialogRef = useFocusTrap<HTMLDivElement>({ focus: 'container' });
-  // The tap that picks a dish closes the picker: a second tap of a double
-  // tap must not land on the meal sheet under it ("Change the drink").
-  useSheetTapGuard();
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 110, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.6)' }} />
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        tabIndex={-1}
-        data-testid="meal-picker"
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape') return;
-          e.stopPropagation();
-          onClose();
-        }}
-        style={{
-          outline: 'none',
-          position: 'relative',
-          background: 'var(--hs-bg-body)',
-          borderRadius: '16px 16px 0 0',
-          // Mealie's list fills in as it answers, and the family's meals
-          // narrow as words are typed: a fixed height keeps the sheet (and
-          // the box under the finger) from jumping while they do.
-          ...(fromMealie || library.length > 0 ? { height: '85vh' } : { maxHeight: '60vh' }),
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: '0 -8px 40px rgba(0,0,0,0.4)',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0', flex: 'none' }}>
-          <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--hs-text-faint)' }} />
-        </div>
-        {fromMealie ? (
-          <>
-            <div style={{ padding: '4px 16px 12px', borderBottom: '1px solid var(--hs-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flex: 'none' }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--hs-text-primary)', lineHeight: '24px' }}>{title}</div>
-                <div style={{ fontSize: 12, color: 'var(--hs-text-faint)', marginTop: 2, lineHeight: '18px' }}>{subtitle}</div>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                style={{
-                  minWidth: 44, minHeight: 44, padding: '4px 14px', fontSize: 13, fontWeight: 600, borderRadius: 8,
-                  border: '1px solid var(--hs-border)', background: 'transparent', color: 'var(--hs-text-muted)',
-                  cursor: 'pointer', fontFamily: 'inherit', flex: 'none',
-                }}
-              >
-                {t('mealPicker.cancel')}
-              </button>
-            </div>
-            <MealieBody {...props} />
-          </>
-        ) : (
-          <>
-            <div style={{ padding: '8px 16px 10px', borderBottom: '1px solid var(--hs-border)', flex: 'none' }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--hs-text-primary)' }}>{title}</div>
-              <div style={{ fontSize: 12, color: 'var(--hs-text-faint)', marginTop: 2 }}>{subtitle}</div>
-            </div>
-            <LocalBody {...props} />
-          </>
-        )}
-      </div>
-    </div>
+    <TallSheet
+      label={title}
+      title={title}
+      subtitle={subtitle}
+      onClose={onClose}
+      // Over the meal sheet when opened from its Change and Add buttons.
+      layer="sheetOverSheet"
+      testId="meal-picker"
+      // Mealie's list fills in as it answers, and the family's meals narrow
+      // as words are typed: a fixed height keeps the sheet (and the box
+      // under the finger) from jumping while they do.
+      size={fromMealie || library.length > 0 ? { height: '85vh' } : { maxHeight: '60vh' }}
+      // The tap that picks a dish closes the picker: a second tap of a
+      // double tap must not land on the meal sheet under it ("Change the drink").
+      guardTaps
+    >
+      {fromMealie ? <MealieBody {...props} /> : <LocalBody {...props} />}
+    </TallSheet>
   );
 }
 
+/** An empty or failed search inside the sheet, which has less room than a tab. */
+const SHEET_EMPTY = { padding: '56px 8px 0' };
+
 function Tick() {
-  return <span aria-hidden="true" style={{ fontSize: 15, color: REMOTE_ACCENT, fontWeight: 700, flex: 'none' }}>&#10003;</span>;
+  return <Check size={16} strokeWidth={3} aria-hidden="true" style={{ color: REMOTE_ACCENT_INK, flex: 'none' }} />;
 }
 
 /** Mealie's recipes, searched live through the hub. */
 function MealieBody({ target, chosenIds, onPickMeal, onPickText }: MealPickerSheetProps) {
   const t = useTranslate('remote');
+  const tCore = useTranslate('core');
   // Starts on the shortcuts, not on a search for the note the slot holds;
   // "Add a side" opens on the household's own Side category when it has one.
   const { query, setQuery, shortcut, choose, courseCategory, cookbooks, search } = useMealieRecipeBrowser(editorFetch, {
@@ -163,7 +120,7 @@ function MealieBody({ target, chosenIds, onPickMeal, onPickText }: MealPickerShe
   let heading: string | null = null;
   if (!search.loading && !search.error && search.items.length > 0) {
     if (shortcut.kind === 'search') heading = t('mealie.search.recipeCount', { count: search.total });
-    else if (shortcut.kind === 'cookbook' || shortcut.kind === 'category') heading = t('mealie.search.categoryCount', { count: search.total, category: shortcut.name ?? '' });
+    else if (shortcut.kind === 'cookbook' || shortcut.kind === 'category') heading = tCore('mealie.search.categoryCount', { count: search.total, category: shortcut.name ?? '' });
     else if (shortcut.kind === 'favorites') heading = t('mealie.search.favoritesCount', { count: search.total });
     else heading = t('mealie.search.recentHeading');
   }
@@ -171,13 +128,13 @@ function MealieBody({ target, chosenIds, onPickMeal, onPickText }: MealPickerShe
   let empty: ReactNode = null;
   if (nothingFound) {
     empty = shortcut.kind === 'search' ? (
-      <CenterMessage icon={<Search size={24} strokeWidth={2} />} title={t('mealie.search.noneTitle', { query: typed })} description={t('mealie.search.noneDescription')} />
+      <EmptyState icon={Search} title={t('mealie.search.noneTitle', { query: typed })} body={tCore('mealie.search.noneDescription')} style={SHEET_EMPTY} />
     ) : shortcut.kind === 'cookbook' || shortcut.kind === 'category' ? (
-      <CenterMessage icon={<Search size={24} strokeWidth={2} />} title={t('mealie.search.noneInCategoryTitle', { category: shortcut.name ?? '' })} description={t('mealie.search.noneInCategoryDescription')} />
+      <EmptyState icon={Search} title={t('mealie.search.noneInCategoryTitle', { category: shortcut.name ?? '' })} body={t('mealie.search.noneInCategoryDescription')} style={SHEET_EMPTY} />
     ) : shortcut.kind === 'favorites' ? (
-      <CenterMessage icon={<Search size={24} strokeWidth={2} />} title={t('mealie.search.noFavoritesTitle')} description={t('mealie.search.noFavoritesDescription')} />
+      <EmptyState icon={Search} title={t('mealie.search.noFavoritesTitle')} body={t('mealie.search.noFavoritesDescription')} style={SHEET_EMPTY} />
     ) : (
-      <CenterMessage icon={<Search size={24} strokeWidth={2} />} title={t('mealie.search.noRecentTitle')} description={t('mealie.search.noRecentDescription')} />
+      <EmptyState icon={Search} title={t('mealie.search.noRecentTitle')} body={t('mealie.search.noRecentDescription')} style={SHEET_EMPTY} />
     );
   }
 
@@ -187,7 +144,7 @@ function MealieBody({ target, chosenIds, onPickMeal, onPickText }: MealPickerShe
         <RecipeSearchBox
           value={query}
           onChange={setQuery}
-          placeholder={count ? t('mealie.search.placeholderCount', { count }) : t('mealie.search.placeholder')}
+          placeholder={count ? t('mealie.search.placeholderCount', { count }) : tCore('mealie.search.placeholder')}
           ariaLabel={t('mealie.search.ariaLabel')}
         />
       </div>
@@ -205,43 +162,42 @@ function MealieBody({ target, chosenIds, onPickMeal, onPickText }: MealPickerShe
           onFilter={choose}
         >
           {courseCategory && (
-            <FilterChip
-              active={shortcut.kind === 'category' && shortcut.slug === courseCategory.slug}
+            <ChipButton
+              selected={shortcut.kind === 'category' && shortcut.slug === courseCategory.slug}
               onClick={() => choose({ category: courseCategory.slug })}
             >
               {courseCategory.name}
-            </FilterChip>
+            </ChipButton>
           )}
           {cookbooks.map((c) => (
-            <FilterChip
+            <ChipButton
               key={c.slug}
-              active={shortcut.kind === 'cookbook' && shortcut.slug === c.slug}
+              selected={shortcut.kind === 'cookbook' && shortcut.slug === c.slug}
               onClick={() => choose({ cookbook: c.slug })}
               icon={<BookOpen size={13} strokeWidth={2} aria-hidden />}
             >
               {c.name}
-            </FilterChip>
+            </ChipButton>
           ))}
         </RecipeShortcutChips>
         {heading && <div style={{ fontSize: 12, color: 'var(--hs-text-faint)', padding: '10px 0 2px' }}>{heading}</div>}
         {search.loading ? (
           <RecipeSkeletonRows />
         ) : search.error ? (
-          <CenterMessage icon={<CloudOff size={24} strokeWidth={2} />} title={t(failed.title)} description={t(failed.description)}>
-            <RetryButton onRetry={search.retry} style={{ padding: '0 18px' }} />
-          </CenterMessage>
+          <EmptyState icon={CloudOff} title={tCore(failed.title)} body={t(failed.description, mealiePlaces(tCore))} action={<RetryButton onRetry={search.retry} />} style={SHEET_EMPTY} />
         ) : (
           empty ?? search.items.map((meal) => {
             const chosen = chosenIds.has(meal.id);
             const shown = mealShownMinutes(meal);
             const tag = meal.tags?.[0];
-            const meta = [shown ? formatShownMinutes(shown, t) : null, tag ? mealTagLabel(meal, tag) : null].filter(Boolean).join(' · ');
+            const meta = [shown ? formatShownMinutes(shown, t) : null, tag ? mealTagLabel(meal, tag, tCore) : null].filter(Boolean).join(' · ');
             return (
               <button
                 key={meal.id}
                 type="button"
                 onClick={() => onPickMeal(meal)}
                 aria-pressed={chosen}
+                className="press-scale"
                 style={{
                   width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '9px 0', minHeight: 66,
                   border: 'none', borderBottom: '1px solid var(--hs-border)', background: 'transparent',
@@ -253,7 +209,7 @@ function MealieBody({ target, chosenIds, onPickMeal, onPickText }: MealPickerShe
                   <span
                     style={{
                       display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-                      fontSize: 15, fontWeight: 600, lineHeight: '20px', color: chosen ? REMOTE_ACCENT : 'var(--hs-text-primary)',
+                      fontSize: 15, fontWeight: 600, lineHeight: '20px', color: chosen ? REMOTE_ACCENT_INK : 'var(--hs-text-primary)',
                     }}
                   >
                     {meal.name}
@@ -272,7 +228,7 @@ function MealieBody({ target, chosenIds, onPickMeal, onPickText }: MealPickerShe
         // saved there.
         <TypeInsteadRow
           title={t('mealie.search.typeInstead', { query: typed })}
-          note={t('mealie.search.typeInsteadNote')}
+          note={tCore('mealie.search.typeInsteadNote')}
           lit={nothingFound}
           onClick={() => onPickText(typed)}
           testId="mealie-type-instead"
@@ -301,9 +257,10 @@ function TypeInsteadRow({ title, note, lit, onClick, testId }: {
         type="button"
         onClick={onClick}
         data-testid={testId}
+        className="press-scale"
         style={{
           width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '8px 12px', minHeight: 56,
-          borderRadius: 12, border: `1px dashed ${lit ? REMOTE_ACCENT : 'var(--hs-border-strong)'}`,
+          borderRadius: 12, border: `1px dashed ${lit ? REMOTE_ACCENT_INK : 'var(--hs-border-strong)'}`,
           background: lit ? withAlpha(REMOTE_ACCENT, 0.08) : 'transparent',
           textAlign: 'left', color: 'inherit', cursor: 'pointer', fontFamily: 'inherit',
         }}
@@ -379,8 +336,10 @@ function LocalBody({ target, library, chosenIds, initialText, onPickMeal, onPick
     return (
       <button
         key={meal.id}
+        type="button"
         onClick={() => onPickMeal(meal)}
         aria-pressed={chosen}
+        className="press-scale"
         style={{
           width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', border: 'none',
           borderBottom: '1px solid var(--hs-border)', background: 'transparent', cursor: 'pointer',
@@ -388,7 +347,7 @@ function LocalBody({ target, library, chosenIds, initialText, onPickMeal, onPick
         }}
       >
         <span style={{ fontSize: 24 }}><Glyph value={meal.emoji ?? DEFAULT_MEAL_EMOJI} fallback={DEFAULT_MEAL_EMOJI} /></span>
-        <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: chosen ? REMOTE_ACCENT : 'var(--hs-text-primary)' }}>
+        <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: chosen ? REMOTE_ACCENT_INK : 'var(--hs-text-primary)' }}>
           {meal.name}
         </span>
         {chosen && <Tick />}
@@ -397,7 +356,7 @@ function LocalBody({ target, library, chosenIds, initialText, onPickMeal, onPick
     );
   };
   const groupHeading = (text: string) => (
-    <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--hs-text-faint)', padding: '12px 0 2px' }}>
+    <div style={{ ...SECTION_HEADING, margin: 0, padding: '12px 0 2px' }}>
       {text}
     </div>
   );
@@ -415,33 +374,40 @@ function LocalBody({ target, library, chosenIds, initialText, onPickMeal, onPick
       </div>
       <div ref={listRef} style={{ overflowY: 'auto', overscrollBehavior: 'contain', padding: '0 16px 16px', flex: 1, minHeight: 0, scrollbarWidth: 'none' as const }}>
         {library.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '20px 0 8px', color: 'var(--hs-text-faint)', fontSize: 13, lineHeight: 1.5 }}>
-            <p style={{ margin: 0 }}>{t('mealsPlan.picker.emptyLibrary')}</p>
-            <button
-              onClick={() => { onClose(); onOpenLibrary(); }}
-              style={{
-                marginTop: 12, padding: '10px 20px', minHeight: 44, borderRadius: 10, border: '1px solid var(--hs-border)',
-                background: 'var(--hs-bg-panel)', color: 'var(--hs-text-body)', fontSize: 13, fontWeight: 600,
-                fontFamily: 'inherit', cursor: 'pointer',
-              }}
-            >
-              {t('mealsPlan.empty.addMealsButton')}
-            </button>
-          </div>
+          <EmptyState
+            icon={UtensilsCrossed}
+            title={t('mealsPlan.picker.emptyLibraryTitle')}
+            body={t('mealsPlan.picker.emptyLibrary')}
+            style={{ padding: '24px 8px 8px' }}
+            action={(
+              <button
+                type="button"
+                onClick={() => { onClose(); onOpenLibrary(); }}
+                className="press-btn"
+                style={{
+                  padding: '10px 20px', minHeight: 44, borderRadius: 10, border: '1px solid var(--hs-border)',
+                  background: 'var(--hs-bg-panel)', color: 'var(--hs-text-body)', fontSize: 13, fontWeight: 600,
+                  fontFamily: 'inherit', cursor: 'pointer',
+                }}
+              >
+                {t('mealsPlan.empty.addMealsButton')}
+              </button>
+            )}
+          />
         ) : (
           <>
-            <div style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none', padding: '10px 0 2px' }}>
+            <div style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none', padding: '6px 0 0' }}>
               {LIBRARY_FILTERS.map((f) => (
-                <FilterChip key={f} active={filter === f} onClick={() => setFilter(f)}>
+                <ChipButton key={f} selected={filter === f} onClick={() => setFilter(f)}>
                   {t(`mealsTab.library.filters.${f}`)}
-                </FilterChip>
+                </ChipButton>
               ))}
             </div>
             {found.length === 0 ? (
               typed && !inLibrary ? (
-                <CenterMessage icon={<Search size={24} strokeWidth={2} />} title={t('mealPicker.noneTitle', { query: typed })} description={t('mealPicker.noneDescription')} padding="32px 8px" />
+                <EmptyState icon={Search} title={t('mealPicker.noneTitle', { query: typed })} body={t('mealPicker.noneDescription')} style={{ padding: '32px 8px 0' }} />
               ) : (
-                <CenterMessage icon={<Search size={24} strokeWidth={2} />} title={t('mealsTab.library.empty.titleNoMatches')} description={t('mealsTab.library.empty.hintNoMatches')} padding="32px 8px" />
+                <EmptyState icon={Search} title={t('mealsTab.library.empty.titleNoMatches')} body={t('mealsTab.library.empty.hintNoMatches')} style={{ padding: '32px 8px 0' }} />
               )
             ) : groups.matching.length > 0 ? (
               <>

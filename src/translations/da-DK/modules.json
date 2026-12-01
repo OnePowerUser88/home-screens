@@ -110,7 +110,7 @@
   "garbage-day": {
     "header": "Afhentningsplan",
     "nextDay": "Næste {day}",
-    "emptyState": "Angiv afhentningsdage i modulets indstillinger",
+    "emptyState": "Angiv afhentningsdage i editoren, så vises de her",
     "labels": {
       "trash": "Skrald",
       "recycling": "Genbrug",
@@ -129,7 +129,6 @@
     "moreCount": "+{count} mere",
     "fromTime": "Fra {time}",
     "untilTime": "Indtil {time}",
-    "cantLoadEvents": "Begivenheder kan ikke indlæses lige nu",
     "loadingEvents": "Indlæser begivenheder…",
     "weekOf": "Ugen fra {date}",
     "legendLabel": "Kalenderkilder",
@@ -139,9 +138,9 @@
     "sourcesNotUpdating": "Nogle kalendere opdateres ikke",
     "notUpdatingSince": "Ikke opdateret siden {time}",
     "signInAgain": "Kalenderen skal logge ind igen",
-    "signInAgainHint": "Åbn Indstillinger › Kalender på en computer, og forbind Google Kalender.",
+    "signInAgainHint": "Åbn {place} på en computer, og forbind Google Kalender.",
     "noSourcesYet": "Ingen kalendere valgt endnu",
-    "noSourcesYetHint": "Vælg hvilke kalendere der skal vises under Indstillinger › Kalender.",
+    "noSourcesYetHint": "Vælg, hvilke kalendere der skal vises, under {place}",
     "savedShort": "gemt",
     "holiday": "Helligdag",
     "birthday": "Fødselsdag",
@@ -152,19 +151,87 @@
         "other": "{count} begivenheder"
       },
       "toTime": "til {time}",
-      "openDay": "Se alt, der sker {date}"
+      "openDay": "Se alt, der sker {date}",
+      "empty": "Der er ikke noget på denne dag endnu",
+      "addEvent": "Tilføj begivenhed"
+    },
+    "eventForm": {
+      "newKicker": "Ny begivenhed · {weekday}",
+      "changeKicker": "Ændr begivenhed · {weekday}",
+      "what": "Hvad skal der ske?",
+      "namePlaceholder": "Skriv et navn",
+      "typeOnPhone": "Skriv på din telefon",
+      "handoffBody": "Scan koden med telefonens kamera. Så åbner telefonen en ny begivenhed til {day}.",
+      "backToKeyboard": "Tilbage til tastaturet på væggen",
+      "repeats": "Gentages",
+      "howOften": "Hvor tit?",
+      "repeatNote": "Den fortsætter, indtil den bliver ændret eller fjernet. Skal den stoppe på en bestemt dato, så vælg det på din telefon.",
+      "starts": "Starter",
+      "ends": "Slutter",
+      "howLong": "Hvor længe",
+      "endsAt": "Slutter kl. {time}",
+      "endsLength": "{time} · {length}",
+      "hours": {
+        "one": "{count} time",
+        "other": "{count} timer"
+      },
+      "minutes": "{count} min",
+      "hoursMinutes": "{hours} t {minutes} min",
+      "length30": "30 min",
+      "length60": "1 time",
+      "length90": "1½ time",
+      "length120": "2 timer",
+      "length180": "3 timer",
+      "lengthOther": "Andet",
+      "calendar": "Kalender",
+      "staysOn": "Bliver i sin kalender",
+      "add": "Sæt i kalenderen",
+      "save": "Gem",
+      "cancel": "Annullér",
+      "tryAgain": "Prøv igen",
+      "done": "Færdig",
+      "changedElsewhere": "En anden har lige ændret denne begivenhed. Her er den nyeste udgave, så lav din ændring igen.",
+      "changeTitle": "Ændr {title}",
+      "backToForm": "Tilbage til formularen"
+    },
+    "viewLabels": {
+      "daily": "Dage",
+      "agenda": "Agenda",
+      "week": "Uge",
+      "multiWeek": "Uger",
+      "rolling": "Rullende",
+      "month": "Måned"
+    },
+    "wallSwitch": {
+      "viewsLabel": "Visninger",
+      "sheetEyebrow": "Vis én person",
+      "sheetTitle": "Hvis kalender?",
+      "everyCalendar": "Alle kalendere",
+      "peopleCount": {
+        "one": "{count} person",
+        "other": "{count} personer"
+      },
+      "showEveryone": "Vis alle"
+    },
+    "calendarsSheet": {
+      "eyebrow": "På denne væg",
+      "title": "Kalendere",
+      "show": "Vis",
+      "hidden": "Skjult på denne væg",
+      "pickColor": "Vælg en farve",
+      "color": "Farve",
+      "allCalendars": "Alle kalendere",
+      "colorOf": "Farve til {name}",
+      "showName": "Vis {name}"
     }
   },
   "fullscreen-calendar": {
-    "allDay": "Hele dagen",
     "noEvents": "Ingen begivenheder",
     "noEventsThisMonth": "Ingen begivenheder denne måned",
     "noEventsThisWeek": "Ingen begivenheder denne uge",
     "noEventsToday": "Ingen begivenheder i dag",
     "noUpcomingEvents": "Ingen kommende begivenheder",
     "moreCount": "+{count} mere",
-    "am": "AM",
-    "pm": "PM",
     "headerUpcoming": "Kommende",
     "viewLabels": {
       "schedule": "Tidsplan",
@@ -173,7 +240,6 @@
       "dayTimeline": "Dag",
       "agenda": "Agenda",
       "familyGrid": "Familie",
-      "upNext": "Næste",
       "freeTime": "Fritid",
       "rolling": "Rullende"
     },
@@ -199,14 +265,13 @@
     },
     "fromTime": "Fra {time}",
     "untilTime": "Indtil {time}",
-    "cantLoadEvents": "Begivenheder kan ikke indlæses lige nu",
     "weekOf": "Ugen fra {date}",
+    "weekNumber": "Uge {number}",
     "holiday": "Helligdag",
     "birthday": "Fødselsdag",
     "birthdayWithAge": "Fødselsdag · fylder {age}",
     "birthdayShort": "Fødselsdag",
     "birthdayAgeShort": "fylder {age}",
-    "headerUpNext": "Næste",
     "headerFreeTime": "Fritid",
     "everyone": "Alle",
     "thisWeekCount": {
@@ -264,14 +329,13 @@
       "chores": "Pligter",
       "choresDone": "{done} af {total} pligter klaret"
     },
-    "peopleHint": "Tilføj personer under Indstillinger > Kalender, så alle får deres egen række."
+    "peopleHint": "Tilføj personer under {place}, så alle får deres egen række."
   },
   "weather": {
     "tomorrowShort": "I mrg",
     "feelsLike": "Føles som {temp}",
     "feelsShort": "Føles {temp}",
     "highLow": "Maks:{high} Min:{low}",
-    "hourlyForecast": "Timeprognose",
     "forecast": "Prognose",
     "weatherAlerts": "Vejrvarsler",
     "alertCount": "({count})",
@@ -279,7 +343,6 @@
     "alertSeverityExpires": "{severity} · Udløber {expires}",
     "noWeatherData": "Ingen vejrdata",
     "noForecastData": "Ingen prognosedata",
-    "setLocationInSettings": "Angiv din placering under Indstillinger",
     "next60Minutes": "De næste 60 minutter",
     "noPrecipitationExpected": "Ingen nedbør forventet",
     "stoppingInMin": "Stopper om {minutes} min",
@@ -307,7 +370,6 @@
       "Unknown": "Ukendt"
     },
     "loading": "Henter vejrudsigten…",
-    "notUpdating": "Vejret opdaterer ikke",
     "notAvailableForSource": "Ikke tilgængeligt fra din vejrkilde",
     "rightNow": "Lige nu",
     "sunrise": "Solopgang"
@@ -385,9 +447,6 @@
       },
       "searchAria": "Søg i opskrifterne",
       "clearSearch": "Ryd søgningen",
-      "spaceKey": "mellemrum",
-      "doneKey": "Færdig",
-      "deleteKey": "Slet et bogstav",
       "moreChips": {
         "one": "+ {count} mere",
         "other": "+ {count} mere"
@@ -511,13 +570,9 @@
       "drink": "Drikke"
     },
     "withCourses": "med {dishes}",
-    "mealieUnreachable": "Kan ikke nå Mealie lige nu",
     "mealieUnreachableHint": "Madplanen kommer tilbage, når Mealie svarer igen.",
-    "mealieNotConnected": "Mealie er ikke forbundet",
     "mealieNotConnectedHint": "Forbind den under Indstillinger på computeren for at vise madplanen.",
-    "mealieTokenRefused": "Mealie lukker ikke Home Screens ind længere",
     "mealieTokenRefusedHint": "Gem et nyt Mealie-token under Indstillinger på computeren for at vise madplanen.",
-    "mealieSetup": "Home Screens kan ikke bruge denne Mealie",
     "mealieSetupHint": "Tjek Mealie under Indstillinger på computeren for at vise madplanen.",
     "recipe": {
       "prep": "Forberedelse",
@@ -555,12 +610,83 @@
       "noMealieList": "Ingen indkøbsliste i Mealie endnu",
       "noMealieListHint": "Lav en i Mealie, så dukker den op her.",
       "mealieDone": "Alt på {list} er krydset af",
-      "mealieEmpty": "Intet på {list} endnu",
       "mealieEmptyHint": "Tilføj ting på telefonen eller i Mealie.",
       "localDone": "Intet mere at købe",
       "localDoneHint": "Alt på ugens liste er krydset af.",
       "localEmpty": "Intet at købe endnu",
-      "localEmptyHint": "Planlæg måltider med ingredienser, så dukker de op her."
+      "localEmptyHint": "Planlæg måltider med ingredienser, så dukker de op her.",
+      "problemHint": {
+        "mealieUnreachable": "Listen kommer tilbage af sig selv, så snart Mealie svarer igen.",
+        "mealieNotConnected": "Forbind den under Indstillinger på computeren for at vise listen.",
+        "mealieTokenRefused": "Gem et nyt Mealie-token under Indstillinger på computeren for at vise listen.",
+        "mealieSetup": "Tjek Mealie under Indstillinger på computeren for at vise listen."
+      },
+      "alsoOn": "Også på {list}"
+    },
+    "menu": {
+      "put": "Sæt på madplanen",
+      "change": "Ændr madplanen",
+      "codeWhy": "For at ændre madplanen",
+      "whichMeal": "Hvilket måltid",
+      "thisWeek": "Denne uge",
+      "nextWeek": "Næste uge",
+      "free": "Ledig",
+      "undo": "Fortryd",
+      "undone": "Sat tilbage, som det var.",
+      "hint": "Tryk på en dag. Hvis dagen allerede har et måltid, bliver du spurgt, før noget ændres.",
+      "hintMine": "Et flueben viser de dage, hvor {meal} allerede er på madplanen. Tryk på en af dem for at fjerne retten, eller på en anden dag for at få den en gang til.",
+      "when": {
+        "breakfast": "{day} til morgenmad",
+        "lunch": "{day} til frokost",
+        "dinner": "{day} til aftensmad",
+        "snack": "{day} til mellemmåltid"
+      },
+      "did": {
+        "planned": "{meal} er på madplanen {when}.",
+        "joined": "{meal} er også på madplanen {when}.",
+        "swapped": "{meal} er nu på madplanen {when}.",
+        "both": "{meal} er også på madplanen {when}.",
+        "off": "{meal} er fjernet fra madplanen {when}."
+      },
+      "groceryThis": "Ingredienserne står på denne uges indkøbsliste.",
+      "groceryNext": "Ingredienserne kommer på næste uges indkøbsliste.",
+      "savedMealie": "Gemt i madplanen i Mealie.",
+      "addIngredients": "Sæt ingredienserne på indkøbslisten",
+      "listAdded": "Ingredienserne står på {list}.",
+      "listAddedPlain": "Ingredienserne står på indkøbslisten.",
+      "ask": {
+        "title": "{when} står der {dish}",
+        "body": "Hvad vil du gøre?",
+        "swap": "Byt ud",
+        "swapDetail": "{meal} i stedet for {dish}",
+        "both": "Tag begge",
+        "bothDetail": "{meal} og {dish}",
+        "leave": "Lad {day} være, som den er",
+        "offTitle": "{meal} er på madplanen {when}",
+        "offBody": "Skal retten fjernes fra madplanen den dag?",
+        "offYes": "Fjern fra {day}",
+        "offNo": "Behold"
+      },
+      "problem": {
+        "changed": "Nogen har lige ændret {day}.",
+        "changedDetail": "Sådan ser madplanen ud nu. Tryk på en dag for at prøve igen.",
+        "full": "Det måltid kan ikke have flere retter.",
+        "off": "Planlægning på væggen er lige blevet slået fra.",
+        "undoLate": "Det kunne ikke fortrydes. Dagen er blevet ændret igen.",
+        "undoFailed": "Det kunne ikke fortrydes.",
+        "day": "Den dag kan ikke planlægges på væggen.",
+        "failed": "Det kom ikke på madplanen.",
+        "failedDetail": "Home Screens svarer ikke. Prøv igen om lidt.",
+        "listFailed": "Ingredienserne kom ikke på listen."
+      },
+      "pick": {
+        "hint": "Tryk på en opskrift for at sætte den på madplanen.",
+        "on": "Planlagt {day}",
+        "plan": "Planlæg et måltid",
+        "planAria": "Vælg en ret {when}",
+        "noneTitle": "Ingen opskrifter at planlægge endnu",
+        "noneHint": "Tilføj et måltid med ingredienser eller noter på telefonen, så dukker det op her."
+      }
     }
   },
   "wallScroll": {
@@ -568,9 +694,43 @@
     "backToNow": "Tilbage til nu",
     "backToTop": "Tilbage til toppen"
   },
+  "wallKeyboard": {
+    "spaceKey": "mellemrum",
+    "doneKey": "Færdig",
+    "deleteKey": "Slet et bogstav",
+    "shiftKey": "Stort bogstav",
+    "numbersKey": "123",
+    "numbersAria": "Tal og tegn",
+    "lettersKey": "abc",
+    "lettersAria": "Bogstaver",
+    "left": {
+      "one": "{count} tilbage",
+      "other": "{count} tilbage"
+    },
+    "close": "Luk"
+  },
+  "wallAdd": {
+    "rowLabel": "Tilføj til {list}",
+    "rowShort": "Tilføj",
+    "kicker": "Tilføj til",
+    "placeholder": "Skriv her",
+    "hint": "Skriv én ting, og tryk på Tilføj. Lige så mange, du vil.",
+    "action": "Tilføj",
+    "justAdded": "Lige tilføjet",
+    "already": "står der allerede",
+    "putBack": "tilbage på listen",
+    "merged": "lagt til den, der står der",
+    "undo": "Fortryd",
+    "unreachable": "Det kunne ikke tilføjes. Home Screens svarer ikke, så tryk på Tilføj igen om lidt.",
+    "failed": "Det kunne ikke tilføjes. Prøv igen om lidt.",
+    "undoFailed": "Det kunne ikke fortrydes. Ret det under Lister på din telefon.",
+    "emptyTitle": "Intet på {list} endnu",
+    "emptyHint": "Tryk på Tilføj, eller tilføj ting på din telefon.",
+    "mealieFailed": "Det kunne ikke tilføjes. Mealie svarer ikke, så prøv igen om lidt."
+  },
   "openButton": {
     "open": "Åbn {name}",
-    "unavailable": "Skjult på skærmen lige nu: den skærm er uden for sine tider eller betingelser."
+    "unavailable": "Skjult på væggen lige nu: den skærm er uden for sine tider eller betingelser."
   },
   "lookAhead": {
     "thisWeek": "Denne uge",
@@ -653,8 +813,7 @@
     "noUpcomingMeals": "Ingen kommende måltider planlagt",
     "mealsPlannedCount": "{filled} af {total} måltider planlagt",
     "heroLabels": {
-      "now": "Nu",
-      "upNext": "Næste"
+      "now": "Nu"
     },
     "nextMealLabels": {
       "now": "Nu",
@@ -673,7 +832,6 @@
     "familyProgress": "Familiens fremgang",
     "starChart": "Stjerneskema",
     "chores": "Pligter",
-    "thisWeek": "Denne uge",
     "dayOff": "Fridag!",
     "dayOffList": "Fridag: {names}",
     "noChoresToday": "Ingen pligter i dag",
@@ -693,7 +851,6 @@
     },
     "todaysCompletion": "Klaret i dag",
     "rewardBalances": "Billetsaldi",
-    "holdToUncheckHint": "Hold nede for at fjerne fluebenet",
     "overspent": {
       "one": "{name} har allerede brugt de billetter, så saldoen er nu {balance}. Der mangler 1 billet.",
       "other": "{name} har allerede brugt de billetter, så saldoen er nu {balance}. Der mangler {count} billetter."
@@ -710,7 +867,7 @@
       "anytime": "Når som helst"
     },
     "iconPicker": {
-      "filter": "Filtrér ikoner …",
+      "filter": "Filtrér ikoner…",
       "noMatch": "Ingen ikoner passer",
       "none": "Ingen",
       "clear": "Ryd"
@@ -765,7 +922,7 @@
       "home": "Hjem",
       "key": "Nøgle",
       "lightbulb": "Lys",
-      "wifi": "WiFi",
+      "wifi": "Wi-Fi",
       "toilet": "Toilet",
       "soap": "Sæbe",
       "paw-print": "Pasning",
@@ -857,6 +1014,7 @@
       "groupMemberNote": "I {group}",
       "emptyGroupNote": "Der er endnu ingen i den gruppe, du har valgt, så ingen får pligten, før du tilføjer nogen.",
       "removeFromSchedule": "Fjern {name} fra skemaet",
+      "addToSchedule": "Føj {name} til skemaet",
       "validation": {
         "enterName": "Tilføj et navn på en pligt",
         "addPersonToSchedule": "Tilføj mindst én person til skemaet",
@@ -906,7 +1064,8 @@
         "one": "{count} billet. {member} har {left} tilbage.",
         "other": "{count} billetter. {member} har {left} tilbage."
       },
-      "notNow": "Ikke nu"
+      "notNow": "Ikke nu",
+      "tapYourName": "Tryk på dit navn"
     },
     "ariaLabels": {
       "completeChore": "Markér {chore} som klaret for {member}",
@@ -1007,7 +1166,8 @@
       },
       "addButtonNone": "Vælg nogle pligter",
       "weeklyDay": "Hvilken dag"
-    }
+    },
+    "writeUnreachable": "Kunne ikke nå Home Screens, så det blev ikke gemt. Spørg en voksen."
   },
   "fullscreen-chore-chart": {
     "rewardsButton": "Belønninger",
@@ -1023,7 +1183,6 @@
       "other": "{name}, {count} dage"
     },
     "bestStreakNone": "ingen endnu",
-    "thisWeek": "Denne uge",
     "tickets": "billetter",
     "ticketCount": "{count} billet",
     "ticketsCount": "{count} billetter",
@@ -1066,10 +1225,18 @@
         "one": "{member} bruger 1 billet på {reward}.",
         "other": "{member} bruger {count} billetter på {reward}."
       },
+      "confirmLeft": {
+        "one": "{member} har {count} tilbage.",
+        "other": "{member} har {count} tilbage."
+      },
+      "confirmGoalClears": "Det er det, {name} sparer op til. Sparemålet slettes, når det er indløst.",
+      "confirmGoalFurther": {
+        "one": "Bagefter mangler der {count} billet til {goal}.",
+        "other": "Bagefter mangler der {count} billetter til {goal}."
+      },
       "confirmCancel": "Annullér",
       "confirmYes": "Ja!",
-      "errorGeneric": "Noget gik galt",
-      "errorOffline": "Kunne ikke forbinde",
+      "errorOffline": "Billetterne blev ikke brugt. Home Screens svarer ikke, så tryk på Ja igen om lidt.",
       "addFromPhoneHint": "Tilføj belønninger fra en telefon: åbn {url} og tryk på Pligter",
       "moreTickets": {
         "one": "1 billet mere",
@@ -1088,9 +1255,7 @@
       "history": "Historik",
       "errorChanged": "Billetterne har lige ændret sig. Kig igen.",
       "errorAlreadyGot": "Du fik allerede {reward} for et øjeblik siden!",
-      "errorNotEnough": "Der er ikke længere billetter nok til det.",
-      "errorNotOffered": "Den belønning findes ikke længere.",
-      "errorRemoved": "Den person er ikke længere med i familien."
+      "errorNotEnough": "Der er ikke længere billetter nok til det."
     },
     "rewardHistory": {
       "subtitle": "Det har familien brugt billetter på",
@@ -1124,7 +1289,6 @@
         "earlier": "Tidligere"
       }
     },
-    "saveFailed": "Det blev ikke gemt. Prøv igen.",
     "goal": {
       "toGo": {
         "one": "1 billet mere",
@@ -1151,6 +1315,10 @@
         "one": "{count} billet i dag",
         "other": "{count} billetter i dag"
       }
+    },
+    "undone": {
+      "notDone": "{chore} er ikke klaret for {member}",
+      "doneAgain": "{chore} er klaret igen for {member}"
     }
   },
   "sports": {
@@ -1158,15 +1326,17 @@
     "noGames": "Ingen kampe fundet",
     "today": "I dag",
     "tomorrow": "I morgen",
-    "pickTeam": "Vælg dit hold i modulets indstillinger",
-    "teamLeagueOff": "Slå dit holds liga til i modulets indstillinger",
+    "pickTeam": "Vælg et hold i editoren, så vises holdets kampe her",
+    "teamLeagueOff": "Slå dit holds liga til i editoren, så vises holdets kampe her",
     "unavailable": "Resultaterne holder en lille pause",
     "last": "Seneste:",
-    "win": "S",
-    "loss": "N",
+    "win": "V",
+    "loss": "T",
     "tie": "U",
     "vs": "mod",
-    "at": "ude mod"
+    "at": "ude mod",
+    "final": "Slut",
+    "inProgress": "I gang"
   },
   "stock-ticker": {
     "chartCaptions": {
@@ -1188,7 +1358,21 @@
   },
   "standings": {
     "loading": "Indlæser stillingen…",
-    "noStandings": "Ingen stilling tilgængelig"
+    "noStandings": "Ingen stilling tilgængelig",
+    "columns": {
+      "overtime": "OT",
+      "pct": "PCT",
+      "pointsFor": "PF",
+      "pointsAgainst": "PA",
+      "diff": "DIFF",
+      "streak": "STIME",
+      "gamesPlayed": "K",
+      "points": "P",
+      "goalDiff": "+/-",
+      "gamesBack": "GB",
+      "last10": "L10",
+      "draw": "U"
+    }
   },
   "todo": {
     "name": "Huskeliste",
@@ -1196,8 +1380,7 @@
     "noTasksYet": "Tilføj ting på din telefon, så dukker de op her",
     "tapHint": "Tryk på en boks for at sætte flueben",
     "noListsYet": "Ingen lister endnu. Lav en på din telefon.",
-    "pickAList": "Vælg en liste i editoren",
-    "upNext": "Næste",
+    "pickAList": "Vælg en liste i editoren, så vises den her",
     "allDone": "Alt er gjort",
     "andMore": "og {n} mere",
     "nLeft": "{n} tilbage",
@@ -1225,16 +1408,7 @@
   },
   "fullscreen-photo": {
     "noPhotosYetFolderHint": "eller vælg en mappe i editoren",
-    "noPhotoSelected": "Intet billede valgt",
-    "noPhotoSelectedHint": "Vælg et billede i editorpanelet.",
-    "noPhotosYet": "Ingen billeder endnu",
-    "noPhotosYetHint": "Tilføj billeder fra din telefon på",
-    "noPhotosYetHintICloud": "Tjek albumlinket i editoren, og sørg for, at 'Offentligt websted' er slået til for albummet.",
-    "noPhotosYetHintOneDrive": "Tjek OneDrive-mappen i editoren.",
-    "noPhotosYetHintImmich": "Tjek Immich-albummet, personen og valget af favoritter i editoren.",
-    "noPhotosYetHintUnsplash": "Prøv andre søgeord i editoren.",
-    "noPhotosYetHintNasa": "NASA sender ikke billeder lige nu. De kommer selv tilbage.",
-    "noPhotosYetHintPicked": "Vælg nogle billeder i editoren."
+    "noPhotoSelectedHint": "Vælg et billede i editoren, så vises det her"
   },
   "dad-joke": {
     "loading": "Indlæser vittighed…"
@@ -1328,6 +1502,9 @@
       "coin": "Mønt",
       "price": "Kurs",
       "percent": "24h %"
+    },
+    "chartLabels": {
+      "week": "7D"
     }
   },
   "todoist": {
@@ -1349,7 +1526,6 @@
       "overdue": "Forfaldne",
       "today": "I dag",
       "tomorrow": "I morgen",
-      "thisWeek": "Denne uge",
       "upcoming": "Kommende",
       "noDate": "Uden dato",
       "noLabel": "Uden label"
@@ -1375,18 +1551,15 @@
     "taskCountAtLeast": {
       "one": "{count}+ opgave",
       "other": "{count}+ opgaver"
+    },
+    "moreGroups": {
+      "one": "og {count} gruppe mere",
+      "other": "og {count} grupper mere"
     }
   },
   "photo-slideshow": {
     "loading": "Indlæser billeder…",
-    "empty": "Ingen billeder fundet",
-    "emptyICloud": "Ingen fotos endnu. Tjek albumlinket, og sørg for, at 'Offentligt websted' er slået til.",
-    "emptyOneDrive": "Endnu ingen billeder. Tjek OneDrive-mappen i editoren.",
-    "emptyImmich": "Ingen billeder endnu. Tjek Immich-albummet, personen og valget af favoritter i editoren.",
-    "emptyUnsplash": "Ingen billeder endnu. Prøv andre søgeord i editoren.",
-    "emptyNasa": "Ingen billeder fra NASA lige nu. De kommer selv tilbage.",
-    "photoCredit": "{name} / {source}",
-    "emptyPicked": "Ingen billeder valgt endnu. Vælg nogle i editoren."
+    "photoCredit": "{name} / {source}"
   },
   "video": {
     "name": "Video",
@@ -1409,11 +1582,12 @@
   },
   "image": {
     "name": "Billede",
-    "empty": "Vælg et billede i editoren, så vises det her"
+    "empty": "Vælg et billede i editoren, så vises det her",
+    "unavailable": "Dette billede er ikke længere tilgængeligt"
   },
   "qr-code": {
     "name": "QR-kode",
-    "empty": "Tilføj et link eller dit wi-fi i editoren, så vises det her",
+    "empty": "Tilføj et link eller jeres Wi-Fi i editoren, så vises det her",
     "scanToConnect": "Scan for at forbinde",
     "tooLong": "Det er for meget tekst til én QR-kode. Gør den kortere i editoren, så vises den her"
   },
@@ -1432,17 +1606,26 @@
     "wake": "Væk",
     "wakeSub": "skærmen tændes igen",
     "controls": "Styrer",
-    "thisDisplay": "Dette display",
-    "thisDisplayTag": "dette display",
-    "allDisplays": "Alle displays",
+    "thisDisplay": "Denne væg",
+    "thisDisplayTag": "denne væg",
+    "allDisplays": "Alle vægge",
     "brightnessValue": "Lysstyrke {percent} %",
     "brightnessUnknown": "Lysstyrke, ikke meldt endnu",
     "dockEmpty": "Ingen skærme endnu",
     "unnamedScreen": "Skærm {number}",
-    "goTo": "Gå til {name}"
+    "goTo": "Gå til {name}",
+    "timers": "Timere",
+    "timersEyebrow": "Starter på denne væg",
+    "routines": "Rutiner",
+    "quickTimer": "Hurtig timer",
+    "noRoutines": "Lav rutiner på telefonen under Timere",
+    "start": "Start",
+    "timerStartFailed": "Timeren startede ikke. Prøv igen.",
+    "timersPreview": "Dette er en forhåndsvisning, så et tryk her starter ingen timer."
   },
   "timetable": {
     "name": "Skema",
+    "loading": "Indlæser skemaer…",
     "today": "I dag",
     "free": "fri",
     "lunch": "Frokost",
@@ -1462,7 +1645,7 @@
     "abLegend": "{day} {periods}: A-uge {subjectA}, B-uge {subjectB}",
     "holidayLine": "{holiday}, i skole igen {date}",
     "holidayBrief": "{holiday}, skole igen {date}",
-    "pickWho": "Vælg i modulindstillingerne, hvis uge der skal vises.",
+    "pickWho": "Vælg en person i editoren, så vises personens uge her",
     "noTimetableYet": "Der er ikke noget skema endnu. En voksen kan skrive det ind i editoren.",
     "tomorrow": "I morgen",
     "startsWord": "starter",
@@ -1486,7 +1669,9 @@
     "pluginNotAvailable": "Plugin ikke tilgængeligt: {name}",
     "moduleFailed": "Dette element kunne ikke vises.",
     "setLocationLink": "Angiv din placering",
+    "setLocationInEditor": "Angiv din placering i editoren",
     "notUpdating": "Opdaterer ikke lige nu",
+    "upNext": "Næste",
     "setup": {
       "needsKey": "Ingen {service}-nøgle endnu",
       "keyNotWorking": "{service}-nøglen virker ikke",
@@ -1499,15 +1684,39 @@
     "moreBelow": {
       "one": "{count} mere nedenfor",
       "other": "{count} mere nedenfor"
-    }
+    },
+    "photoEmpty": {
+      "noPhotos": "Ingen billeder endnu",
+      "nonePicked": "Ingen billeder valgt endnu",
+      "noPaintings": "Ingen malerier fundet",
+      "noneFromNasa": "Ingen billeder fra NASA lige nu",
+      "hint": {
+        "addPhotos": "Tilføj billeder fra en telefon: åbn {url}, og tryk på Billeder",
+        "pickPictures": "Vælg nogle billeder i editoren, så vises de her",
+        "checkFilters": "Tjek Immich-albummet, personen og valget af favoritter i editoren",
+        "checkLink": "Tjek albumlinket i editoren, og sørg for, at “Offentligt websted” er slået til for albummet",
+        "checkFolder": "Tjek OneDrive-mappen i editoren",
+        "checkSearch": "Prøv andre søgeord i editoren",
+        "checkArt": "Prøv et mindre strengt filter i editoren",
+        "tryLater": "De kommer selv tilbage"
+      }
+    },
+    "notUpdatingSince": "Ikke opdateret siden {time}"
   },
   "event-detail": {
     "close": "Luk",
     "happeningNow": "I gang nu",
-    "allDay": "Hele dagen",
     "holiday": "Helligdag",
     "birthday": "Fødselsdag",
-    "birthdayWithAge": "Fødselsdag · fylder {age}"
+    "birthdayWithAge": "Fødselsdag · fylder {age}",
+    "repeats": "Gentages",
+    "change": "Ændr",
+    "remove": "Fjern",
+    "keepIt": "Behold den",
+    "removeTitle": "Fjern {title}?",
+    "removeBody": "Den bliver fjernet fra kalenderen {calendar} for alle: på væggen, på telefonerne og i kalenderappen.",
+    "justThisDay": "Kun denne dag",
+    "everyTime": "Alle gange"
   },
   "fullscreen-weather": {
     "loading": "Henter vejrudsigten…",
@@ -1531,7 +1740,14 @@
     },
     "alerts": {
       "severe": "Alvorligt",
-      "advisory": "Varsel"
+      "advisory": "Varsel",
+      "more": "+{count} mere"
+    },
+    "compass": {
+      "n": "N",
+      "e": "Ø",
+      "s": "S",
+      "w": "V"
     },
     "stats": {
       "wind": "Vind",
@@ -1639,6 +1855,7 @@
     "emptyImportant": "Ingen vigtige noter lige nu.",
     "someone": "Nogen",
     "andMore": "og {n} mere",
+    "tapToRead": "Tryk på en note for at læse det hele",
     "count": {
       "one": "{count} note",
       "other": "{count} noter"
@@ -1667,6 +1884,104 @@
     "receiptTotal": "I alt",
     "receiptThanks": "Tak for kigget",
     "receiptSummary": "Fastgjorte {pinned} · Vigtige {important}",
-    "pinnedOne": "Fastgjort"
+    "pinnedOne": "Fastgjort",
+    "emptyDraw": "Intet på opslagstavlen. Tegn en note her, eller skriv en på din telefon.",
+    "emptyWrite": "Intet på opslagstavlen. Skriv en note her eller på din telefon.",
+    "emptyLeave": "Intet på opslagstavlen. Tegn eller skriv en note her, eller skriv en på din telefon.",
+    "drawing": "Tegning",
+    "drawingFrom": "Tegning fra {name}",
+    "noteFrom": "Note fra {name}",
+    "openDrawing": "Se tegningen fra {name} i stor størrelse",
+    "draw": {
+      "row": "Tegn en note",
+      "rowFinish": "Gør din tegning færdig",
+      "title": "Tegn en note",
+      "hint": "Tegn her med fingeren",
+      "full": "Der er ikke mere plads på siden",
+      "color": "Farve",
+      "pen": "Pen",
+      "inks": {
+        "ink": "Almindelig",
+        "red": "Rød",
+        "orange": "Orange",
+        "green": "Grøn",
+        "blue": "Blå",
+        "purple": "Lilla"
+      },
+      "thin": "Tynd pen",
+      "thick": "Tyk pen",
+      "undo": "Fortryd",
+      "startOver": "Start forfra",
+      "next": "Næste",
+      "askTitle": "Vil du smide tegningen ud?",
+      "askKeep": "Tegn videre",
+      "askThrow": "Smid den ud",
+      "whoTitle": "Hvem har tegnet den?",
+      "from": "Fra",
+      "nobody": "Ingen",
+      "staysFor": "Hænger oppe i",
+      "lives": {
+        "12h": "12 timer",
+        "1d": "1 dag",
+        "3d": "3 dage",
+        "7d": "1 uge"
+      },
+      "back": "Tegn videre",
+      "post": "Sæt den op på tavlen",
+      "retry": "Prøv igen",
+      "failed": "Den blev ikke sat op. Din tegning er her stadig.",
+      "unreachable": "Den blev ikke sat op. Home Screens svarer ikke. Din tegning er her stadig.",
+      "off": "Det er lige blevet slået fra at tegne på væggen. Din tegning kan ikke sættes op.",
+      "pickAgain": "Den person er ikke med i familien længere. Vælg, hvem der har tegnet den.",
+      "posting": "Sætter den op…",
+      "madeRoom": "Den ældste tegning blev taget ned for at gøre plads."
+    },
+    "write": {
+      "row": "Skriv en note",
+      "rowFinish": "Gør din note færdig",
+      "title": "Skriv en note",
+      "placeholder": "Skriv din note",
+      "askTitle": "Vil du smide noten ud?",
+      "askKeep": "Skriv videre",
+      "askThrow": "Smid den ud",
+      "whoTitle": "Hvem er den fra?",
+      "back": "Skriv videre",
+      "failed": "Den blev ikke sat op. Din note er her stadig.",
+      "unreachable": "Den blev ikke sat op. Home Screens svarer ikke. Din note er her stadig.",
+      "off": "Det er lige blevet slået fra at skrive på væggen. Din note kan ikke sættes op.",
+      "pickAgain": "Den person er ikke med i familien længere. Vælg, hvem den er fra."
+    },
+    "leave": {
+      "row": "Sæt en note op",
+      "title": "Sæt en note op",
+      "draw": "Tegn",
+      "write": "Skriv",
+      "pageWaits": "Din tegning venter stadig på dig.",
+      "wordsWait": "Det, du skrev, venter stadig på dig."
+    },
+    "wallPost": {
+      "posted": "Noten fra {name} er på tavlen",
+      "postedNobody": "Din note er på tavlen",
+      "undoFailed": "Noten er stadig på tavlen. Tag den ned på en telefon.",
+      "undoing": "Tager den ned…",
+      "undo": "Fortryd"
+    }
+  },
+  "photoControls": {
+    "label": "Fotobetjening",
+    "next": "Næste",
+    "pause": "Pause",
+    "play": "Afspil",
+    "position": "{at} af {count}",
+    "allPictures": "Alle billeder"
+  },
+  "quick-timer": {
+    "title": "Hurtig timer",
+    "unit": "min",
+    "startAriaLabel": {
+      "one": "Start en timer på {minutes} minut",
+      "other": "Start en timer på {minutes} minutter"
+    },
+    "busyElsewhere": "Der kører en timer på en anden væg"
   }
 }

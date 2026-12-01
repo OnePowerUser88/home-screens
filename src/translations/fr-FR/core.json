@@ -1,45 +1,149 @@
 {
   "refusals": {
-    "hubUnreachable": "Impossible de joindre Home Screens, donc ça n'a pas été enregistré. Vérifiez la connexion et réessayez.",
+    "hubUnreachable": "Home Screens était injoignable, donc ça n'a pas été enregistré. Vérifie la connexion et réessaie.",
+    "saveFailed": "Ça n'a pas été enregistré. Réessaie.",
+    "failed": "Quelque chose n'a pas marché. Réessaie.",
     "lists": {
-      "failed": "Quelque chose n'a pas marché. Réessayez.",
-      "nameRequired": "Donnez un nom à la liste",
-      "nameTooLong": "Un nom de liste peut avoir jusqu'à {max} caractères",
-      "textRequired": "Écrivez d'abord quelque chose",
-      "textTooLong": "Un élément peut avoir jusqu'à {max} caractères",
-      "badDate": "Ce jour n'existe pas",
-      "badColor": "Choisissez une couleur dans la liste",
-      "listGone": "Cette liste n'existe plus",
-      "itemGone": "Cet élément n'existe plus",
-      "tooManyLists": "Vous pouvez avoir jusqu'à {max} listes",
-      "tooManyItems": "Une liste peut contenir jusqu'à {max} éléments",
-      "orderChanged": "La liste a changé pendant que vous déplaciez des éléments. Réessayez.",
-      "badRequest": "Cette modification n'a pas pu être comprise. Rechargez la page et réessayez."
+      "nameRequired": "Donne un nom à la liste.",
+      "nameTooLong": "Un nom de liste peut avoir jusqu'à {max} caractères.",
+      "textRequired": "Écris d'abord quelque chose.",
+      "textTooLong": "Un élément peut avoir jusqu'à {max} caractères.",
+      "badDate": "Ce jour n'existe pas.",
+      "badColor": "Choisis une couleur dans la liste.",
+      "listGone": "Cette liste n'existe plus.",
+      "itemGone": "Cet élément n'existe plus.",
+      "tooManyLists": "Tu peux avoir jusqu'à {max} listes.",
+      "tooManyItems": "Une liste peut contenir jusqu'à {max} éléments.",
+      "orderChanged": "La liste a changé pendant que tu déplaçais des éléments. Réessaie.",
+      "wallAddOff": "L'ajout depuis le mur est désactivé pour cette liste.",
+      "badRequest": "Cette modification n'a pas pu être comprise. Recharge la page et réessaie."
     },
     "notes": {
-      "failed": "Ça n'a pas été enregistré. Réessayez.",
-      "textRequired": "Écrivez d'abord quelque chose.",
+      "textRequired": "Écris d'abord quelque chose.",
       "textTooLong": "Une note peut avoir {max} caractères au maximum.",
       "badAuthor": "L'auteur doit être un membre de la famille.",
-      "badLife": "Choisissez combien de temps la note doit rester.",
-      "badRequest": "Cette modification n'a pas pu être comprise. Rechargez la page et réessayez.",
+      "badLife": "Choisis combien de temps la note doit rester.",
+      "badRequest": "Cette modification n'a pas pu être comprise. Recharge la page et réessaie.",
       "noteGone": "Cette note n'est plus là.",
-      "boardFull": "Le tableau est plein : {max} notes. Retirez-en quelques-unes d'abord."
+      "boardFull": "Le tableau est plein : {max} notes. Retires-en quelques-unes d'abord.",
+      "badDrawing": "Ce dessin n'a pas pu être enregistré.",
+      "wallDrawOff": "Le dessin sur le mur est désactivé.",
+      "wallWriteOff": "L'écriture sur le mur est désactivée."
     },
     "family": {
-      "revision": "La famille a été modifiée pendant votre saisie. La liste actuelle est affichée. Veuillez refaire votre modification.",
-      "badRequest": "Cette modification n'a pas pu être comprise. Rechargez la page et réessayez.",
+      "revision": "La famille a été modifiée entre-temps. La liste à jour est affichée : il faut refaire la modification.",
+      "badRequest": "Cette modification n'a pas pu être comprise. Il faut recharger la page et réessayer.",
       "nameTooLong": "Un nom peut avoir jusqu'à {max} caractères.",
-      "tooManyMembers": "Vous pouvez ajouter des personnes tant que la famille compte moins de {max} membres.",
-      "tooManyGroups": "Vous pouvez avoir jusqu'à {max} groupes.",
+      "tooManyMembers": "Une famille peut compter jusqu'à {max} personnes.",
+      "tooManyGroups": "Une famille peut avoir jusqu'à {max} groupes.",
       "groupNameTooLong": "Un nom de groupe peut avoir jusqu'à {max} caractères.",
-      "groupNameTaken": "Vous avez déjà un groupe appelé {name}.",
-      "groupMemberRemoved": "Un groupe nomme quelqu'un qui n'est pas dans la liste de la famille. Actualisez et réessayez.",
-      "memberRemoved": "Quelqu'un dans cette sélection a été retiré. Actualisez et choisissez à nouveau.",
-      "groupRemoved": "Un groupe de cette sélection a été retiré. Actualisez et choisissez à nouveau.",
-      "dataInvalid": "Les données de la famille ont besoin d'attention. Ouvrez les réglages pour les vérifier ou restaurez une sauvegarde.",
-      "dataWaiting": "Les données de la famille sont en cours de récupération. Réessayez dans une minute.",
-      "restoreMissing": "Cette sauvegarde nomme des personnes ou des groupes absents de sa liste de famille, donc elle n'a pas été restaurée. Restaurez une sauvegarde qui les contient."
+      "groupNameTaken": "Il y a déjà un groupe appelé {name}.",
+      "groupMemberRemoved": "Un groupe nomme quelqu'un qui n'est plus dans la famille. Il faut actualiser et réessayer.",
+      "memberRemoved": "Quelqu'un dans cette sélection a été retiré. Il faut actualiser et choisir à nouveau.",
+      "groupRemoved": "Un groupe de cette sélection a été retiré. Il faut actualiser et choisir à nouveau.",
+      "dataInvalid": "Les données de la famille ont un problème. Il faut les vérifier dans les Paramètres, ou restaurer une sauvegarde.",
+      "dataWaiting": "Les données de la famille sont en cours de récupération. Il faut réessayer dans une minute.",
+      "restoreMissing": "Cette sauvegarde nomme des personnes ou des groupes absents de sa liste de famille, donc elle n'a pas été restaurée. Il faut restaurer une sauvegarde qui les contient."
+    },
+    "library": {
+      "badFolder": "Ce dossier ne peut pas être utilisé.",
+      "folderGone": "Ce dossier n'existe plus.",
+      "badPath": "Ce fichier ne peut pas être utilisé.",
+      "fileGone": "{name} n'existe plus.",
+      "fileExists": "{name} est déjà dans ce dossier.",
+      "nameClash": "Deux des fichiers s'appellent {name} ; un seul peut y aller.",
+      "reservedName": "Les noms commençant par « rotation- » sont réservés aux fonds tournants au premier niveau. Il faut d'abord renommer {name}.",
+      "badName": "Ce nom de dossier ne peut pas être utilisé. Il faut des lettres et des chiffres.",
+      "tooDeep": "Les dossiers ne peuvent avoir que {max} niveaux.",
+      "folderExists": "Il y a déjà un dossier appelé {name} ici.",
+      "folderNotEmpty": "Ce dossier contient encore des fichiers. Il faut d'abord les déplacer ou les supprimer.",
+      "badType": "{name} n'est pas une photo ou une vidéo que Home Screens peut afficher.",
+      "tooBig": "Le fichier {name} est trop lourd. Les photos peuvent faire jusqu'à 10 Mo et les vidéos jusqu'à 200 Mo.",
+      "tooBigAll": "C'est trop à envoyer en une seule fois. Les vidéos peuvent faire jusqu'à 200 Mo.",
+      "svgNoSize": "Le fichier {name} n'indique pas sa taille. Il faut ajouter un viewBox au SVG, puis réessayer.",
+      "replaceKind": "Le nouveau fichier doit se terminer par {ext}, comme celui qu'il remplace."
+    },
+    "calendarWrite": {
+      "titleRequired": "Donne un nom à l'événement.",
+      "titleTooLong": "Le nom d'un événement peut avoir {max} caractères au maximum.",
+      "placeTooLong": "Un lieu peut avoir {max} caractères au maximum.",
+      "badDate": "Ce jour ne semble pas correct.",
+      "dayTooFar": "Un événement doit commencer à moins de {years} ans d'aujourd'hui.",
+      "badTime": "Cette heure ne semble pas correcte.",
+      "endsWhenItStarts": "Il se termine au moment où il commence. Choisis une fin après le début.",
+      "lastDayBeforeFirst": "Le dernier jour est avant le premier.",
+      "tooManyDays": "Un événement sur toute la journée peut durer {max} jours au maximum.",
+      "badRepeat": "Home Screens ne sait pas régler cette répétition.",
+      "weekdaysOnWeekend": "Pour se répéter en semaine, l'événement doit commencer un jour de semaine.",
+      "repeatEndsBeforeStart": "Il s'arrête avant de commencer.",
+      "repeatTooLong": "Une répétition peut durer {years} ans au maximum.",
+      "repeatNeedsEveryTime": "Un changement de répétition vaut pour toutes les fois.",
+      "notOffered": "L'ajout d'événements n'est pas activé pour le moment.",
+      "calendarNotTicked": "Les événements ne peuvent pas aller dans ce calendrier.",
+      "notEditable": "Cet événement ne peut pas être modifié ici.",
+      "changedElsewhere": "Quelqu'un vient de modifier cet événement.",
+      "gone": "Cet événement a déjà été retiré.",
+      "notAllowed": "Ce calendrier ne peut pas être modifié depuis Home Screens.",
+      "signInNeeded": "Il faut se reconnecter au calendrier. C'est dans Paramètres > Calendrier.",
+      "unreachable": "Impossible de joindre le calendrier, donc rien n'a encore changé. Réessaie dans une minute."
+    },
+    "unreachable": "Impossible de joindre Home Screens. Vérifie la connexion et réessaie.",
+    "power": {
+      "notManaged": "Home Screens ne peut pas redémarrer tout seul sur cet appareil. Il faut plutôt tout éteindre et rallumer."
+    },
+    "network": {
+      "addressNeeded": "Saisissez l'adresse de cette connexion.",
+      "badAddress": "Home Screens ne comprend pas cette adresse. Utilisez quatre nombres séparés par des points, comme 192.168.1.50.",
+      "prefixNeeded": "Saisissez le préfixe, le nombre après la barre oblique, comme 24.",
+      "badPrefix": "Le préfixe est un nombre de 1 à 32, comme 24.",
+      "gatewayNeeded": "Saisissez l'adresse de la passerelle. C'est en général votre box ou votre routeur, comme 192.168.1.1.",
+      "badGateway": "Home Screens ne comprend pas cette adresse de passerelle. Utilisez quatre nombres séparés par des points, comme 192.168.1.1.",
+      "badDns": "L'un des serveurs DNS n'est pas une adresse que Home Screens comprend. Utilisez quatre nombres séparés par des points, comme 1.1.1.1.",
+      "changePending": "Un autre changement de réseau attend encore d'être confirmé. Attendez qu'il se termine ou revenez en arrière, puis réessayez.",
+      "badHostname": "Ce nom ne peut pas être utilisé. Utilisez des lettres, des chiffres et des tirets, 63 caractères au maximum."
+    },
+    "wifi": {
+      "badName": "Ce nom de réseau ne peut pas être utilisé. Vérifiez-le et réessayez.",
+      "badPassword": "Un mot de passe Wi-Fi fait de 8 à 63 caractères. Vérifiez-le et réessayez.",
+      "passwordNeeded": "Ce réseau demande un mot de passe.",
+      "wrongPassword": "Le mot de passe Wi-Fi n'a pas été accepté. Vérifiez-le et réessayez.",
+      "notFound": "Ce réseau est introuvable. Vérifiez son nom et qu'il est à portée.",
+      "timedOut": "Le réseau n'a pas répondu à temps. Réessayez dans un instant."
+    },
+    "allowlist": {
+      "badEntry": "« {entry} » n'est pas une adresse réseau. Essayez avec une adresse comme 192.168.1.0/24."
+    },
+    "timezone": {
+      "unknown": "Home Screens ne connaît pas ce fuseau horaire. Choisissez-en un dans la liste."
+    },
+    "plugins": {
+      "needsNewerHost": "Cette version du plugin demande une version plus récente de Home Screens. Mettez d'abord Home Screens à jour.",
+      "downloadFailed": "Impossible de télécharger le plugin. Vérifiez la connexion Internet et réessayez.",
+      "badLink": "Ce lien ne peut pas être utilisé. Collez le lien https complet du plugin.",
+      "blockedLink": "Ce lien pointe vers votre réseau domestique, donc Home Screens ne téléchargera rien depuis cette adresse.",
+      "notHttps": "Ce lien n'est pas un lien https sécurisé, donc Home Screens ne téléchargera rien depuis cette adresse.",
+      "needsVersion": "Ce lien a besoin d'un numéro de version. Indiquez la version à installer.",
+      "notAPlugin": "Ce lien ne mène pas à un plugin Home Screens. Vérifiez qu'il pointe vers le fichier .tar.gz du plugin.",
+      "tooBig": "Ce fichier est trop gros pour être un plugin. Un plugin peut faire jusqu'à {max} Mo.",
+      "alreadyInstalled": "Ce plugin est déjà installé depuis la marketplace de plugins. Mettez-le plutôt à jour dans l'onglet « Mises à jour »."
+    },
+    "icloud": {
+      "signInRefused": "Impossible de se connecter à iCloud. Vérifiez l'identifiant Apple, et assurez-vous que le mot de passe est un mot de passe d'application créé sur account.apple.com ; votre mot de passe Apple habituel ne fonctionne pas ici."
+    },
+    "secrets": {
+      "todoistRefused": "Todoist n'a pas accepté ce jeton. Copiez-le à nouveau depuis Todoist et collez-le ici."
+    },
+    "pluginAuth": {
+      "credentialsNeeded": "Saisissez votre e-mail et votre mot de passe.",
+      "codeNeeded": "Saisissez le code que vous avez reçu.",
+      "wrongCode": "Ce code n'a pas fonctionné. Vérifiez-le et réessayez.",
+      "expired": "Cette connexion a expiré. Recommencez-la.",
+      "notApproved": "La connexion n'a pas été approuvée. Recommencez si vous voulez vous connecter."
+    },
+    "backup": {
+      "notABackup": "Ce fichier n'est pas une sauvegarde Home Screens.",
+      "noRoom": "Il n'y a pas assez de place sur Home Screens pour cette sauvegarde.",
+      "noRoomForPictures": "Il n'y a pas assez de place sur Home Screens pour les images de cette sauvegarde."
     }
   },
   "today": "Aujourd'hui",
@@ -53,7 +157,6 @@
     "add": "Ajouter",
     "close": "Fermer",
     "back": "Retour",
-    "confirm": "Confirmer",
     "save": "Enregistrer",
     "done": "Terminé",
     "edit": "Modifier",
@@ -62,15 +165,15 @@
     "name": "Nom",
     "color": "Couleur",
     "icon": "Icône",
-    "label": "Étiquette"
+    "label": "Étiquette",
+    "ok": "OK"
   },
   "status": {
     "saving": "Enregistrement…",
-    "uploadingCount": "Envoi de {current} sur {total}...",
+    "copied": "Copié",
+    "uploadingCount": "Envoi de {current} sur {total}…",
     "connected": "Connecté",
-    "disabled": "Désactivé",
-    "never": "Jamais",
-    "none": "Aucun"
+    "disabled": "Désactivé"
   },
   "relativeTime": {
     "justNow": "à l'instant",
@@ -84,7 +187,7 @@
     "eyebrow": "Home Screens",
     "headline": "Rien sur cet écran pour l'instant",
     "body": "Sur un téléphone ou un ordinateur connecté à ton Wi-Fi, ouvre",
-    "hideHint": "Tu préfères un écran vide ? Paramètres › Écran › Afficher cette astuce"
+    "hideHint": "Tu préfères un écran vide ? Désactive le message de configuration dans {place}."
   },
   "openedScreen": {
     "backTo": "Retour à {name}",
@@ -94,6 +197,10 @@
     "paused": "En pause",
     "previousScreen": "Écran précédent",
     "nextScreen": "Écran suivant",
+    "pause": "Rester sur cet écran (touche deux fois)",
+    "resume": "Reprendre le défilement des écrans",
+    "goTo": "Aller à l'écran {number}",
+    "goToNamed": "Aller à l'écran {number} : {name}",
     "resumesIn": "Reprend dans {time} · touche pour reprendre",
     "tapToResume": "touche pour reprendre",
     "minutes": "{count} min",
@@ -103,8 +210,7 @@
   "displayNotFound": {
     "notRegistered": "Affichage pas encore ajouté",
     "adoptionLine1": "Cet affichage est connecté à Home Screens mais n'a pas encore été ajouté.",
-    "adoptionLine2": "Ouvre l'éditeur sur le Pi principal, va dans",
-    "settingsLink": "Paramètres → Affichages",
+    "adoptionLine2": "Ouvre l'éditeur Home Screens, va dans",
     "andClick": "et clique sur",
     "adoptLabel": "Ajouter",
     "nextTo": "à côté de",
@@ -112,8 +218,22 @@
     "recoveryNotice": "Cet affichage n'est pas encore configuré, mais tes autres affichages le sont. Passage à l'affichage principal dans {seconds} s.",
     "goToDefault": "Aller à l'affichage principal maintenant"
   },
+  "wallGate": {
+    "title": "Il faut laisser entrer ce mur",
+    "line": "Un adulte peut le faire dans l'éditeur Home Screens. Va dans {place} et clique sur Laisser entrer.",
+    "waiting": "En attente d'être autorisé à entrer…",
+    "signIn": "Juste un coup d'œil ? Connecte-toi",
+    "noCookieTitle": "Ce navigateur oublie sans cesse qu'il sert de mur",
+    "noCookieLine": "Home Screens reconnaît un mur grâce à un cookie, et ce navigateur ne l'a pas gardé. Active les cookies pour cette adresse, puis recharge la page.",
+    "keepLine": "Tu es connecté, donc tu ne fais que regarder.",
+    "keepButton": "Garder comme mur",
+    "keepClose": "Fermer",
+    "kept": "Ce navigateur est maintenant un mur.",
+    "keepFailed": "Impossible de le garder comme mur. Réessaie."
+  },
   "login": {
     "checkingAuth": "Vérification de l'authentification…",
+    "title": "Connexion",
     "ipBlocked": "Cet appareil n'a pas le droit de se connecter",
     "enterPasswordToContinue": "Saisis ton mot de passe pour continuer",
     "accessRestricted": "Accès restreint",
@@ -123,41 +243,40 @@
     "signingIn": "Connexion…",
     "unlock": "Déverrouiller",
     "loading": "Chargement…",
-    "backToDisplay": "Retour à l'affichage",
-    "loginFailed": "Échec de la connexion",
+    "backToDisplay": "Retour au mur",
+    "loginFailed": "La connexion n'a pas fonctionné. Réessaie.",
     "unreachable": "Impossible de joindre Home Screens",
     "errors": {
       "wrongPassword": "Ce mot de passe n'est pas le bon.",
       "tooManyTries": {
-        "one": "Trop d'essais. Attendez {count} minute, puis réessayez.",
-        "other": "Trop d'essais. Attendez {count} minutes, puis réessayez."
+        "one": "Trop d'essais. Attends {count} minute, puis réessaie.",
+        "other": "Trop d'essais. Attends {count} minutes, puis réessaie."
       }
     },
     "forgotPassword": {
       "link": "Mot de passe oublié ?",
       "title": "Réinitialiser le mot de passe",
-      "body": "La personne qui a installé cet appareil peut effacer le mot de passe. Sur l'appareil (avec un clavier branché) ou depuis un autre ordinateur dans un terminal, lance :",
+      "body": "La personne qui a installé Home Screens peut effacer le mot de passe. Sur l'ordinateur où tourne Home Screens (avec un clavier branché) ou depuis un autre ordinateur dans un terminal, lance :",
       "fallback": "Si cette commande n'existe pas, supprimer le fichier {file} dans le dossier Home Screens fait la même chose.",
-      "after": "Home Screens s'ouvre ensuite sans mot de passe, et vous pouvez en définir un nouveau dans les réglages."
+      "after": "Home Screens s'ouvre ensuite sans mot de passe, et tu peux en définir un nouveau dans {place}."
     }
   },
   "errors": {
     "fetchFailed": "Impossible de se connecter pour charger ces données",
-    "loadImagesFailed": "Échec du chargement des images",
-    "uploadFailed": "Échec de l'envoi",
-    "uploadFailedFor": "L'envoi de {name} a échoué",
-    "createFolderFailed": "Échec de la création du dossier",
-    "deleteFolderFailed": "Échec de la suppression du dossier",
-    "deleteImageFailed": "Échec de la suppression de la photo",
-    "googleExpired": "Ta connexion Google a expiré. Reconnecte-toi.",
-    "googleDisconnectFailed": "Impossible de déconnecter Google. Vérifie ta connexion Internet et réessaie.",
-    "googleStatusFailed": "Impossible de vérifier ta connexion Google. Recharge la page et réessaie.",
-    "deviceFlowFailed": "Échec du démarrage de l'authentification par appareil",
-    "codeExpired": "Code expiré. Réessaie.",
-    "authorizationFailed": "Échec de l'autorisation",
-    "startSignInFailed": "Impossible de démarrer la connexion",
-    "deleteImageInUse": "Cette photo est encore affichée sur un écran, elle ne peut donc pas être supprimée",
-    "deleteImageInUseOn": "Cette photo est encore utilisée sur {where}, elle ne peut donc pas être supprimée"
+    "loadImagesFailed": "Impossible de charger les images. Réessayez.",
+    "uploadFailed": "L'envoi n'a pas fonctionné. Réessayez.",
+    "uploadFailedFor": "L'envoi de {name} n'a pas fonctionné. Réessayez.",
+    "createFolderFailed": "Impossible de créer ce dossier. Réessayez.",
+    "deleteFolderFailed": "Impossible de supprimer ce dossier. Réessayez.",
+    "deleteImageFailed": "Impossible de supprimer cette photo. Réessayez.",
+    "googleExpired": "Votre connexion Google a expiré. Reconnectez-vous.",
+    "googleDisconnectFailed": "Impossible de déconnecter Google. Vérifiez votre connexion Internet et réessayez.",
+    "googleStatusFailed": "Impossible de vérifier votre connexion Google. Rechargez la page et réessayez.",
+    "deviceFlowFailed": "Impossible de lancer la connexion. Réessayez.",
+    "codeExpired": "Ce code a expiré. Relancez la connexion.",
+    "authorizationFailed": "La connexion n'a pas fonctionné. Réessayez.",
+    "deleteImageInUse": "Cette photo est encore affichée sur un écran, elle ne peut donc pas être supprimée.",
+    "deleteImageInUseOn": "Cette photo est encore utilisée sur {where}, elle ne peut donc pas être supprimée."
   },
   "days": {
     "sunday": "Dimanche",
@@ -224,7 +343,10 @@
   },
   "timer": {
     "stepCount": "Étape {current} sur {total}",
-    "quickName": "Minuteur de {minutes} minutes",
+    "quickName": {
+      "one": "Minuteur de {minutes} minute",
+      "other": "Minuteur de {minutes} minutes"
+    },
     "almostDone": "Presque fini !",
     "done": "Terminé !",
     "paused": "En pause",
@@ -237,21 +359,49 @@
     "minutesShort": "{minutes} min",
     "moreSteps": "+{count} de plus",
     "progressWords": "{done} faites · {left} à faire",
-    "quickNameSeconds": "Minuteur de {seconds} secondes",
-    "quickNameClock": "Minuteur de {time}"
+    "quickNameSeconds": {
+      "one": "Minuteur de {seconds} seconde",
+      "other": "Minuteur de {seconds} secondes"
+    },
+    "quickNameClock": "Minuteur de {time}",
+    "pause": "Pause",
+    "resume": "Reprendre",
+    "stop": "Arrêter",
+    "addMinute": "+1 min",
+    "secondsShort": "{seconds} s",
+    "stopHoldHint": "Arrêter (maintenir pour confirmer)",
+    "keepHoldingToStop": "Maintiens pour arrêter",
+    "tapToClose": "Touche pour fermer",
+    "controls": "Boutons du minuteur",
+    "replaceTitle": "Démarrer un nouveau minuteur ?",
+    "replaceBody": "Un minuteur est déjà en cours. En démarrer un nouveau l'arrêtera.",
+    "routinesLoadError": "Impossible de charger les routines. Vérifie que Home Screens est allumé et réessaie.",
+    "routineMeta": {
+      "one": "{steps} étape · {minutes} min",
+      "other": "{steps} étapes · {minutes} min"
+    },
+    "holdShort": "maintenir",
+    "oneMinute": "1 min",
+    "holdToStop": "Maintiens pour arrêter",
+    "subtractMinuteSpoken": "Enlever une minute",
+    "addMinuteSpoken": "Ajouter une minute",
+    "subtractMinute": "-1 min",
+    "soundOff": "Son coupé",
+    "soundOn": "Son activé",
+    "stepDone": "Étape suivante"
   },
   "launcher": {
     "heading": "Où voulez-vous aller ?",
     "remote": {
       "title": "Télécommande familiale",
-      "body": "Tâches, repas, minuteurs et écrans"
+      "body": "Tâches, repas, minuteurs et le mur"
     },
     "chores": {
       "title": "Tâches des enfants",
       "body": "Cocher les tâches du jour"
     },
     "display": {
-      "title": "Affichage",
+      "title": "Le mur",
       "body": "Voir ce que montre le mur"
     },
     "editor": {
@@ -261,7 +411,6 @@
     "editorAddressHint": "Ouvrez cette adresse sur un ordinateur pour composer vos écrans :",
     "editorAddressLabel": "Adresse de l'éditeur",
     "copy": "Copier",
-    "copied": "Copié",
     "openEditor": "Ouvrir l'éditeur"
   },
   "alerts": {
@@ -274,14 +423,12 @@
     "emoji": "Emoji (facultatif)",
     "color": "Couleur",
     "emptyTitle": "Personne pour le moment",
-    "emptyDescription": "Ajoutez les membres de votre foyer. Ils seront disponibles dans les tâches, les récompenses, les calendriers et les emplois du temps.",
-    "loadFailed": "Impossible de charger votre famille.",
-    "saveFailed": "Impossible d’enregistrer votre famille.",
+    "emptyDescription": "Les personnes du foyer ajoutées ici se retrouvent dans les tâches, les récompenses, les calendriers et les emplois du temps.",
+    "loadFailed": "Impossible de charger la famille. Il faut vérifier que Home Screens est allumé, puis réessayer.",
     "retry": "Réessayer",
     "saved": "Famille enregistrée.",
-    "saving": "Enregistrement…",
     "removeTitle": "Supprimer {name} ?",
-    "removeDescription": "Supprimer {name} efface ses attributions de tâches, plannings, historique, solde de tickets et accès aux récompenses. Le choix de ses calendriers est aussi oublié. Les tâches sans personne pour les faire sont supprimées. Cette action est irréversible.",
+    "removeDescription": "Supprimer {name} efface ses attributions de tâches, plannings, historique, solde de tickets, accès aux récompenses et notes données aux plats. Le choix de ses calendriers est aussi oublié. Les tâches sans personne pour les faire sont supprimées. Cette action est irréversible.",
     "remove": "Supprimer la personne",
     "editName": "Modifier {name}",
     "moveUp": "Monter {name}",
@@ -290,7 +437,7 @@
     "previous": "Précédent",
     "next": "Suivant",
     "page": "Page {page} sur {total}",
-    "limit": "Vous pouvez ajouter jusqu’à {count} personnes. Les personnes déjà présentes sont conservées et peuvent toujours être modifiées ou supprimées.",
+    "limit": "Une famille peut compter jusqu'à {count} personnes. Les personnes déjà présentes sont conservées et peuvent toujours être modifiées ou supprimées.",
     "choreCount": {
       "one": "{count} tâche",
       "other": "{count} tâches"
@@ -303,7 +450,7 @@
     "removeTimetable": "{name} a un emploi du temps, et il est supprimé également.",
     "groups": {
       "title": "Groupes",
-      "description": "Regroupez des personnes pour qu'un calendrier affiche « Enfants » au lieu de cinq prénoms, et pour donner une tâche à tout le groupe d'un coup. Une personne peut faire partie de plusieurs groupes.",
+      "description": "Un groupe permet à un calendrier d'afficher « Enfants » au lieu de cinq prénoms, et de donner une tâche à tout le groupe d'un coup. Une personne peut faire partie de plusieurs groupes.",
       "add": "Ajouter un groupe",
       "edit": "Modifier le groupe",
       "name": "Nom du groupe",
@@ -311,56 +458,54 @@
       "noMembers": "Personne pour l'instant",
       "editName": "Modifier {name}",
       "remove": "Supprimer le groupe",
-      "duplicateName": "Vous avez déjà un groupe qui s'appelle {name}.",
       "removeTitle": "Supprimer {name} ?",
       "removeDescription": "Les écrans qui n'affichent que {name} affichent de nouveau tout le monde. Personne n'est retiré de la famille.",
       "removeChoreCount": {
-        "one": "{count} tâche est donnée à {name}. Elle reste dans votre liste et attend que vous choisissiez quelqu'un si personne d'autre ne s'en occupe.",
-        "other": "{count} tâches sont données à {name}. Elles restent dans votre liste, et celles dont personne d'autre ne s'occupe attendent que vous choisissiez quelqu'un."
+        "one": "{count} tâche est donnée à {name}. Elle reste dans la liste et attend qu'on choisisse quelqu'un si personne d'autre ne s'en occupe.",
+        "other": "{count} tâches sont données à {name}. Elles restent dans la liste, et celles dont personne d'autre ne s'occupe attendent qu'on choisisse quelqu'un."
       },
       "saved": "Groupes enregistrés.",
-      "saveFailed": "Impossible d'enregistrer vos groupes.",
-      "limit": "Vous pouvez créer jusqu'à {count} groupes.",
+      "limit": "On peut créer jusqu'à {count} groupes.",
       "hint": "Les groupes servent à la légende des couleurs du calendrier et à son filtre « Afficher seulement ». Une tâche peut aussi être donnée à un groupe. Les récompenses restent attribuées à des personnes."
     }
   },
   "customIcons": {
-    "yourIcons": "Vos icônes",
+    "yourIcons": "Icônes de la famille",
     "everydayEmoji": "Émojis courants",
     "builtInIcons": "Icônes incluses",
     "add": "Ajouter une icône",
     "addPictures": "Ajouter des images",
-    "emptyHint": "Ajoutez votre propre image, comme une photo de la tarte aux pommes de mamie.",
+    "emptyHint": "N'importe quelle photo peut devenir une icône, comme celle de la tarte aux pommes de mamie.",
     "manage": "Gérer",
     "moving": "Image animée",
     "review": {
-      "title": "Ajouter votre icône",
+      "title": "Nouvelle icône",
       "preview": "Voici comment elle s'affichera à l'écran.",
       "nameLabel": "Nom",
       "use": "Utiliser cette icône",
       "pickAnother": "Choisir une autre image",
-      "working": "Préparation de votre image…",
-      "existing": "Vous avez déjà cette image : {name}.",
+      "working": "Préparation de l'image…",
+      "existing": "Cette image existe déjà : {name}.",
       "wide": "Cette image est très large, elle paraîtra donc petite. Une image carrée rend mieux.",
       "tall": "Cette image est très haute, elle paraîtra donc petite. Une image carrée rend mieux.",
       "tiny": "Cette image est très petite et risque d'être floue.",
       "crop": "Recadrer en carré"
     },
     "errors": {
-      "too-big": "Cette image est trop lourde. Choisissez-en une de moins de 5 Mo.",
+      "too-big": "Cette image est trop lourde. Il en faut une de moins de 5 Mo.",
       "not-a-picture": "Seules les images fonctionnent ici (PNG, JPG, WebP ou GIF).",
-      "picture-too-large": "Cette image est trop grande pour être utilisée. Choisissez-en une plus petite.",
-      "animation-too-big": "Cette image animée est trop lourde. Essayez-en une plus courte.",
-      "library-full": "Vous avez 300 icônes, c'est le maximum. Supprimez-en une qui ne sert pas pour faire de la place.",
-      "budget-full": "Vos icônes occupent tout l'espace disponible. Supprimez-en une qui ne sert pas pour faire de la place.",
-      "bad-name": "Donnez un nom à l'icône.",
+      "picture-too-large": "Cette image est trop grande pour être utilisée. Il en faut une plus petite.",
+      "animation-too-big": "Cette image animée est trop lourde. Une plus courte devrait passer.",
+      "library-full": "300 icônes, c'est le maximum. Il faut en supprimer une qui ne sert pas pour faire de la place.",
+      "budget-full": "Les icônes occupent tout l'espace disponible. Il faut en supprimer une qui ne sert pas pour faire de la place.",
+      "bad-name": "L'icône a besoin d'un nom.",
       "not-found": "Cette icône n'existe plus.",
-      "failed": "Ça n'a pas marché. Réessayez.",
-      "svg-drawing": "Les dessins en SVG ne peuvent pas être utilisés. Enregistrez d'abord le vôtre en PNG."
+      "failed": "Ça n'a pas marché. Merci de réessayer.",
+      "svg-drawing": "Les dessins en SVG ne peuvent pas être utilisés. Il faut d'abord l'enregistrer en PNG."
     },
     "formats": "PNG, JPG, WebP ou GIF, jusqu'à 5 Mo.",
     "page": {
-      "title": "Vos icônes",
+      "title": "Icônes de la famille",
       "description": "Les images ajoutées par votre famille. Utilisez-les pour les repas, les tâches, les récompenses, les personnes et les routines.",
       "count": {
         "one": "{count} icône",
@@ -375,7 +520,7 @@
       },
       "dropHint": "Déposez des images ici",
       "empty": "Aucune icône pour l'instant. Ajoutez une image pour l'utiliser dans les repas, les tâches et plus encore.",
-      "tapHint": "Appuyez sur une image pour la renommer ou la supprimer.",
+      "tapHint": "Appuie sur une image pour la renommer ou la supprimer.",
       "usedByList": "Utilisée par : {list}."
     },
     "detail": {
@@ -394,42 +539,40 @@
       "screen": "Écran"
     },
     "remove": {
-      "title": "Supprimer {name} ?",
       "inUse": {
         "one": "Elle est utilisée à {count} endroit, qui passera à une icône standard.",
         "other": "Elle est utilisée à {count} endroits, qui passeront à une icône standard."
       },
       "notUsed": "Elle n'est utilisée nulle part.",
-      "confirm": "Supprimer",
       "keep": "La garder"
     },
     "settingsRow": {
       "description": {
-        "zero": "Ajoutez vos propres images",
+        "zero": "Ajoute tes propres images",
         "one": "{count} image ajoutée",
         "other": "{count} images ajoutées"
       }
     },
     "backup": {
-      "include": "Inclure vos icônes",
+      "include": "Inclure tes icônes",
       "includeWithSize": "Inclure vos icônes ({size})",
       "adds": "Ajoute {size} au fichier",
       "help": "Les images que vous avez ajoutées pour les repas, les tâches, les récompenses, les personnes et les routines. Laissez désactivé pour garder un fichier léger.",
-      "missing": "Certains repas et tâches utilisaient vos propres icônes, qui n'étaient pas dans cette sauvegarde. Ils afficheront l'image habituelle à la place.",
-      "leftOut": "Sauvegarde faite, mais vos icônes n'ont pas pu être ajoutées. Réessayez pour les inclure.",
-      "leftOutWhenOff": "Vos images ne seront pas incluses",
-      "restoreNoIcons": "Cette sauvegarde ne contient pas vos images. Les repas et les tâches qui les utilisaient afficheront une image standard."
+      "missing": "Certains repas et tâches utilisaient des icônes de la famille absentes de cette sauvegarde. Ils afficheront l'image habituelle à la place.",
+      "leftOut": "Sauvegarde faite, mais les icônes de la famille n'ont pas pu y être ajoutées. Il suffit de réessayer pour les inclure.",
+      "leftOutWhenOff": "Tes images ne seront pas incluses",
+      "restoreNoIcons": "Cette sauvegarde ne contient pas les images ajoutées par la famille. Les repas et les tâches qui les utilisaient afficheront une image standard."
     },
     "addShort": "Ajouter",
-    "addYourOwnLink": "Ajouter votre propre image",
-    "photosPrompt": "Envie de vos propres images pour les repas et les tâches ?",
-    "photosButton": "Ajoutez-les ici"
+    "addYourOwnLink": "Ajouter ta propre image",
+    "photosPrompt": "Envie de tes propres images pour les repas et les tâches ?",
+    "photosButton": "Ajoute-les ici"
   },
   "pictureBackup": {
     "heading": "Photos et vidéos",
     "off": "Ne pas les inclure",
     "used": "Seulement celles que vos écrans utilisent",
-    "all": "Toute votre photothèque",
+    "all": "Tout ce qui est dans Photos et vidéos",
     "help": "Fonds d'écran, dossiers de diaporama et vidéos de vos écrans. Une sauvegarde avec des images est enregistrée en fichier zip.",
     "files": {
       "one": "{count} fichier",
@@ -442,34 +585,315 @@
     "openLibrary": "Ouvrir Photos et vidéos",
     "leftOut": "Sauvegarde faite, mais vos images n'ont pas pu être ajoutées. Réessayez pour les inclure.",
     "restoreConfirm": {
-      "one": "Cette sauvegarde contient {count} image ({size}). Une image du même nom déjà sur cet appareil est remplacée ; rien n'est supprimé.",
-      "other": "Cette sauvegarde contient {count} images et vidéos ({size}). Une image du même nom déjà sur cet appareil est remplacée ; rien n'est supprimé."
+      "one": "Cette sauvegarde contient {count} image ({size}). Une image du même nom déjà sur Home Screens est remplacée ; rien n'est supprimé.",
+      "other": "Cette sauvegarde contient {count} images et vidéos ({size}). Une image du même nom déjà sur Home Screens est remplacée ; rien n'est supprimé."
     },
     "restoreConfirmButton": "Restaurer",
     "restoreMissing": "Certains écrans utilisent des images qui n'étaient pas dans cette sauvegarde. Ouvrez Photos et vidéos pour voir lesquelles.",
+    "phoneRestoreMissing": "Certains écrans utilisent des images qui n'étaient pas dans cette sauvegarde. Tu peux voir lesquelles sur l'ordinateur dans {place}.",
     "phoneRow": "Photos et vidéos dans la sauvegarde",
     "phoneUsed": "Seulement celles à l'écran",
-    "phoneAll": "Toute la photothèque",
+    "phoneAll": "Toutes tes photos et vidéos",
     "phoneOff": "Non incluses"
   },
   "noTimezone": {
     "title": "Pas encore de fuseau horaire.",
-    "body": "Vos écrans suivent l'horloge du hub ({zone}), les heures peuvent donc être fausses.",
+    "body": "Vos écrans suivent l'horloge de Home Screens ({zone}), les heures peuvent donc être fausses.",
     "action": "Choisir le fuseau horaire"
   },
   "routeError": {
     "title": "Cette page ne peut pas s'afficher pour le moment",
     "body": "Home Screens a du mal à lire ses données enregistrées. Il va réessayer tout seul dans un instant.",
-    "help": "Si ça ne disparaît pas, un adulte peut ouvrir Home Screens sur un ordinateur et remettre une sauvegarde dans les Réglages.",
+    "help": "Si ça ne disparaît pas, un adulte peut ouvrir Home Screens sur un ordinateur et remettre une sauvegarde dans {place}.",
     "retry": "Réessayer"
   },
   "mealTimeChip": {
     "servingTimeAria": "Heure de service {time}, clique pour modifier",
     "servingTimeTitle": "Heure de service : {time}",
     "setServingTime": "Définir l'heure de service",
-    "setTime": "+ Définir l'heure",
+    "setTime": "Choisir l'heure",
     "setMealTime": "Définir l'heure du repas",
     "servingTime": "Heure de service",
     "clearTime": "Effacer l'heure"
+  },
+  "mealRatings": {
+    "average": "★ {average} / 5 · Votes familiaux : {count}",
+    "forMeal": "Noter {meal}",
+    "who": "Qui donne son avis ?",
+    "choose": "Choisir un membre de la famille",
+    "stars": "Choisir de 1 à 5 étoiles",
+    "star": "{count} étoiles",
+    "yourVote": "Ta note : {rating} / 5",
+    "notRated": "Tu n’as pas encore noté cette recette.",
+    "clear": "Effacer ma note",
+    "saveError": "Ta note n’a pas été enregistrée. Vérifie la connexion et touche une étoile pour réessayer.",
+    "loadError": "Impossible d’actualiser les notes.",
+    "loading": "Chargement des notes…",
+    "noMembers": "Ajoute des personnes dans {place} pour commencer à noter.",
+    "rate": "Noter le plat",
+    "dinner": "Noter le dîner",
+    "close": "Terminé",
+    "hint": "Chaque personne a une note par recette. Donne une nouvelle note pour changer la tienne ; la moyenne de la famille se base sur la note actuelle de chacun.",
+    "noDinner": "Aucun dîner n’est prévu ce jour-là.",
+    "typed": {
+      "one": "{dishes} : ce plat a été tapé à la main, il n’a donc pas de recette à noter.",
+      "other": "{dishes} : ces plats ont été tapés à la main, ils n’ont donc pas de recette à noter."
+    },
+    "unavailable": "La recette enregistrée pour le dîner est indisponible."
+  },
+  "chores": {
+    "changedElsewhere": "Quelqu'un d'autre a modifié les tâches. Ta dernière modification n'a pas été enregistrée. Réessaie, s'il te plaît.",
+    "coverage": "Couverture : {covered} jours sur 7",
+    "holdToUncheck": "Appuie longuement pour décocher",
+    "deleteBody": "La tâche disparaît. Les tickets que les enfants ont déjà gagnés pour elle restent sur leur carte."
+  },
+  "rewards": {
+    "redeem": {
+      "removed": "Cette personne ne fait plus partie de la famille.",
+      "notOffered": "Cette récompense n'est plus proposée."
+    }
+  },
+  "imports": {
+    "icloudTitle": "Ajouter depuis un lien iCloud",
+    "alreadyHere": {
+      "one": "{count} était déjà là.",
+      "other": "{count} étaient déjà là."
+    },
+    "nothingFound": "Cet album ne contient rien à ajouter.",
+    "googleWaiting": "En attente de tes choix…"
+  },
+  "mealie": {
+    "grocery": {
+      "addButton": "Ajouter",
+      "undo": "Annuler",
+      "addPlaceholder": "Ajouter à la liste {list}",
+      "added": "{item} est sur la liste {list}",
+      "addedUnder": "{item} est sur la liste {list}, dans {label}",
+      "already": "{item} est déjà sur la liste {list}",
+      "putBack": "{item} est de retour sur la liste {list}",
+      "picked": "Tout le monde voit la liste {list} maintenant.",
+      "moved": "Voici la liste {list}, choisie sur un autre appareil.",
+      "gone": "La liste {from} n'existe plus dans Mealie. Voici la liste {list}.",
+      "forRecipes": "pour {recipes}",
+      "noLabel": "Aucune étiquette",
+      "toGet": {
+        "one": "{count} article à acheter",
+        "other": "{count} articles à acheter"
+      },
+      "allGot": "Tout est coché",
+      "openListAria": "Ouvrir la liste {list} dans Mealie (nouvelle page)",
+      "inCart": "Cochés ({count})",
+      "staleUnreachable": "Mealie ne répond pas. Voici la liste de {time}.",
+      "staleToken": "Mealie ne laisse plus entrer Home Screens. Voici la liste de {time}.",
+      "staleSetup": "Home Screens ne peut pas utiliser ce Mealie. Voici la liste de {time}.",
+      "staleNotConnected": "Mealie n'est pas connecté. Voici la liste de {time}.",
+      "staleConnection": "Home Screens est injoignable. Voici la liste de {time}.",
+      "loading": "On récupère ta liste dans Mealie…",
+      "noListsTitle": "Mealie n'a pas encore de liste de courses",
+      "noListsDescription": "Crée une liste de courses dans Mealie et elle apparaîtra ici.",
+      "emptyTitle": "Rien sur la liste « {list} » pour l'instant",
+      "emptyDescription": "Ajoute quelque chose ci-dessus, ou envoie ici les ingrédients d'une recette depuis Mealie.",
+      "unreachableDescription": "Ta liste est en sécurité dans Mealie. Vérifie que Mealie fonctionne, puis réessaie.",
+      "notSaved": {
+        "one": "Impossible d'enregistrer {items}. Réessaie.",
+        "other": "Impossible d'enregistrer {items}. Réessaie."
+      },
+      "notSavedUnreachable": {
+        "one": "Impossible d'enregistrer {items} : Mealie ne répond pas. Réessaie dans un instant.",
+        "other": "Impossible d'enregistrer {items} : Mealie ne répond pas. Réessaie dans un instant."
+      },
+      "notSavedToken": {
+        "one": "{items} n'a pas été enregistré. Mealie ne laisse plus entrer Home Screens.",
+        "other": "{items} n'ont pas été enregistrés. Mealie ne laisse plus entrer Home Screens."
+      },
+      "notSavedSetup": {
+        "one": "{items} n'a pas été enregistré. Home Screens ne peut pas utiliser ce Mealie.",
+        "other": "{items} n'ont pas été enregistrés. Home Screens ne peut pas utiliser ce Mealie."
+      },
+      "notSavedNotConnected": {
+        "one": "{items} n'a pas été enregistré. Mealie n'est pas connecté.",
+        "other": "{items} n'ont pas été enregistrés. Mealie n'est pas connecté."
+      },
+      "notSavedConnection": {
+        "one": "Impossible d'enregistrer {items} : Home Screens est injoignable. Vérifie la connexion et réessaie.",
+        "other": "Impossible d'enregistrer {items} : Home Screens est injoignable. Vérifie la connexion et réessaie."
+      },
+      "moreItems": {
+        "one": "{count} autre",
+        "other": "{count} autres"
+      },
+      "listGone": "Cette liste n'existe plus dans Mealie."
+    },
+    "suggest": {
+      "allPlanned": "Tous les dîners de la semaine sont déjà prévus.",
+      "allPlannedDates": "Tous les dîners de la semaine du {range} sont déjà prévus.",
+      "noDinners": "Suggérer remplit les dîners vides, et le dîner est désactivé dans les réglages des repas.",
+      "done": {
+        "one": "Un dîner prévu pour {days}.",
+        "other": "Des dîners prévus pour {days}."
+      },
+      "doneEveryNight": "Un dîner prévu pour chaque soir de la semaine.",
+      "doneEveryNightDates": "Un dîner prévu pour chaque soir de la semaine du {range}.",
+      "nothingFits": "Mealie n'avait aucune recette à proposer pour ces repas. Vérifie les règles du planning dans Mealie."
+    },
+    "search": {
+      "placeholder": "Rechercher des recettes dans Mealie",
+      "favorites": "Favoris",
+      "recent": "Cuisinés récemment",
+      "looking": "Recherche dans Mealie…",
+      "typeInsteadNote": "Sans recette. Mealie le garde comme une note.",
+      "noneDescription": "Vérifie l'orthographe, ou tape-le directement. Il ira dans le planning comme une note, sans recette.",
+      "categoryCount": {
+        "one": "{count} recette dans {category}",
+        "other": "{count} recettes dans {category}"
+      }
+    },
+    "pill": {
+      "label": "Depuis Mealie"
+    },
+    "openMealie": "Ouvrir Mealie",
+    "unreachable": {
+      "title": "Impossible de joindre Mealie pour le moment",
+      "description": "Tes repas sont dans Mealie, et Home Screens n'arrive pas à y accéder. Vérifie que Mealie fonctionne, puis réessaie."
+    },
+    "notConnected": {
+      "title": "Mealie n'est pas connecté"
+    },
+    "tokenRefused": {
+      "title": "Mealie ne laisse plus entrer Home Screens"
+    },
+    "setup": {
+      "title": "Home Screens ne peut pas utiliser ce Mealie"
+    },
+    "paused": {
+      "description": "La planification est en pause jusqu'au retour de Mealie.",
+      "descriptionWithTime": "La planification est en pause jusqu'au retour de Mealie. Voici le planning de {time}."
+    },
+    "connection": {
+      "title": "Home Screens est injoignable pour le moment"
+    }
+  },
+  "grownUp": {
+    "title": "Code parental",
+    "ask": "Demander à un adulte",
+    "why": {
+      "redeem": {
+        "one": "Pour dépenser {count} ticket de {member} pour {reward}",
+        "other": "Pour dépenser {count} tickets de {member} pour {reward}"
+      },
+      "untick": "Pour décocher {chore} pour {member}",
+      "todoistClose": "Pour terminer {task}",
+      "calendarRemove": "Pour retirer {title}",
+      "calendarChangeSeries": "Pour modifier tous les jours de {title}"
+    },
+    "wrong": "Ce n'est pas le bon code. Réessaie.",
+    "tooMany": {
+      "one": "Trop d'essais. Réessaie dans {count} seconde.",
+      "other": "Trop d'essais. Réessaie dans {count} secondes."
+    },
+    "tooManyMinutes": {
+      "one": "Trop d'essais. Réessaie dans {count} minute.",
+      "other": "Trop d'essais. Réessaie dans {count} minutes."
+    },
+    "unlocked": {
+      "one": "Déverrouillé encore {count} minute",
+      "other": "Déverrouillé encore {count} minutes"
+    },
+    "lockNow": "Verrouiller maintenant",
+    "lockedTitle": "Trop d’essais ratés",
+    "letThemTry": "Les laisser réessayer",
+    "clearFailed": "Impossible d’arrêter l’attente. Réessaie."
+  },
+  "calendarRepeat": {
+    "none": "Ne se répète pas",
+    "daily": "Tous les jours",
+    "weekdays": "Tous les jours de semaine",
+    "weekdaysHint": "Du lundi au vendredi",
+    "weekly": "Toutes les semaines le {weekday}",
+    "biweekly": "Toutes les 2 semaines le {weekday}",
+    "monthly": "Tous les mois le {day}",
+    "yearly": "Tous les ans le {date}",
+    "until": "{rule}, jusqu'au {date}",
+    "other": "Se répète d'une façon réglée ailleurs",
+    "short": {
+      "daily": "Tous les jours",
+      "weekdays": "En semaine",
+      "weekly": "Toutes les semaines",
+      "biweekly": "Toutes les 2 semaines",
+      "monthly": "Tous les mois",
+      "yearly": "Tous les ans"
+    }
+  },
+  "calendarChange": {
+    "longNote": "Cet événement dure un jour ou plus. Pour changer son jour ou ses heures, passe par ton appli de calendrier.",
+    "thisDayStays": "{day}. Les autres jours restent.",
+    "everyTimePastFuture": "Toutes les fois, passées et à venir",
+    "askBody": "Modifier seulement ce jour-là, ou toutes les fois ?",
+    "everyTimeFromFirst": "Toutes les fois, depuis la première",
+    "everyTimeMovesTo": "Chaque fois est décalée d'autant, à {time}",
+    "nextDay": "le lendemain",
+    "onlySome": {
+      "links": "Seuls certains calendriers reçoivent de nouveaux événements. Les liens de calendrier sont en lecture seule.",
+      "readOnly": "Seuls certains calendriers reçoivent de nouveaux événements. Certains sont en lecture seule.",
+      "both": "Seuls certains calendriers reçoivent de nouveaux événements. Les liens de calendrier et quelques autres sont en lecture seule."
+    }
+  },
+  "notice": {
+    "title": "Information"
+  },
+  "settingsPages": {
+    "calendar": "Calendrier",
+    "weather": "Météo",
+    "location": "Lieu et langue",
+    "data": "Sauvegardes et données",
+    "integrations": "Clés API",
+    "media": "Photos et vidéos",
+    "icons": "Vos icônes",
+    "meals": "Repas",
+    "network": "Réseau",
+    "security": "Sécurité",
+    "stats": "État",
+    "system": "Système et mises à jour",
+    "displays": "Affichages",
+    "screen": "Écran",
+    "automation": "Automatisation",
+    "phone": "Sur votre téléphone",
+    "family": "Famille"
+  },
+  "confirm": {
+    "deleteTitle": "Supprimer « {name} » ?",
+    "removeTitle": "Retirer « {name} » ?",
+    "clearTitle": "Vider « {name} » ?",
+    "cantUndo": "Impossible de revenir en arrière."
+  },
+  "lists": {
+    "removeDoneTitle": {
+      "one": "Retirer {count} élément fait de « {name} » ?",
+      "other": "Retirer {count} éléments faits de « {name} » ?"
+    },
+    "removeDoneBody": "Ils sont retirés de la liste pour de bon.",
+    "alreadyOnList": "Déjà sur la liste : {item}",
+    "putBack": "De retour sur la liste : {item}",
+    "deleted": "Élément retiré de la liste : {item}.",
+    "undo": "Annuler"
+  },
+  "wallNames": {
+    "hubScreen": "Le navigateur de Home Screens lui-même",
+    "someBrowser": "Un navigateur",
+    "browserOn": "{browser} sur {device}",
+    "justDevice": "Un navigateur sur {device}",
+    "device": {
+      "iphone": "un iPhone",
+      "ipad": "un iPad",
+      "androidPhone": "un téléphone Android",
+      "androidTablet": "une tablette Android",
+      "mac": "un Mac",
+      "windows": "un PC Windows",
+      "chromebook": "un Chromebook",
+      "linux": "un ordinateur Linux"
+    }
+  },
+  "hubReach": {
+    "lostSince": "Home Screens est injoignable depuis {time}"
   }
 }

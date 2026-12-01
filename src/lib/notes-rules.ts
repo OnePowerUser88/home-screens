@@ -1,3 +1,5 @@
+import { compactRelativeStyle, relativeTimeFormatter } from '@/i18n/formatters';
+import { DAY_MS } from './iso-date';
 import { NOTE_LIFE_MS, NOTES_GONE_KEEP_MS, type Note, type NoteLife } from '@/types/notes';
 
 /**
@@ -136,31 +138,24 @@ export function cardColumns(widthPx: number): number {
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
 
-/**
- * English's narrow relative form is the compact "5m ago" the wall wants. In
- * the other shipped languages narrow is either a bare negative number
- * ("-5 min" in French) or a bare letter ("vor 5 m" in German, which reads
- * as metres), so they take the short form ("il y a 5 min", "vor 5 Min.").
- */
-function relativeStyle(locale: string): 'narrow' | 'short' {
-  return locale.toLowerCase().startsWith('en') ? 'narrow' : 'short';
-}
 
 /**
  * How old a note reads on the wall, in the household's language: "25m ago",
  * "2h ago" in English and the short relative form elsewhere, then the short
  * weekday inside the last week, then a short date. Built on the Intl formatters so no dictionary string is
  * needed per locale; `now` is the wall's clock and `timezone` the household's.
+ * A surface that passes `justNow` (the phone) shows it for a note under a
+ * minute old; without it the youngest age is one minute.
  */
-export function formatNoteAge(createdAt: string, now: Date, locale: string, timezone?: string): string {
+export function formatNoteAge(createdAt: string, now: Date, locale: string, timezone?: string, justNow?: string): string {
   const at = Date.parse(createdAt);
   if (Number.isNaN(at)) return '';
   const age = Math.max(0, now.getTime() - at);
+  if (justNow !== undefined && age < MINUTE_MS) return justNow;
   try {
     if (age < DAY_MS) {
-      const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'always', style: relativeStyle(locale) });
+      const rtf = relativeTimeFormatter(locale, 'always', compactRelativeStyle(locale));
       if (age < HOUR_MS) return rtf.format(-Math.max(1, Math.floor(age / MINUTE_MS)), 'minute');
       return rtf.format(-Math.floor(age / HOUR_MS), 'hour');
     }
@@ -221,6 +216,24 @@ export function groupByDay<T extends Pick<Note, 'createdAt'>>(notes: readonly T[
  */
 export const NOTES_MATERIAL_VIEWS: ReadonlySet<string> = new Set([
   'chalkboard', 'letterboard', 'whiteboard', 'fridge', 'notebook', 'receipt', 'neon', 'headline',
+]);
+
+/**
+ * The layouts that draw the shared title row above the notes. Spotlight,
+ * Strip, Ticker, Count and Latest have none.
+ */
+export const NOTES_TITLE_ROW_VIEWS: ReadonlySet<string> = new Set([
+  'board', 'cards', 'sticky', 'bubbles', 'compact', 'timeline', 'focus', 'by-person', 'pinned-new',
+]);
+
+/**
+ * Every view that draws a heading: the title-row layouts, and the materials
+ * that write one on their own surface. Letterboard and Fridge draw none. The
+ * wall, the editor's Title box and the title picker all read this one list,
+ * so a view cannot offer a heading it does not draw.
+ */
+export const NOTES_HEADING_VIEWS: ReadonlySet<string> = new Set([
+  ...NOTES_TITLE_ROW_VIEWS, 'chalkboard', 'whiteboard', 'notebook', 'receipt', 'neon', 'headline',
 ]);
 
 export function isMaterialView(view: unknown): boolean {

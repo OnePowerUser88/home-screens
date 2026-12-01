@@ -5,8 +5,10 @@ import path from 'path';
 import os from 'os';
 import { readConfig, writeConfig, updateConfigAtomic } from '../config';
 import { calendarRevision } from '../calendar-revision';
+import { commitDataTransaction, withDataTransaction } from '../data-transaction';
 import { getLatestSchemaVersion } from '../migrations';
 import { createWeatherProvider } from '../weather';
+import type { ScreenConfiguration } from '@/types/config';
 
 // Override process.cwd to use a temp directory for tests
 let tmpDir: string;
@@ -749,6 +751,93 @@ describe('v12 to v13 keeps the legacy family inputs for the coordinated fold', (
 // ---------------------------------------------------------------------------
 // updateConfigAtomic — the Google app switch is a calendar sign-in change
 // ---------------------------------------------------------------------------
+
+describe('updateConfigAtomic: the household\'s calendar names and colours', () => {
+  it('starts a new calendar revision when they change, so walls re-read in seconds', async () => {
+    await writeConfig({ ...(await readConfig()) });
+    const withLooks = (looks: Record<string, { name?: string; color?: string }> | undefined) => (c: ScreenConfiguration) => {
+      const { calendarOverrides: _old, ...calendar } = c.settings.calendar;
+      void _old;
+      return { ...c, settings: { ...c.settings, calendar: { ...calendar, ...(looks ? { calendarOverrides: looks } : {}) } } };
+    };
+    const before = calendarRevision();
+
+    await updateConfigAtomic(withLooks({ work: { name: 'Work' } }));
+    const renamed = calendarRevision();
+    expect(renamed).not.toBe(before);
+
+    // Saving the same names again is not a change.
+    await updateConfigAtomic(withLooks({ work: { name: 'Work' } }));
+    expect(calendarRevision()).toBe(renamed);
+
+    await updateConfigAtomic(withLooks(undefined));
+    expect(calendarRevision()).not.toBe(renamed);
+  });
+});
+
+/* A link renamed in Settings kept its old name on the wall for five minutes. */
+describe('updateConfigAtomic: the calendars events come from', () => {
+  const link = { id: 'school', type: 'ical' as const, name: 'School', url: 'https://example.com/school.ics', color: '#3b82f6', enabled: true };
+  const icloud = { id: 'icloud-1', accountId: 'acct', kind: 'calendar' as const, url: 'https://caldav.icloud.com/1/home/', name: 'Home', color: '#10b981', enabled: true };
+  const withSources = (icalSources: typeof link[], icloudSources: typeof icloud[]) => (c: ScreenConfiguration) =>
+    ({ ...c, settings: { ...c.settings, calendar: { ...c.settings.calendar, icalSources, icloudSources } } });
+
+  it('starts a new calendar revision when a calendar link is renamed, recoloured, added or removed', async () => {
+    await writeConfig({ ...(await readConfig()) });
+    await updateConfigAtomic(withSources([link], []));
+    const saved = calendarRevision();
+
+    await updateConfigAtomic(withSources([{ ...link, name: 'Lincoln School' }], []));
+    const renamed = calendarRevision();
+    expect(renamed).not.toBe(saved);
+
+    await updateConfigAtomic(withSources([{ ...link, name: 'Lincoln School', color: '#ef4444' }], []));
+    const recoloured = calendarRevision();
+    expect(recoloured).not.toBe(renamed);
+
+    await updateConfigAtomic(withSources([], []));
+    expect(calendarRevision()).not.toBe(recoloured);
+  });
+
+  it('starts one when an iCloud calendar is renamed or handed to another account', async () => {
+    await writeConfig({ ...(await readConfig()) });
+    await updateConfigAtomic(withSources([], [icloud]));
+    const saved = calendarRevision();
+
+    await updateConfigAtomic(withSources([], [{ ...icloud, name: 'Family' }]));
+    const renamed = calendarRevision();
+    expect(renamed).not.toBe(saved);
+
+    await updateConfigAtomic(withSources([], [{ ...icloud, name: 'Family', accountId: 'acct-2' }]));
+    expect(calendarRevision()).not.toBe(renamed);
+  });
+
+  it('keeps the revision when the same calendars are saved again, or something else changes', async () => {
+    await writeConfig({ ...(await readConfig()) });
+    await updateConfigAtomic(withSources([link], [icloud]));
+    const saved = calendarRevision();
+
+    await updateConfigAtomic(withSources([{ ...link }], [{ ...icloud }]));
+    await updateConfigAtomic((c) => ({ ...c, settings: { ...c.settings, rotationIntervalMs: 23_456 } }));
+    expect(calendarRevision()).toBe(saved);
+  });
+});
+
+describe('a restore that rewrites config.json', () => {
+  it('starts a new calendar revision, so walls and the calendar cache read the restored names', async () => {
+    await writeConfig({ ...(await readConfig()) });
+    const raw = await fs.readFile(path.join(tmpDir, 'data', 'config.json'), 'utf8');
+    const restored = JSON.parse(raw);
+    restored.settings.calendar = { ...restored.settings.calendar, calendarOverrides: { work: { name: 'Work' } } };
+    const before = calendarRevision();
+    await withDataTransaction(() => commitDataTransaction({
+      kind: 'backup-restore',
+      changes: [{ path: 'data/config.json', before: raw, after: JSON.stringify(restored, null, 2) }],
+    }));
+    expect(calendarRevision()).not.toBe(before);
+    expect((await readConfig()).settings.calendar.calendarOverrides).toEqual({ work: { name: 'Work' } });
+  });
+});
 
 describe('updateConfigAtomic — the Google app choice', () => {
   it('starts a new calendar revision once a changed choice is saved, and only then', async () => {

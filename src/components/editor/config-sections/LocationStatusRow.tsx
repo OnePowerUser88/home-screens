@@ -5,9 +5,10 @@ import { MapPin } from 'lucide-react';
 import { useEditorStore } from '@/stores/editor-store';
 import { getLocation } from '@/lib/location';
 import { settingsPath } from '@/lib/settings-route';
-import { formatCoords } from '@/components/modules/weather/location-label';
+import { automaticLocationLabel } from '@/components/modules/weather/location-label';
 import { useTranslate } from '@/i18n';
 import type { ModuleInstance } from '@/types/config';
+import Notice from '@/components/ui/Notice';
 
 /**
  * Rendered by PropertyPanel above the config section of every module whose
@@ -30,7 +31,7 @@ export function LocationStatusRow({ mod }: { mod: ModuleInstance }) {
   if (typeof ownLat === 'number' && typeof ownLon === 'number' && ownLat !== 0 && ownLon !== 0) return null;
 
   if (location) {
-    const name = settings?.locationName?.trim() || formatCoords(location.lat, location.lon);
+    const name = automaticLocationLabel(settings);
     return (
       <p className="flex items-center gap-1.5 text-xs text-hs-text-faint" data-testid="location-status-row">
         <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -40,10 +41,7 @@ export function LocationStatusRow({ mod }: { mod: ModuleInstance }) {
   }
 
   return (
-    <div
-      className="rounded-md border border-hs-warning/30 bg-hs-warning/10 px-3 py-2 text-xs"
-      data-testid="location-status-row"
-    >
+    <Notice tone="warning" size="sm" testId="location-status-row">
       <p className="text-hs-text-body">{t('configSections.locationRow.notSet')}</p>
       <Link
         href={settingsPath({ kind: 'defaults', page: 'location' })}
@@ -51,6 +49,6 @@ export function LocationStatusRow({ mod }: { mod: ModuleInstance }) {
       >
         {t('configSections.locationRow.setUp')}
       </Link>
-    </div>
+    </Notice>
   );
 }

@@ -8,15 +8,21 @@ import {
   Camera,
   Cloud,
 } from 'lucide-react';
-import SecretField, { type SecretKey } from './shared/SecretField';
+import SecretField from './shared/SecretField';
+import type { SecretKey } from '@/lib/secrets';
 import IntegrationCard from './shared/IntegrationCard';
 import GoogleIntegrationCard from './GoogleIntegrationCard';
 import MealieIntegrationCard, { MEALIE_CARD_FIELD_ID } from './MealieIntegrationCard';
 import { getStatusInfo } from './shared/integration-status';
 import { useSecretStatus } from '@/hooks/useSecretStatus';
 import { useGoogleApps } from '@/hooks/useGoogleApps';
+import { useServiceAttention } from '@/hooks/useServiceAttention';
+import ServiceAttentionNotice from './shared/ServiceAttentionNotice';
 import { useTranslate } from '@/i18n';
 import { isServiceConnected, servicesForPage } from '@/lib/connectable-services';
+import { SettingsSectionHeading } from '@/components/editor/settings/shared/SettingsPanel';
+import FieldHint from '@/components/ui/FieldHint';
+import StatusDot from '@/components/ui/StatusDot';
 
 /* ─── Service icons (inline SVG for branded ones) ── */
 
@@ -39,10 +45,18 @@ export default function IntegrationsSection() {
   // Which Google app signs in decides both the Google card and whether
   // Google counts as connected, so it is re-read whenever a key is saved.
   const { apps, loading: appsLoading, refetch: refetchApps } = useGoogleApps();
+  // Services set up but not working right now, asked again after any save:
+  // a corrected address or a new key is the usual fix.
+  const { attention, loading: attentionLoading, refetch: refetchAttention } = useServiceAttention();
   const refetchGoogle = useCallback(() => {
     refetch();
     void refetchApps();
-  }, [refetch, refetchApps]);
+    void refetchAttention();
+  }, [refetch, refetchApps, refetchAttention]);
+  const refetchKeys = useCallback(() => {
+    refetch();
+    void refetchAttention();
+  }, [refetch, refetchAttention]);
   // Memoize visible integrations + per-card status info so the labels follow
   // the active locale while the underlying brand names stay verbatim.
   const { visibleIntegrations, cardStatus } = useMemo(() => {
@@ -59,10 +73,10 @@ export default function IntegrationsSection() {
     };
   }, [status, t]);
 
-  if (loading || appsLoading) {
+  if (loading || appsLoading || attentionLoading) {
     return (
       <section>
-        <p className="text-xs text-hs-text-faint">{t('settings.integrationsPage.loadingStatus')}</p>
+        <FieldHint>{t('settings.integrationsPage.loadingStatus')}</FieldHint>
       </section>
     );
   }
@@ -73,6 +87,7 @@ export default function IntegrationsSection() {
   const configuredCount = visibleIntegrations.filter((service) =>
     isServiceConnected(service, Object.keys(status).filter((k) => status[k as SecretKey]), apps),
   ).length;
+  const attentionCount = visibleIntegrations.filter((service) => attention[service.id]).length;
 
   const { immich, microsoft, unsplash, todoist, tomtom } = cardStatus;
 
@@ -81,28 +96,33 @@ export default function IntegrationsSection() {
 
       {/* Summary bar */}
       <div className="flex items-center gap-2 px-3.5 py-2.5 bg-hs-hover border border-hs-border-strong/60 rounded-lg mb-7">
-        <div className={`w-2 h-2 rounded-full ${configuredCount > 0 ? 'bg-hs-success' : 'bg-hs-card'}`} />
+        <StatusDot tone={configuredCount > 0 ? 'success' : 'neutral'} />
         <span className="text-[13px] text-hs-text-muted">
           <strong className="text-hs-text-secondary">{configuredCount}</strong>
           {t('settings.integrationsPage.summary.configuredCountPart1')}
           <strong className="text-hs-text-secondary">{visibleIntegrations.length}</strong>
           {t('settings.integrationsPage.summary.configuredCountPart2')}
         </span>
+        {attentionCount > 0 && (
+          <span className="text-[13px] text-hs-warning-ink" data-testid="integrations-attention-count">
+            {t('settings.serviceAttention.summary', { count: attentionCount })}
+          </span>
+        )}
       </div>
 
       {/* Google — full width */}
       <div className="mb-6">
-        <div className="text-[11px] font-semibold text-hs-text-faint uppercase tracking-wider mb-2.5">
+        <SettingsSectionHeading>
           {t('settings.integrationsPage.groups.googleEcosystem')}
-        </div>
-        <GoogleIntegrationCard status={status} onSaved={refetchGoogle} apps={apps} />
+        </SettingsSectionHeading>
+        <GoogleIntegrationCard status={status} onSaved={refetchGoogle} apps={apps} attention={attention.google} />
       </div>
 
-      {/* Photos & Backgrounds — 2-col masonry */}
+      {/* Photos & backgrounds: 2-col masonry */}
       <div className="mb-6">
-        <div className="text-[11px] font-semibold text-hs-text-faint uppercase tracking-wider mb-2.5">
+        <SettingsSectionHeading>
           {t('settings.integrationsPage.groups.photosAndBackgrounds')}
-        </div>
+        </SettingsSectionHeading>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 items-start">
           <IntegrationCard
             fieldId="integrations.immich"
@@ -110,17 +130,19 @@ export default function IntegrationsSection() {
             iconBg="#4250af"
             name={t('settings.integrationsPage.immich.name')}
             description={t('settings.integrationsPage.immich.description')}
-            statusLabel={immich.label}
-            statusType={immich.type}
+            statusLabel={attention.immich ? t('settings.serviceAttention.needsAttention') : immich.label}
+            statusType={attention.immich ? 'attention' : immich.type}
+            defaultOpen={attention.immich ? true : undefined}
           >
             <div className="space-y-4">
+              {attention.immich && <ServiceAttentionNotice attention={attention.immich} name={t('settings.integrationsPage.immich.name')} />}
               <SecretField
                 label={t('settings.integrationsPage.immich.urlLabel')}
                 secretKey="immich_url"
                 placeholder={t('settings.integrationsPage.immich.urlPlaceholder')}
                 helpText={t('settings.integrationsPage.immich.urlHelp')}
                 status={!!status.immich_url}
-                onSaved={refetch}
+                onSaved={refetchKeys}
               />
               <SecretField
                 label={t('common.apiKey')}
@@ -128,7 +150,7 @@ export default function IntegrationsSection() {
                 placeholder={t('settings.integrationsPage.immich.apiKeyPlaceholder')}
                 helpText={t('settings.integrationsPage.immich.apiKeyHelp')}
                 status={!!status.immich_api_key}
-                onSaved={refetch}
+                onSaved={refetchKeys}
               />
             </div>
           </IntegrationCard>
@@ -175,9 +197,9 @@ export default function IntegrationsSection() {
 
       {/* Services — 2-col masonry */}
       <div className="mb-6">
-        <div className="text-[11px] font-semibold text-hs-text-faint uppercase tracking-wider mb-2.5">
+        <SettingsSectionHeading>
           {t('settings.integrationsPage.groups.services')}
-        </div>
+        </SettingsSectionHeading>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 items-start">
           <MealieIntegrationCard
             status={status}

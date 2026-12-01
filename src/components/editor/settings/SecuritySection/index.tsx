@@ -6,12 +6,17 @@ import { editorFetch } from '@/lib/editor-fetch';
 import Button from '@/components/ui/Button';
 import { useTranslate } from '@/i18n';
 import type { AuthStatus, IpAllowlistData } from './types';
+import type { RefusedKey } from '@/lib/display-key-refusals';
 import PasswordModal from './PasswordModal';
 import SessionRevocation from './SessionRevocation';
 import DisplayTokenPanel from './DisplayTokenPanel';
 import IpAllowlistPanel from './IpAllowlistPanel';
 import { logger } from '@/lib/logger';
 import { RESET_COMMAND, AUTH_FILE } from '@/lib/password-reset';
+import Link from 'next/link';
+import { settingsPath } from '@/lib/settings-route';
+import FieldHint from '@/components/ui/FieldHint';
+import StatusDot from '@/components/ui/StatusDot';
 
 const log = logger('security');
 
@@ -30,6 +35,7 @@ export default function SecuritySection() {
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<'set' | 'change' | 'disable' | null>(null);
   const [displayToken, setDisplayToken] = useState<string | null>(null);
+  const [lastRefused, setLastRefused] = useState<RefusedKey | null>(null);
   const [ipInitial, setIpInitial] = useState<IpAllowlistData | null>(null);
 
   useEffect(() => {
@@ -39,13 +45,17 @@ export default function SecuritySection() {
         if (res.ok) {
           const data = await res.json();
           setStatus(data);
-          // Fetch display token if auth is enabled and user is authenticated
-          if (data.authEnabled && data.authenticated) {
+          // The display key is made before any password, so Home Assistant
+          // can hold it from the start; with one, only a signed-in editor reads it.
+          if (!data.authEnabled || data.authenticated) {
             const tokenRes = await editorFetch('/api/auth/display-token');
             if (tokenRes.ok) {
-              const { displayToken: token } = await tokenRes.json();
+              const { displayToken: token, lastRefused: refused } = await tokenRes.json();
               setDisplayToken(token);
+              setLastRefused(refused ?? null);
             }
+          }
+          if (data.authEnabled && data.authenticated) {
             // Fetch IP allowlist state if authenticated
             try {
               const ipRes = await editorFetch('/api/auth/ip-allowlist');
@@ -78,7 +88,7 @@ export default function SecuritySection() {
   if (loading) {
     return (
       <section>
-        <p className="text-xs text-hs-text-faint">{t('settings.securityPage.loading')}</p>
+        <FieldHint>{t('settings.securityPage.loading')}</FieldHint>
       </section>
     );
   }
@@ -94,16 +104,12 @@ export default function SecuritySection() {
         <div
           className={`rounded-lg border px-3 py-2.5 ${
             status?.authEnabled
-              ? 'border-hs-success/35 bg-hs-success/[0.07]'
+              ? 'border-hs-success/30 bg-hs-success/10'
               : 'border-hs-border-strong bg-hs-card/50'
           }`}
         >
           <div className="flex items-center gap-2">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                status?.authEnabled ? 'bg-hs-success' : 'bg-hs-card'
-              }`}
-            />
+            <StatusDot tone={status?.authEnabled ? 'success' : 'neutral'} />
             <span className={`text-sm font-medium ${status?.authEnabled ? 'text-hs-success' : 'text-hs-text-secondary'}`}>
               {status?.authEnabled
                 ? t('settings.securityPage.status.enabled')
@@ -119,9 +125,9 @@ export default function SecuritySection() {
 
         {!status?.authEnabled && (
           <div className="space-y-3">
-            <p className="text-xs text-hs-text-faint">
+            <FieldHint>
               {t('settings.securityPage.setup.description')}
-            </p>
+            </FieldHint>
             <Button variant="primary" size="sm" onClick={() => setModal('set')}>
               {t('settings.securityPage.setup.setPasswordButton')}
             </Button>
@@ -157,10 +163,15 @@ export default function SecuritySection() {
             device, which is a lot of network administration to scroll past
             on the way to "change my password". The warnings stay, next to
             the toggles they describe. */}
-        {status?.authEnabled && (
+        {/* With no password only the display key is in here: sign-outs and
+            networks mean nothing until there is a password to skip. */}
+        {(status?.authEnabled || displayToken) && (
           <details
             className="group rounded-lg border border-hs-border-strong bg-hs-card/40 px-3 py-2.5 transition-colors hover:border-hs-text-faint"
             data-field-id="security.advancedNetwork"
+            // Opens by itself when the saved networks turn away the screen on
+            // this box, so the notice saying so is not hidden behind a click.
+            open={ipInitial?.hubScreenLeftOut || undefined}
           >
             {/* `list-none` drops the native disclosure marker, so the chevron
                 is what says this opens. Without one the block reads as a
@@ -173,29 +184,48 @@ export default function SecuritySection() {
               <span className="min-w-0">
                 <span className="font-medium">{t('settings.securityPage.advanced.heading')}</span>
                 <span className="mt-0.5 block text-xs text-hs-text-faint">
-                  {t('settings.securityPage.advanced.description')}
+                  {status?.authEnabled
+                    ? t('settings.securityPage.advanced.description')
+                    : t('settings.securityPage.advanced.descriptionNoPassword')}
                 </span>
               </span>
             </summary>
             <div className="mt-3 space-y-3">
-              <SessionRevocation />
+              {status?.authEnabled && <SessionRevocation />}
               {displayToken && (
-                <DisplayTokenPanel token={displayToken} onTokenChange={setDisplayToken} />
+                <DisplayTokenPanel
+                  token={displayToken}
+                  onTokenChange={setDisplayToken}
+                  passwordOn={!!status?.authEnabled}
+                  lastRefused={lastRefused}
+                />
               )}
-              <IpAllowlistPanel initial={ipInitial} />
+              {status?.authEnabled && <IpAllowlistPanel initial={ipInitial} />}
             </div>
           </details>
         )}
 
         {/* Same advice /login carries, worded the same way: this page is the
             one you cannot reach once you are locked out. */}
-        <p className="text-xs text-hs-text-faint">
+        <FieldHint>
           {t('settings.securityPage.forgotPasswordHint', {
             command: RESET_COMMAND,
             file: AUTH_FILE,
           })}
-        </p>
+        </FieldHint>
       </div>
+
+      {/* The other lock people look for here: the one kids meet at the wall. */}
+      <FieldHint className="mt-6" data-testid="security-grown-up-pointer">
+        {t('settings.securityPage.grownUpPointerPrefix')}
+        <Link
+          href={settingsPath({ kind: 'defaults', page: 'family' }, { highlight: 'family.grownUpCode' })}
+          className="text-hs-accent hover:text-hs-accent-hover underline"
+        >
+          {t('settings.familyPage.grownUp.heading')}
+        </Link>
+        {t('settings.securityPage.grownUpPointerSuffix')}
+      </FieldHint>
 
       {modal && (
         <PasswordModal

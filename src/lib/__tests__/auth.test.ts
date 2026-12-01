@@ -22,7 +22,12 @@ import {
   revokeAllSessions,
   getIpAllowlistConfig,
   setIpAllowlistConfig,
+  carriesDisplayKey,
+  hasEditorSession,
+  wallFromCookies,
 } from '../auth';
+import { __resetWallsForTests, createWall, letWallIn, removeWall } from '../display-walls';
+import { __resetRefusedKeyForTests, lastRefusedKey } from '../display-key-refusals';
 
 // Per-test filesystem isolation: each test gets its own tmp cwd so writes to
 // data/auth.json never touch the real project directory. This is safe under
@@ -35,6 +40,7 @@ beforeEach(async () => {
   await fs.mkdir(path.join(tmpCwd, 'data'), { recursive: true });
   process.chdir(tmpCwd);
   clearAuthCache();
+  __resetWallsForTests();
 });
 
 afterEach(async () => {
@@ -169,14 +175,27 @@ describe('setPassword / clearPassword', () => {
     expect(result).not.toBeNull();
   });
 
-  it('clearPassword wipes all auth state including display token', async () => {
+  it('clearPassword clears the password but keeps the display key', async () => {
     await setPassword('mypassword8');
+    const key = (await readAuthState()).displayToken;
     await clearPassword();
     const state = await readAuthState();
     expect(state.passwordHash).toBeNull();
     expect(state.salt).toBeNull();
     expect(state.cookieSecret).toBeNull();
-    expect(state.displayToken).toBeNull();
+    // Home Assistant holds it; turning the password off for a guest must not break it.
+    expect(state.displayToken).toBe(key);
+  });
+
+  it('turning the password off and on again keeps the same display key', async () => {
+    await setPassword('first-password');
+    const key = await getDisplayToken();
+    await clearPassword();
+    await setPassword('second-password');
+    clearAuthCache();
+    expect(await getDisplayToken()).toBe(key);
+    const request = new Request('http://localhost/api/test', { headers: { authorization: `Bearer ${key}` } });
+    await expect(requireDisplayAuth(request)).resolves.toBeUndefined();
   });
 
   it('changing password invalidates old sessions', async () => {
@@ -298,9 +317,14 @@ describe('display token', () => {
     expect(token!.length).toBe(64);
   });
 
-  it('getDisplayToken returns null when auth is disabled', async () => {
+  it('getDisplayToken makes a key with no password, and setting one keeps it', async () => {
     const token = await getDisplayToken();
-    expect(token).toBeNull();
+    expect(token).toHaveLength(64);
+    expect(await isAuthEnabled()).toBe(false);
+    expect(await getDisplayToken()).toBe(token);
+
+    await setPassword('testpassword123');
+    expect((await readAuthState()).displayToken).toBe(token);
   });
 
   it('regenerateDisplayToken creates a new token', async () => {
@@ -353,6 +377,44 @@ describe('display token', () => {
 });
 
 describe('requireDisplayAuth', () => {
+  describe('remembers a refused key for Settings > Security', () => {
+    beforeEach(() => __resetRefusedKeyForTests());
+
+    it('records the time and address of a key that does not match', async () => {
+      await setPassword('testpassword123');
+      clearAuthCache();
+      const request = new Request('http://localhost/api/test', { headers: { authorization: 'Bearer old-key' } });
+      await expect(requireDisplayAuth(request, '192.168.1.40')).rejects.toMatchObject({ status: 401 });
+      expect(lastRefusedKey()).toMatchObject({ address: '192.168.1.40', at: expect.any(Number) });
+    });
+
+    it('records a bookmark link carrying an old key', async () => {
+      await setPassword('testpassword123');
+      clearAuthCache();
+      await expect(requireDisplayAuth(new Request('http://localhost/api/display/wake?token=old-key'))).rejects.toMatchObject({ status: 401 });
+      expect(lastRefusedKey()).toMatchObject({ address: null });
+    });
+
+    it('records nothing for a request with no key, a right key, or no password', async () => {
+      await expect(requireDisplayAuth(new Request('http://localhost/api/test', { headers: { authorization: 'Bearer old-key' } }))).resolves.toBeUndefined();
+      await setPassword('testpassword123');
+      clearAuthCache();
+      await expect(requireDisplayAuth(new Request('http://localhost/api/test'), '192.168.1.40')).rejects.toMatchObject({ status: 401 });
+      const key = await getDisplayToken();
+      await requireDisplayAuth(new Request('http://localhost/api/test', { headers: { authorization: `Bearer ${key}` } }), '192.168.1.40');
+      expect(lastRefusedKey()).toBeNull();
+    });
+
+    it('records nothing when a signed-in session lets the request in anyway', async () => {
+      const session = await setPassword('testpassword123');
+      clearAuthCache();
+      await requireDisplayAuth(new Request('http://localhost/api/test', {
+        headers: { authorization: 'Bearer old-key', cookie: `hs-session=${session}` },
+      }), '192.168.1.40');
+      expect(lastRefusedKey()).toBeNull();
+    });
+  });
+
   it('is a no-op when auth is disabled', async () => {
     const request = new Request('http://localhost/api/test');
     await expect(requireDisplayAuth(request)).resolves.toBeUndefined();
@@ -447,6 +509,93 @@ describe('requireDisplayAuth', () => {
       expect(err).toBeInstanceOf(Response);
       expect((err as Response).status).toBe(401);
     }
+  });
+});
+
+describe('requireDisplayAuth with a wall cookie', () => {
+  const newWall = (status: 'in' | 'waiting') =>
+    createWall({
+      status,
+      ...(status === 'in' ? { admittedBy: 'let-in' as const } : {}),
+      displayId: 'kitchen',
+      address: '192.168.1.50',
+      userAgent: 'Chromium on a Pi',
+      passwordSet: true,
+    });
+  const asWall = (value: string, url = 'http://localhost/api/config') => new Request(url, { headers: { cookie: `hs-display=${value}` } });
+
+  it('accepts a wall that has been let in', async () => {
+    await setPassword('testpassword123');
+    const made = (await newWall('in'))!;
+    await expect(requireDisplayAuth(asWall(made.cookieValue))).resolves.toBeUndefined();
+  });
+
+  it('refuses a wall that is still waiting, and accepts it once let in', async () => {
+    await setPassword('testpassword123');
+    const made = (await newWall('waiting'))!;
+    await expect(requireDisplayAuth(asWall(made.cookieValue))).rejects.toBeInstanceOf(Response);
+    await letWallIn(made.entry.id, 'let-in');
+    await expect(requireDisplayAuth(asWall(made.cookieValue))).resolves.toBeUndefined();
+  });
+
+  it('refuses a removed wall on its next request', async () => {
+    await setPassword('testpassword123');
+    const made = (await newWall('in'))!;
+    await removeWall(made.entry.id);
+    await expect(requireDisplayAuth(asWall(made.cookieValue))).rejects.toBeInstanceOf(Response);
+  });
+
+  it('refuses a made-up cookie', async () => {
+    await setPassword('testpassword123');
+    await newWall('in');
+    await expect(requireDisplayAuth(asWall('garbage'))).rejects.toBeInstanceOf(Response);
+    await expect(requireDisplayAuth(asWall('abc.def'))).rejects.toBeInstanceOf(Response);
+  });
+
+  it('is not an editor session: a wall cannot do what only the editor may', async () => {
+    await setPassword('testpassword123');
+    const made = (await newWall('in'))!;
+    expect(await hasEditorSession(asWall(made.cookieValue))).toBe(false);
+    await expect(requireSession(asWall(made.cookieValue))).rejects.toBeInstanceOf(Response);
+  });
+
+  it('survives a new display key and a changed password', async () => {
+    await setPassword('testpassword123');
+    const made = (await newWall('in'))!;
+    await regenerateDisplayToken();
+    await setPassword('anotherpassword456');
+    clearAuthCache();
+    await expect(requireDisplayAuth(asWall(made.cookieValue))).resolves.toBeUndefined();
+  });
+
+  it('finds no wall for a request with no wall cookie', async () => {
+    await setPassword('testpassword123');
+    expect(await wallFromCookies('hs-session=abc')).toBeNull();
+  });
+});
+
+describe('carriesDisplayKey', () => {
+  it('is true for the key in the Authorization header', async () => {
+    await setPassword('testpassword123');
+    const key = (await getDisplayToken())!;
+    expect(await carriesDisplayKey(new Request('http://localhost/api/display/commands', { headers: { authorization: `Bearer ${key}` } }))).toBe(true);
+  });
+
+  it('is true for the key in the query of a display route, and nowhere else', async () => {
+    await setPassword('testpassword123');
+    const key = (await getDisplayToken())!;
+    expect(await carriesDisplayKey(new Request(`http://localhost/api/display/commands?token=${key}`))).toBe(true);
+    expect(await carriesDisplayKey(new Request(`http://localhost/api/config?token=${key}`))).toBe(false);
+  });
+
+  it('is false for a wrong key, a session, or nothing', async () => {
+    await setPassword('testpassword123');
+    expect(await carriesDisplayKey(new Request('http://localhost/api/display/commands', { headers: { authorization: 'Bearer nope' } }))).toBe(false);
+    expect(await carriesDisplayKey(new Request('http://localhost/api/display/commands'))).toBe(false);
+  });
+
+  it('is false when no password is set: there is no key to carry', async () => {
+    expect(await carriesDisplayKey(new Request('http://localhost/api/display/commands', { headers: { authorization: 'Bearer anything' } }))).toBe(false);
   });
 });
 
@@ -712,7 +861,7 @@ describe('getIpAllowlistConfig', () => {
       restrictAccess: true,
     });
 
-    // Disable auth (admin clicks "Disable Authentication")
+    // Disable auth (someone clicks "Turn the password off")
     await clearPassword();
 
     // Password state cleared
@@ -725,5 +874,45 @@ describe('getIpAllowlistConfig', () => {
       bypassAuth: true,
       restrictAccess: true,
     });
+  });
+});
+
+describe('the password rule shared with the request gate', () => {
+  const write = (state: unknown) => fs.writeFile(path.join(tmpCwd, 'data', 'auth.json'), JSON.stringify(state));
+  const request = () => new Request('http://localhost/api/config');
+
+  // The same table as src/__tests__/proxy.test.ts: the gate and these guards
+  // used to answer differently for each of the first two rows.
+  it.each([
+    ['no passwordHash key', {}],
+    ['an empty-string hash', { passwordHash: '', salt: '' }],
+    ['a null hash', { passwordHash: null, salt: null, cookieSecret: null }],
+  ])('%s is no password, for the status check and both guards', async (_name, state) => {
+    await write(state);
+    expect(await isAuthEnabled()).toBe(false);
+    await expect(requireSession(request())).resolves.toBeUndefined();
+    await expect(requireDisplayAuth(request())).resolves.toBeUndefined();
+    // A key is still made, ready for the day a password is set; nothing checks it yet.
+    expect(await carriesDisplayKey(new Request('http://localhost/api/test', {
+      headers: { authorization: `Bearer ${await getDisplayToken()}` },
+    }))).toBe(false);
+  });
+
+  it('a hash that is not text is locked: the guards ask for a session and no password opens it', async () => {
+    await write({ passwordHash: 5, salt: 's', cookieSecret: 'c', displayToken: 't' });
+    expect(await isAuthEnabled()).toBe(true);
+    await expect(requireSession(request())).rejects.toMatchObject({ status: 401 });
+    await expect(requireDisplayAuth(request())).rejects.toMatchObject({ status: 401 });
+    expect(await verifyPassword('anything')).toBe(false);
+  });
+
+  it('a stored hash of another length is a wrong password, not a crash', async () => {
+    await write({ passwordHash: 'abcd', salt: 'salt', cookieSecret: 'c' });
+    expect(await verifyPassword('anything')).toBe(false);
+  });
+
+  it('drops allowlist entries that are not text instead of failing on them', async () => {
+    await write({ passwordHash: null, ipAllowlist: ['10.0.0.0/8', 7], ipBypassAuth: true });
+    expect(await getIpAllowlistConfig()).toEqual({ allowlist: ['10.0.0.0/8'], bypassAuth: true, restrictAccess: false });
   });
 });

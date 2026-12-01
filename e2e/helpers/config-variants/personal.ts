@@ -317,7 +317,7 @@ export const PERSONAL_VARIANTS: ConfigVariant[] = [
     type: 'chore-chart', name: 'accent-color', kind: 'local-data', seed: 'chores',
     config: { view: 'star-chart', accentColor: '#ff0000' },
     expect: async (mod) => {
-      await has('Star Chart')(mod); // auto-wait for the async chore data to render the grid
+      await has('Star chart')(mod); // auto-wait for the async chore data to render the grid
       await expect
         .poll(async () => {
           const colors = await mod.locator('thead th').evaluateAll((els) => els.map((e) => getComputedStyle(e).color));
@@ -372,7 +372,7 @@ export const PERSONAL_VARIANTS: ConfigVariant[] = [
     type: 'chore-chart', name: 'hide-points', kind: 'local-data', seed: 'chores',
     config: { view: 'star-chart', showPoints: false },
     expect: async (mod) => {
-      await has('Star Chart')(mod);
+      await has('Star chart')(mod);
       await expect(mod).not.toContainText('tickets');
     },
   },
@@ -396,6 +396,20 @@ export const PERSONAL_VARIANTS: ConfigVariant[] = [
       await has('Alpha Evening Chore')(mod);
       const text = (await mod.evaluate((el) => el.textContent)) || '';
       expect(text.indexOf('Alpha Evening Chore')).toBeLessThan(text.indexOf('Zulu Morning Chore'));
+    },
+  },
+  {
+    // On the Today view the same switch drops the band headings and lists the
+    // day as one run, morning first.
+    type: 'chore-chart', name: 'today-time-of-day-off', kind: 'local-data', seed: 'chores', seedData: CHORES_TWO_TIMES,
+    config: { view: 'today', showTimeOfDay: false },
+    expect: async (mod) => {
+      await has('Zulu Morning Chore')(mod);
+      // Each word is left once, in its chore's own name: the headings are gone.
+      const text = (await mod.evaluate((el) => el.textContent)) || '';
+      expect(text.match(/Morning/g)).toHaveLength(1);
+      expect(text.match(/Evening/g)).toHaveLength(1);
+      expect(text.indexOf('Zulu Morning Chore')).toBeLessThan(text.indexOf('Alpha Evening Chore'));
     },
   },
 

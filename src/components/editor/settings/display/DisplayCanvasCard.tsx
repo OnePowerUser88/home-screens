@@ -7,6 +7,9 @@ import OrientationChangeModal from '@/components/editor/settings/OrientationChan
 import { useTranslate } from '@/i18n';
 import { useCanvasDimensionDrafts } from './useCanvasDimensionDrafts';
 import type { DisplayNode, ScreenConfiguration } from '@/types/config';
+import { SETTINGS_INPUT_CLASS } from '@/components/ui/input-classes';
+import { SettingsSectionHeading } from '@/components/editor/settings/shared/SettingsPanel';
+import FieldHint from '@/components/ui/FieldHint';
 
 interface DisplayCanvasCardProps {
   config: ScreenConfiguration;
@@ -41,9 +44,9 @@ export default function DisplayCanvasCard({ config, display }: DisplayCanvasCard
 
   return (
     <div className="mb-5">
-      <div className="text-[10px] uppercase tracking-wider text-hs-text-faint mb-2">
+      <SettingsSectionHeading>
         {t('settings.perDisplayPage.display.canvasHeading')}
-      </div>
+      </SettingsSectionHeading>
       <div className="rounded-lg border border-hs-border bg-hs-panel/40">
         <div className="px-4 py-3.5 border-b border-hs-border">
           <div className="flex items-center justify-between mb-2">
@@ -62,7 +65,7 @@ export default function DisplayCanvasCard({ config, display }: DisplayCanvasCard
               max={MAX_DISPLAY_DIMENSION}
               onChange={(e) => setWidthDraft(e.target.value)}
               onBlur={commitWidth}
-              className="w-full rounded-md bg-hs-card border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent tabular-nums"
+              className={`w-full ${SETTINGS_INPUT_CLASS} tabular-nums`}
             />
             <input
               type="number"
@@ -71,12 +74,12 @@ export default function DisplayCanvasCard({ config, display }: DisplayCanvasCard
               max={MAX_DISPLAY_DIMENSION}
               onChange={(e) => setHeightDraft(e.target.value)}
               onBlur={commitHeight}
-              className="w-full rounded-md bg-hs-card border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent tabular-nums"
+              className={`w-full ${SETTINGS_INPUT_CLASS} tabular-nums`}
             />
           </div>
-          <p className="text-[11px] text-hs-text-faint mt-1.5">
+          <FieldHint className="mt-1.5">
             {t('settings.perDisplayPage.display.resolutionHelp')}
-          </p>
+          </FieldHint>
         </div>
         <div className={`px-4 py-3.5${isHubScreen ? ' border-b border-hs-border' : ''}`}>
           <div className="flex items-center justify-between mb-2">
@@ -90,7 +93,7 @@ export default function DisplayCanvasCard({ config, display }: DisplayCanvasCard
           <select
             value={display.displayTransform ?? 'normal'}
             onChange={(e) => handleTransform(e.target.value as 'normal' | '90' | '180' | '270')}
-            className="w-full rounded-md bg-hs-card border border-hs-border-strong text-sm text-hs-text-body px-3 py-2 focus:outline-none focus:border-hs-accent"
+            className={`w-full ${SETTINGS_INPUT_CLASS}`}
           >
             <option value="normal">{t('settings.perDisplayPage.display.rotationOptionNormal')}</option>
             <option value="90">{t('settings.perDisplayPage.display.rotationOption90')}</option>

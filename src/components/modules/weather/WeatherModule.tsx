@@ -4,13 +4,16 @@ import type { WeatherConfig, WeatherView, ModuleStyle, TimeFormat } from '@/type
 import type { HourlyWeather, ForecastDay, MinutelyPrecip, WeatherAlert } from '@/lib/weather';
 import { TEXT_OPACITY } from '@/lib/constants';
 import { useScaledFontSize } from '@/hooks/useScaledFontSize';
-import { useWallClock } from '@/hooks/useTZClock';
+import { useTZClock, useWallClock } from '@/hooks/useTZClock';
 import { forecastFromToday } from '@/lib/weather/daily';
-import { useTranslate } from '@/i18n';
+import { useFormattingLocale, useTranslate } from '@/i18n';
+import { startOfDay } from 'date-fns';
+import { formatSince, LOUD_AFTER_MS } from '../shared/useFailingSources';
+import NotUpdatingBadge from '../shared/NotUpdatingBadge';
 import { resolveWeatherLocationLabel } from './location-label';
-import { EditorSettingsLink } from '../EditorSettingsLink';
 import ModuleWrapper from '../ModuleWrapper';
-import { ModuleSetupState } from '../ModuleStates';
+import { ModuleLoadingState } from '../ModuleStates';
+import { LocationRequired } from '../LocationRequired';
 import { useLoadingStalled } from '@/hooks/useLoadingStalled';
 import type { FetchError } from '@/lib/fetch-error';
 import WeatherCurrentView from './WeatherCurrentView';
@@ -28,6 +31,7 @@ import WeatherStatsView from './WeatherStatsView';
 import WeatherSunView from './WeatherSunView';
 import WeatherNarrativeView from './WeatherNarrativeView';
 import { useHouseholdTimeFormat } from '@/hooks/useHouseholdTimeFormat';
+import { activeAlerts } from '@/lib/weather/derive';
 
 interface WeatherModuleProps {
   config: WeatherConfig;
@@ -38,6 +42,8 @@ interface WeatherModuleProps {
   alerts?: WeatherAlert[];
   /** Set by buildModuleProps only while there is no payload and the fetch failed. */
   weatherError?: FetchError;
+  /** Set by buildModuleProps while refreshes fail over a kept reading: when that reading was fetched. */
+  weatherStaleSince?: number;
   units?: 'metric' | 'imperial';
   timezone?: string;
   /** Household 12/24-hour preference (GlobalSettings.timeFormat), supplied by
@@ -55,6 +61,13 @@ interface WeatherModuleProps {
 
 /** How long to promise a forecast before admitting it is not arriving. */
 const WEATHER_STALL_MS = 20_000;
+
+/**
+ * How old a kept reading gets before the card says it is not updating. A
+ * reading is fetched every few minutes and the weather moves slowly, so one
+ * or two failed refreshes pass without a word.
+ */
+export const WEATHER_STALE_AFTER_MS = 60 * 60 * 1000;
 
 const SCALE_FACTORS: Record<WeatherView, number> = {
   current: 0.12,
@@ -114,7 +127,7 @@ const VIEW_COMPONENTS = {
   narrative: WeatherNarrativeView,
 };
 
-export default function WeatherModule({ config, style, hourly, forecast, minutely, alerts, units = 'imperial', timezone, timeFormat: savedTimeFormat, locationMissing, locationSettingsHref, locationName, latitude, longitude, weatherError }: WeatherModuleProps) {
+export default function WeatherModule({ config, style, hourly, forecast, minutely, alerts, units = 'imperial', timezone, timeFormat: savedTimeFormat, locationMissing, locationSettingsHref, locationName, latitude, longitude, weatherError, weatherStaleSince }: WeatherModuleProps) {
   const view = config.view ?? 'hourly';
   const timeFormat = useHouseholdTimeFormat(savedTimeFormat);
   const scaleFactor = SCALE_FACTORS[view] ?? 0.09;
@@ -132,45 +145,28 @@ export default function WeatherModule({ config, style, hourly, forecast, minutel
   // Ticks, so yesterday's row leaves at the household's midnight rather than
   // at the next refresh.
   const { isoDate: todayISO } = useWallClock(timezone);
+  const locale = useFormattingLocale();
+  // The household's wall clock, for how old a kept reading is.
+  const now = useTZClock(timezone, 60_000);
+  const stale = weatherStaleSince != null
+    ? formatSince(weatherStaleSince, { timezone, timeFormat, locale, now, today: startOfDay(now), t })
+    : null;
+  const staleBadge = stale && stale.ageMs >= WEATHER_STALE_AFTER_MS
+    ? { text: t('common.notUpdatingSince', { time: stale.text }), loud: stale.ageMs >= LOUD_AFTER_MS }
+    : null;
 
   if (locationMissing) {
-    return (
-      <ModuleWrapper style={style}>
-        <div ref={containerRef} className="w-full h-full flex flex-col items-center justify-center gap-1">
-          <p style={{ fontSize: `${scaledFontSize}px`, opacity: TEXT_OPACITY.secondary }}>{t('common.locationNotSet')}</p>
-          {locationSettingsHref ? (
-            // Editor preview: the hint is the link.
-            <EditorSettingsLink
-              href={locationSettingsHref}
-              style={{ fontSize: `${scaledFontSize * 0.7}px`, opacity: TEXT_OPACITY.secondary }}
-            >
-              {t('weather.setLocationInSettings')}
-            </EditorSettingsLink>
-          ) : (
-            <p style={{ fontSize: `${scaledFontSize * 0.7}px`, opacity: TEXT_OPACITY.tertiary }}>{t('weather.setLocationInSettings')}</p>
-          )}
-        </div>
-      </ModuleWrapper>
-    );
+    return <LocationRequired style={style} locationSettingsHref={locationSettingsHref} fontSize={scaledFontSize} measureRef={containerRef} />;
   }
 
   if (waiting) {
-    if (weatherError?.kind === 'setup') return <ModuleSetupState style={style} error={weatherError} />;
-    return (
-      <ModuleWrapper style={style}>
-        <div ref={containerRef} className="w-full h-full flex items-center justify-center text-center px-2">
-          <p style={{ fontSize: `${scaledFontSize * 0.8}px`, opacity: TEXT_OPACITY.dim }} aria-live="polite">
-            {weatherError || stalled ? t('weather.notUpdating') : t('weather.loading')}
-          </p>
-        </div>
-      </ModuleWrapper>
-    );
+    // The shared loading state, and "Not updating right now" once the first
+    // read has failed or is taking too long, as every card says it.
+    return <ModuleLoadingState style={style} message={t('weather.loading')} error={weatherError} stalled={stalled} />;
   }
 
   if (view === 'alerts' && config.hideWhenNoAlerts && alerts !== undefined) {
-    const now = Math.floor(Date.now() / 1000);
-    const activeAlerts = alerts.filter((a) => a.expires > now);
-    if (activeAlerts.length === 0) return null;
+    if (activeAlerts(alerts, Date.now()).length === 0) return null;
   }
 
   const ViewComponent = VIEW_COMPONENTS[view] ?? WeatherHourlyView;
@@ -195,6 +191,14 @@ export default function WeatherModule({ config, style, hourly, forecast, minutel
           >
             {label}
           </p>
+        )}
+        {/* Readable from across the room on any view, but well under the
+            reading itself: about a third of the card's scaled text, never
+            under 18px. The badge sizes its words at 0.6em of this box. */}
+        {staleBadge && (
+          <div className="flex-none flex" style={{ fontSize: `${Math.max(18, scaledFontSize * 0.35) / 0.6}px` }}>
+            <NotUpdatingBadge text={staleBadge.text} loud={staleBadge.loud} testId="weather-not-updating" />
+          </div>
         )}
         {/* Clipped so a view whose content exceeds its box (the `current` view
             does, at its own default size) can never paint over the header. Same

@@ -30,6 +30,20 @@ import { getAllModuleDefinitions } from '@/lib/module-registry';
 
 /** Correctly identical in every locale: brand names, tokens, units, pure interpolation. */
 const SHARED_UNTRANSLATABLE: ReadonlySet<string> = new Set([
+  // Standings column headings that stay the US abbreviations everywhere:
+  // win percentage, games back and last ten are only drawn for US leagues.
+  'modules|standings.columns.pct',
+  'modules|standings.columns.gamesBack',
+  'modules|standings.columns.last10',
+  // The wall keyboard's key back to the letters reads "abc" on phone
+  // keyboards in every shipped language.
+  'modules|wallKeyboard.lettersKey',
+  // The one-word answer to a notice: "OK" is the everyday word in every
+  // shipped language.
+  'core|actions.ok',
+  // Apple's product name, which every shipped language keeps as-is (the
+  // three choices beneath it are translated words).
+  'editor|common.livePhotos',
     // Rows main added while the photo-source branch was open.
     'editor|backgroundPicker.sourcesGroup',
   // The product name, rendered as the watermark's eyebrow on an empty display.
@@ -39,7 +53,24 @@ const SHARED_UNTRANSLATABLE: ReadonlySet<string> = new Set([
   'modules|photo-slideshow.photoCredit',
   // Unit abbreviations on the paused pill's countdown ("4 min", "45 s").
   'core|pagination.minutes',
+  // The same abbreviations on the calendar's add and change forms ("30 min",
+  // "1 h 30 min"), and a line that is only its two slots ("4:00 PM · 2 hours").
+  'modules|calendar.eventForm.minutes',
+  'modules|calendar.eventForm.hoursMinutes',
+  'modules|calendar.eventForm.length30',
+  'modules|calendar.eventForm.endsLength',
+  'remote|calendarTab.form.minutes',
+  'remote|calendarTab.form.hoursMinutes',
+  'editor|settings.calendarPage.adding.length30',
+  // Product names over the two groups of calendars in Settings > Calendar.
+  'editor|settings.calendarPage.adding.groupGoogle',
+  'editor|settings.calendarPage.adding.groupICloud',
   'core|pagination.seconds',
+  // Unit abbreviations beside the timer's plus and minus, on its preset
+  // buttons, and in the editor's list of lengths ("{minutes} min").
+  'core|timer.oneMinute',
+  'modules|quick-timer.unit',
+  'editor|configSections.quick-timer.minutesShort',
   'core|meal.tags.snack',
   'editor|accentColorPicker.presets.cyan',
   'editor|accentColorPicker.presets.orange',
@@ -73,7 +104,6 @@ const SHARED_UNTRANSLATABLE: ReadonlySet<string> = new Set([
   'editor|settings.profilesPage.card.summaryScheduled',
   // "{name} ({count})": an opener already named and localized, with how many.
   'editor|screenSettings.openerNameCount',
-  'editor|choreChartModal.memberForm.avatarLabel',
   'editor|configSections.calendar.googleCalendar',
   'editor|configSections.calendar.googleCalendarNumbered',
   'editor|configSections.clock.elapsedFormat',
@@ -127,7 +157,6 @@ const SHARED_UNTRANSLATABLE: ReadonlySet<string> = new Set([
   // A loanword in every shipped locale but French, and a brand name.
   'editor|iconPicker.tabEmoji',
   'editor|iconPicker.tabFontAwesome',
-  'editor|imageBrowserModal.newFolderConfirm',
   'editor|imageBrowserModal.uploadMediaButton',
   'editor|imageBrowserModal.videoCountSingular',
   'editor|installFromUrlModal.pluginFallbackName',
@@ -154,6 +183,9 @@ const SHARED_UNTRANSLATABLE: ReadonlySet<string> = new Set([
   'editor|settings.calendarPage.google.googleCloudConsoleLink',
   'editor|settings.calendarPage.google.heading',
   'editor|settings.dataPage.configBackups.download',
+  'editor|settings.dataPage.autoBackup.copies.download',
+  // The radio label is the name storage boxes print in their own settings ("WebDAV"), the same in every language.
+  'editor|settings.dataPage.autoBackup.folder.kindWebdav',
   'editor|settings.dataPage.configBackups.sizeKb',
   'editor|settings.defaultDisplayPage.fields.cursorHideValue',
   'editor|settings.defaultDisplayPage.fields.pauseTimeoutSeconds',
@@ -161,7 +193,6 @@ const SHARED_UNTRANSLATABLE: ReadonlySet<string> = new Set([
   'editor|settings.defaultDisplayPage.transitionOptions.zoom',
   'editor|settings.displaysIndex.breadcrumb',
   'editor|settings.displaysIndex.formIdLabel',
-  'editor|settings.displaysIndex.mainLabel',
   'editor|settings.displaysIndex.rotationDegrees',
   'editor|settings.displaysIndex.rotationNormal',
   'editor|settings.displaysIndex.statusOffline',
@@ -191,7 +222,6 @@ const SHARED_UNTRANSLATABLE: ReadonlySet<string> = new Set([
   'editor|settings.networkPage.wifiScan.scanCooldownButton',
   'editor|settings.perDisplayPage.header.statusOffline',
   'editor|settings.perDisplayPage.header.statusOnline',
-  'editor|settings.perDisplayPage.overview.chipFieldNoDefault',
   'editor|settings.perDisplayPage.overview.transitionLabels.zoom',
   'editor|settings.pluginInstallPreview.sha256Heading',
   'editor|settings.pluginInstallPreview.versionPrefix',
@@ -205,8 +235,9 @@ const SHARED_UNTRANSLATABLE: ReadonlySet<string> = new Set([
   'editor|settings.securityPage.ipAllowlist.lockedOutHintCode',
   'editor|settings.sharedStatePage.displayPicker.optionLabel',
   'editor|settings.sidebar.displays',
-  'editor|settings.sidebar.navLabels.displays',
-  'editor|settings.sidebar.navLabels.stats',
+  'core|settingsPages.displays',
+  'core|settingsPages.stats',
+  'editor|settings.statsSection.browser',
   'editor|settings.statsSection.cacheTtl',
   'editor|settings.statsSection.cacheUrl',
   'editor|settings.statsSection.deviceMemoryGb',
@@ -225,6 +256,7 @@ const SHARED_UNTRANSLATABLE: ReadonlySet<string> = new Set([
   'modules|air-quality.pollutants.o3',
   'modules|air-quality.pollutants.pm10',
   'modules|air-quality.pollutants.pm25',
+  'modules|calendar.viewLabels.agenda',
   'modules|chore-chart.iconLabels.apple',
   'modules|chore-chart.iconLabels.baby',
   'modules|chore-chart.iconLabels.circle-dollar-sign',
@@ -287,6 +319,12 @@ const SHARED_UNTRANSLATABLE: ReadonlySet<string> = new Set([
   'remote|timers.pause',
   'remote|timers.start',
   'remote|timers.stop',
+  // The wall's timer buttons and Timers sheet say the same words as the phone.
+  'core|timer.pause',
+  'core|timer.stop',
+  'modules|display-control.start',
+  // The wall's photo buttons say "Pause" the way the timer buttons do.
+  'modules|photoControls.pause',
   // Photo sources: product and planet names, the same in every language.
   'editor|photoSources.kinds.immich',
   'editor|photoSources.kinds.onedrive',
@@ -294,6 +332,12 @@ const SHARED_UNTRANSLATABLE: ReadonlySet<string> = new Set([
   'editor|photoSources.picker.tabs.immich',
   'editor|photoSources.picker.tabs.unsplash',
   'editor|photoSources.picker.tabs.nasa',
+  // Museum and painter names, and the "Louvre Museum (museum)" template.
+  'editor|photoSources.art.artistPlaceholder',
+  'editor|photoSources.art.picker.ideas.louvre',
+  'editor|photoSources.art.picker.ideas.rijksmuseum',
+  'editor|photoSources.art.picker.ideas.vanGogh',
+  'editor|photoSources.art.picker.matchItem',
 ]);
 
 /**
@@ -352,6 +396,31 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'editor|photoSources.nasa.ideas.jupiter',
   ]),
   'da-DK': new Set([
+    // Danish calls the device "display" in the editor; "skærm" is a rotating screen.
+    'editor|settings.sharedStatePage.displayPicker.label',
+    'editor|settings.statsSection.displayTitle',
+    // "min" is the Danish minute abbreviation too (the timer's buttons and lengths).
+    'core|timer.minutesShort',
+    'core|timer.addMinute',
+    'core|timer.subtractMinute',
+    'remote|timers.addMinute',
+    'remote|timers.minUnit',
+    'remote|timers.minutesShort',
+    // "Pen" and "Orange" are the same words in Danish (the drawing sheet's pens).
+    'modules|notes.draw.pen',
+    'modules|notes.draw.inks.orange',
+    // Standings column abbreviations, the 7D chart caption and "Final": the
+    // short form this language uses is the English one.
+    'modules|crypto.chartLabels.week',
+    'modules|standings.columns.overtime',
+    'modules|standings.columns.pointsFor',
+    'modules|standings.columns.pointsAgainst',
+    'modules|standings.columns.diff',
+    // Compass letters that are the same in this language (north is N everywhere).
+    'modules|fullscreen-weather.compass.n',
+    'modules|fullscreen-weather.compass.s',
+    // Art labels that read the same in this language.
+    'editor|photoSources.art.picker.matchTypes.museum',
     // "Dessert" is the Danish word too (a meal's course, a kind of dish).
     'modules|meal-planner.courses.dessert',
     'core|meal.kind.dessert',
@@ -362,6 +431,8 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'modules|chore-chart.choreForm.kindBonus',
     // "Person" is the same word in Danish (a label beside an icon's use).
     'core|customIcons.kinds.person',
+    // "Person" is the same word in Danish (who a reward is for).
+    'remote|rewardsView.manage.memberCountSingular',
     // Wall names that are the same word in Danish.
     'editor|backgroundPicker.starters.pattern-diagonal',
     'editor|backgroundPicker.starters.sand',
@@ -396,8 +467,26 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'editor|photoSources.nasa.ideas.mars',
     'editor|photoSources.nasa.ideas.saturn',
     'editor|photoSources.nasa.ideas.jupiter',
+    // The English is now sentence case, so this language's own words match it.
+    'editor|configSections.video.uploadVideo',
   ]),
   'de-DE': new Set([
+    // "Orange" is the same word in German (a pen colour on the drawing sheet).
+    'modules|notes.draw.inks.orange',
+    // The calendar apps by their own names, as this language already writes them.
+    'remote|calendarTab.appleCalendar',
+    // Standings column abbreviations, the 7D chart caption and "Final": the
+    // short form this language uses is the English one.
+    'modules|standings.columns.overtime',
+    'modules|standings.columns.pointsFor',
+    'modules|standings.columns.pointsAgainst',
+    'modules|standings.columns.diff',
+    // Compass letters that are the same in this language (north is N everywhere).
+    'modules|fullscreen-weather.compass.n',
+    'modules|fullscreen-weather.compass.s',
+    'modules|fullscreen-weather.compass.w',
+    // Art labels that read the same in this language: "Gold" is the German word too (a picture frame).
+    'editor|photoSources.art.frames.gold',
     // "Bonus" is the same word in this language (the ticket history's bonus line).
     'remote|rewardsView.tickets.bonusLine',
     // "Bonus" is the same word in this language (bonus chores).
@@ -497,8 +586,25 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'editor|photoSources.nasa.ideas.mars',
     'editor|photoSources.nasa.ideas.saturn',
     'editor|photoSources.nasa.ideas.jupiter',
+    // The English is now sentence case, so this language's own words match it.
+    'editor|configSections.date.viewBanner',
   ]),
   'es-ES': new Set([
+    // "Color" is the same word in Spanish (the label over the drawing sheet's pens).
+    'modules|notes.draw.color',
+    // The calendar apps by their own names, as this language already writes them.
+    'remote|calendarTab.googleCalendar',
+    'remote|calendarTab.appleCalendar',
+    // Standings column abbreviations, the 7D chart caption and "Final": the
+    // short form this language uses is the English one.
+    'modules|sports.final',
+    'modules|crypto.chartLabels.week',
+    'modules|standings.columns.pointsFor',
+    'modules|standings.columns.points',
+    // Compass letters that are the same in this language (north is N everywhere).
+    'modules|fullscreen-weather.compass.n',
+    'modules|fullscreen-weather.compass.e',
+    'modules|fullscreen-weather.compass.s',
     // Triple is the Spanish word too (a triple batch).
     'modules|meal-planner.recipe.batchTriple',
     // "tickets" is the loanword this locale uses (the adjust sheet's unit label).
@@ -508,6 +614,8 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     // "{key}: no" is the Spanish "no" as well.
     'editor|conditionSummary.isNo',
     'remote|lists.colourSwatch',
+    'editor|settings.calendarPage.swatches.slot',
+    'modules|calendar.calendarsSheet.color',
     'remote|lists.listSheet.colourLabel',
     // "Diagonal" is the same word in Spanish.
     'editor|backgroundPicker.starters.pattern-diagonal',
@@ -535,10 +643,7 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'editor|backgroundPicker.shadeColorLabel',
     'editor|mealPlannerModal.library.filters.favorites',
     'editor|registry.categories.personal',
-    'editor|settings.dataPage.configBackups.restoreStatus.error',
-    'editor|settings.locationPage.status.error',
     'editor|settings.networkPage.interfaces.heading',
-    'editor|settings.networkPage.savedNetworks.forgetConfirmNo',
     'editor|settings.statsSection.sourceHub',
     'editor|settings.statsSection.sourceReporter',
     'editor|settings.systemPage.changelog.heading',
@@ -566,6 +671,8 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'remote|settingsSheet.system.hostLabel',
     'remote|tabs.control',
     'remote|timers.addMinute',
+    'core|timer.addMinute',
+    'core|timer.subtractMinute',
     'remote|timers.minUnit',
     'remote|timers.minutesShort',
     // "Total" is what a Spanish till receipt prints (the notes Receipt view).
@@ -574,10 +681,29 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'editor|photoSources.nasa.ideas.aurora',
     'editor|photoSources.picker.tabs.library',
     'editor|photoSources.picker.ideas',
+    // The English is now sentence case, so this language's own words match it.
+    'core|meal.tags.meal-prep',
+    'editor|configSections.date.viewBanner',
+    // "Display" is this language's word for one of the editor's displays,
+    // as on the Displays page.
+    'editor|settings.sharedStatePage.displayPicker.label',
+    'editor|settings.statsSection.displayTitle',
   ]),
   'fr-FR': new Set([
+    // "Orange" is the same word in French (a pen colour on the drawing sheet).
+    'modules|notes.draw.inks.orange',
+    // Standings column abbreviations, the 7D chart caption and "Final": the
+    // short form this language uses is the English one.
+    'modules|standings.columns.diff',
+    'modules|standings.columns.points',
+    // Compass letters that are the same in this language (north is N everywhere).
+    'modules|fullscreen-weather.compass.n',
+    'modules|fullscreen-weather.compass.e',
+    'modules|fullscreen-weather.compass.s',
     // "Photos" is the French word too (the name of a photo screen made from the Open button section).
     'editor|propertyPanel.openButton.twinScreenName.fullscreen-photo',
+    // Art labels that read the same in this language.
+    'editor|photoSources.art.picker.matchTypes.movement',
     // Sources and Collection(s) are the French words too (the background sources).
     'editor|backgroundPicker.sourcesGroup',
     'editor|photoSources.modes.collections',
@@ -734,6 +860,9 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'remote|rewardsView.ticketCountSingular',
     'remote|tabs.photos',
     'remote|timers.addMinute',
+    'core|timer.addMinute',
+    'core|timer.subtractMinute',
+    'modules|display-control.routines',
     'remote|timers.minUnit',
     'remote|timers.minutesShort',
     'remote|timers.routines',
@@ -762,8 +891,23 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'editor|photoSources.unsplash.ideas.nature',
     'editor|photoSources.nasa.ideas.mars',
     'editor|photoSources.nasa.ideas.jupiter',
+    // The English is now sentence case, so this language's own words match it.
+    'core|meal.tags.meal-prep',
   ]),
   'nl-NL': new Set([
+    // "Pen" is the same word in Dutch (the label over the drawing sheet's two pens).
+    'modules|notes.draw.pen',
+    // "Letters" is the Dutch word too: what the wall keyboard's abc key goes back to.
+    'modules|wallKeyboard.lettersAria',
+    // Standings column abbreviations, the 7D chart caption and "Final": the
+    // short form this language uses is the English one.
+    'modules|crypto.chartLabels.week',
+    'modules|standings.columns.overtime',
+    // Compass letters that are the same in this language (north is N everywhere).
+    'modules|fullscreen-weather.compass.n',
+    'modules|fullscreen-weather.compass.w',
+    // Art labels that read the same in this language.
+    'editor|photoSources.art.picker.matchTypes.museum',
     // Filters is the Dutch word too (the Immich mode).
     'editor|photoSources.modes.filters',
     // Rows main added while the photo-source branch was open.
@@ -860,12 +1004,13 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'editor|settings.statsSection.sourceReporter',
     'editor|settings.statsSection.throttling',
     'editor|settings.systemPage.changelog.heading',
-    'editor|settings.systemPage.upgradeDialog.title',
     'editor|settings.systemPage.version.branchLabel',
     'editor|visibilityConditions.matchEquals',
     'modules|affirmations.categories.compliments',
     'modules|affirmations.categories.mindfulness',
+    'modules|calendar.viewLabels.week',
     'modules|calendar.weekShort',
+    'modules|fullscreen-calendar.weekNumber', // "Week 25" is Dutch too
     'modules|chore-chart.iconLabels.backpack',
     'modules|chore-chart.iconLabels.badge-check',
     'modules|chore-chart.iconLabels.bed',
@@ -914,6 +1059,11 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'remote|settingsSheet.system.uptimeLabel',
     'remote|tabs.timers',
     'remote|timers.addMinute',
+    'core|timer.addMinute',
+    'core|timer.subtractMinute',
+    'core|timer.secondsShort',
+    'modules|display-control.routines',
+    'modules|display-control.timers',
     'remote|timers.minUnit',
     'remote|timers.minutesShort',
     'remote|timers.routines',
@@ -936,6 +1086,17 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'editor|photoSources.nasa.ideas.jupiter',
   ]),
   'pt-BR': new Set([
+    // Standings column abbreviations, the 7D chart caption and "Final": the
+    // short form this language uses is the English one.
+    'modules|crypto.chartLabels.week',
+    'modules|standings.columns.pointsFor',
+    'modules|standings.columns.points',
+    // Compass letters that are the same in this language (north is N everywhere).
+    'modules|fullscreen-weather.compass.n',
+    'modules|fullscreen-weather.compass.e',
+    'modules|fullscreen-weather.compass.s',
+    // "backup" is the everyday Brazilian noun, used across the whole Backups page.
+    'editor|settings.dataPage.autoBackup.keepUnit',
     // "tickets" is the loanword this locale uses (the adjust sheet's unit label).
     'remote|rewardsView.adjust.ticketsLabel',
     'remote|lists.itemSheet.textLabel',
@@ -1009,6 +1170,9 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'remote|settingsSheet.system.hostLabel',
     'remote|tabs.timers',
     'remote|timers.addMinute',
+    'core|timer.addMinute',
+    'core|timer.subtractMinute',
+    'modules|display-control.timers',
     'remote|timers.minUnit',
     'remote|timers.minutesShort',
     'remote|timers.title',
@@ -1018,6 +1182,11 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'modules|notes.receiptTotal',
     // Photo sources: the same words in this language.
     'editor|photoSources.picker.tabs.library',
+    // The English is now sentence case, so this language's own words match it.
+    'modules|qr-code.name',
+    'editor|configSections.clock.viewFlip',
+    'editor|configSections.date.viewBanner',
+    'editor|configSections.text.effectOptions.fade-in',
   ]),
 };
 
@@ -1128,4 +1297,65 @@ describe('registry module labels', () => {
       ).toEqual([]);
     });
   }
+});
+
+/**
+ * Repeated-sentence ratchet.
+ *
+ * The same English sentence stored under two keys gets translated twice, and
+ * the two translations drift: the phone, the editor and the wall then word one
+ * failure three ways in the same household language, and a wording fix has to
+ * be found in every copy. A sentence two surfaces say belongs in `core`, under
+ * one key, which every surface loads.
+ *
+ * This counts the en-US values of five or more words that sit under more than
+ * one entry, across all namespaces. The branches of one plural entry
+ * (`one` / `other`) are one entry, so a plural whose forms read the same in
+ * English never counts. The number may only go down: lower
+ * `REPEATED_SENTENCE_BASELINE` when a sentence is merged, and merge rather
+ * than raise it when a new copy appears.
+ */
+const REPEATED_SENTENCE_MIN_WORDS = 5;
+const REPEATED_SENTENCE_BASELINE = 59;
+
+function repeatedSentences(): Map<string, string[]> {
+  const entriesByText = new Map<string, Set<string>>();
+  for (const ns of BUILT_IN_NAMESPACES) {
+    const dict = loadDict(FALLBACK_LOCALE, ns);
+    if (!dict) continue;
+    for (const [key, value] of Object.entries(flatten(dict))) {
+      const texts = typeof value === 'string' ? [value] : Object.values(value as Record<string, unknown>);
+      for (const text of texts) {
+        if (typeof text !== 'string' || text.trim().split(/\s+/).length < REPEATED_SENTENCE_MIN_WORDS) continue;
+        const entries = entriesByText.get(text) ?? new Set<string>();
+        entries.add(`${ns}|${key}`);
+        entriesByText.set(text, entries);
+      }
+    }
+  }
+  const repeated = new Map<string, string[]>();
+  for (const [text, entries] of entriesByText) {
+    if (entries.size > 1) repeated.set(text, [...entries]);
+  }
+  return repeated;
+}
+
+describe('repeated sentences (one key per sentence ratchet)', () => {
+  const repeated = repeatedSentences();
+  const listing = [...repeated].map(([text, entries]) => `"${text}"\n    ${entries.join('\n    ')}`).join('\n  ');
+
+  it(`no more than ${REPEATED_SENTENCE_BASELINE} en-US sentences sit under more than one key`, () => {
+    expect(
+      repeated.size,
+      `${repeated.size} sentences of ${REPEATED_SENTENCE_MIN_WORDS} or more words are stored under more than one key ` +
+        `(baseline ${REPEATED_SENTENCE_BASELINE}). Use the existing key, or move the sentence to core and point every call site at it.\n  ${listing}`,
+    ).toBeLessThanOrEqual(REPEATED_SENTENCE_BASELINE);
+  });
+
+  it('baseline is not stale', () => {
+    expect(
+      repeated.size,
+      `Only ${repeated.size} repeated sentences are left: lower REPEATED_SENTENCE_BASELINE to ${repeated.size}.`,
+    ).toBeGreaterThanOrEqual(REPEATED_SENTENCE_BASELINE);
+  });
 });

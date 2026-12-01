@@ -18,6 +18,7 @@ import PicturePicker from '@/components/editor/picture-picker/PicturePicker';
 import PhotoSourceFields from '@/components/editor/photo-source/PhotoSourceFields';
 import { pictureDisplayName, tileThumbnailUrl } from '@/lib/media-paths';
 import { libraryFileFromServeUrl } from '@/lib/library-client';
+import { useObjectFitOptions } from './option-hooks';
 
 type Config = Partial<FullscreenPhotoConfig>;
 
@@ -36,11 +37,7 @@ export function FullscreenPhotoConfigSection({ mod, screenId }: { mod: ModuleIns
     { value: 'none', label: t('configSections.fullscreen-photo.transitionNone') },
   ];
 
-  const OBJECT_FIT_OPTIONS: { value: 'cover' | 'contain' | 'fill'; label: string }[] = [
-    { value: 'cover', label: t('common.objectFitCover') },
-    { value: 'contain', label: t('common.objectFitContain') },
-    { value: 'fill', label: t('common.objectFitFill') },
-  ];
+  const OBJECT_FIT_OPTIONS = useObjectFitOptions();
 
   const { config: c, set } = useModuleConfig<Config>(mod, screenId);
   const [showPhotoPicker, setShowPhotoPicker] = useState(false);
@@ -69,7 +66,7 @@ export function FullscreenPhotoConfigSection({ mod, screenId }: { mod: ModuleIns
       />
 
       {/* Slideshow or one picture. A single picture can come from any
-          source the Image Library offers, so the mode shows for every source. */}
+          source the Pictures & videos window offers, so the mode shows for every source. */}
       <LabeledSelect
         label={t('configSections.fullscreen-photo.mode')}
         value={isSinglePhoto ? 'single' : 'slideshow'}
@@ -115,7 +112,7 @@ export function FullscreenPhotoConfigSection({ mod, screenId }: { mod: ModuleIns
         />
       )}
 
-      {/* Transition & Object Fit row */}
+      {/* Transition & Object fit row */}
       <div className="flex gap-2">
         {!isSinglePhoto && (
           <LabeledSelect
@@ -148,6 +145,16 @@ export function FullscreenPhotoConfigSection({ mod, screenId }: { mod: ModuleIns
         checked={c.kenBurns ?? false}
         onChange={(v) => set({ kenBurns: v })}
       />
+      {!isSinglePhoto && (
+        <div className="flex flex-col gap-1">
+          <Toggle
+            label={t('configSections.tapOnWall')}
+            checked={c.interactive !== false}
+            onChange={(v) => set({ interactive: v })}
+            description={t('configSections.fullscreen-photo.interactiveHint')}
+          />
+        </div>
+      )}
       <Toggle
         label={t('configSections.fullscreen-photo.showClockOverlay')}
         checked={showClock}
@@ -163,7 +170,7 @@ export function FullscreenPhotoConfigSection({ mod, screenId }: { mod: ModuleIns
             displayValue={`${clockBackdrop}%`}
             onChange={(v) => set({ clockBackdrop: v === themeBackdrop ? undefined : v })}
           />
-          {/* Plain "Color", read as the Clock Background's by sitting right
+          {/* Plain "Color", read as the Clock background's by sitting right
               under it: the picker row leaves its label about 95px beside the
               swatch, and "Clock Background Color" wrapped to three lines. */}
           <ColorPicker

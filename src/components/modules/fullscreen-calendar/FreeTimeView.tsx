@@ -12,7 +12,8 @@ import { memberInitials } from '@/lib/family-avatar';
 import { PersonAvatar, PeopleHint } from './person-view-bits';
 import { useTranslate, useFormattingLocale, formatDateSync, fullDateHeading } from '@/i18n';
 import type { TranslateFn } from '@/i18n';
-import type { CalendarEvent, CalendarScale, CalendarViewProps } from './view-support';
+import { dayDecorFor, type CalendarEvent, type CalendarScale, type CalendarViewProps } from './view-support';
+import { DayBadges } from '../shared/DayBadges';
 import { eventSurface } from '@/lib/calendar-event-surface';
 import { formatHourLabel } from './shared-time-grid';
 import type { TimeFormat } from '@/types/config';
@@ -44,8 +45,6 @@ export function FreeTimeView({ events, timezone, config, scale, today, now, time
   const t = useTranslate('modules');
   const locale = useFormattingLocale();
   const fontSize = scale.bu * scale.typoMul * scale.densityMul;
-  const am = t('fullscreen-calendar.am');
-  const pm = t('fullscreen-calendar.pm');
   const hourStart = Math.max(0, Math.min(23, config.freeTimeHourStart ?? 7));
   const hourEnd = Math.max(hourStart + 1, Math.min(24, config.freeTimeHourEnd ?? 22));
   const showTomorrow = config.freeTimeShowTomorrow !== false;
@@ -70,7 +69,7 @@ export function FreeTimeView({ events, timezone, config, scale, today, now, time
     // the household is one track.
     const shared = everyoneRow ? eventsForRow(windowEvents, everyoneRow, allRows) : [];
     if (personRows.length === 0) {
-      personRows = [{ id: '__household__', name: householdLabel, color: EVERYONE_COLOR, initials: memberInitials(householdLabel, { max: 2 }), sourceIds: null }];
+      personRows = [{ id: '__household__', name: householdLabel, color: EVERYONE_COLOR, initials: memberInitials(householdLabel), sourceIds: null }];
     }
     const forDay = (day: Date, fromHour: number): PersonDay[] => personRows.map((row) => {
       const own = row.sourceIds ? eventsForRow(windowEvents, row, allRows) : windowEvents;
@@ -92,6 +91,11 @@ export function FreeTimeView({ events, timezone, config, scale, today, now, time
   const { todayRows, tomorrowRows, everyoneToday, everyoneTomorrow } = model;
   // Today's note sits beside the module's title; tomorrow's opens the Tomorrow list.
   const tomorrowNotes = showTomorrow ? dayNotesFor(dayNotes, tomorrow) : [];
+  // Day rules: each day's badges beside its heading. Badges only; a rule's
+  // colour or picture has no day cell here.
+  const badgesFor = (day: Date) => dayDecorFor(config, day, events.filter((ev) => isEventOnDay(ev, day, timezone)), { today, now, timezone, isDark: scale.isDark }).badges;
+  const todayBadges = badgesFor(today);
+  const tomorrowBadges = showTomorrow ? badgesFor(tomorrow) : [];
   const span = hourEnd - hourStart;
   const x = (h: number) => `${(((h - hourStart) / span) * 100).toFixed(3)}%`;
   // Wide enough for a real calendar name ("Smith family") next to the
@@ -102,7 +106,7 @@ export function FreeTimeView({ events, timezone, config, scale, today, now, time
   const rowMaxH = fontSize * 10;
   const noPeople = !people || people.length === 0;
   const sidePad = scale.bu * 3;
-  const fmtHour = (h: number) => formatHourAt(today, h, timeFormat, locale, am, pm);
+  const fmtHour = (h: number) => formatHourAt(today, h, timeFormat, locale);
   const fmtRange = (g: FreeGap) => `${fmtHour(g.start)} – ${fmtHour(g.end)}`;
   const fmtLen = (g: FreeGap) => formatGapLength(g.end - g.start, t);
 
@@ -116,8 +120,9 @@ export function FreeTimeView({ events, timezone, config, scale, today, now, time
         <span style={{ fontSize: fontSize * 1.3, color: 'var(--cal-text-secondary)' }}>
           {fullDateHeading(today, locale, 'short')} {'·'} {formatEventTime(now, timeFormat, locale)}
         </span>
+        <DayBadges badges={todayBadges} style={{ fontSize: fontSize * 1.5, alignSelf: 'center', color: 'var(--cal-text-primary)' }} />
       </div>
-      <HourAxis hourStart={hourStart} hourEnd={hourEnd} nameColW={nameColW} sidePad={sidePad} fontSize={fontSize} am={am} pm={pm} timeFormat={timeFormat} />
+      <HourAxis hourStart={hourStart} hourEnd={hourEnd} nameColW={nameColW} sidePad={sidePad} fontSize={fontSize} locale={locale} timeFormat={timeFormat} />
 
       {/* Today: one track per person. The block grows with the household but
           stops at the row cap, so the card follows a short household closely
@@ -169,8 +174,11 @@ export function FreeTimeView({ events, timezone, config, scale, today, now, time
       {/* Tomorrow, compact: its note first, and the section shows for a note alone */}
       {showTomorrow && (tomorrowRows.length > 0 || tomorrowNotes.length > 0) && (
         <div style={{ margin: `${scale.bu * 2}px ${sidePad}px ${scale.bu * 1.6}px`, flexShrink: 0 }}>
-          <div style={{ fontSize: fontSize * 1.05, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--cal-text-tertiary)', marginBottom: scale.bu * 0.6 }}>
-            {t('fullscreen-calendar.freeTime.tomorrow', { day: formatDateSync(tomorrow, 'EEEE', { locale }) })}
+          <div style={{ display: 'flex', alignItems: 'center', gap: fontSize * 0.8, marginBottom: scale.bu * 0.6 }}>
+            <span style={{ fontSize: fontSize * 1.05, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.12em', color: 'var(--cal-text-tertiary)' }}>
+              {t('fullscreen-calendar.freeTime.tomorrow', { day: formatDateSync(tomorrow, 'EEEE', { locale }) })}
+            </span>
+            <DayBadges badges={tomorrowBadges} style={{ fontSize: fontSize * 1.3, color: 'var(--cal-text-primary)' }} />
           </div>
           <DayNoteLines
             notes={tomorrowNotes}
@@ -192,8 +200,8 @@ export function FreeTimeView({ events, timezone, config, scale, today, now, time
   );
 }
 
-function HourAxis({ hourStart, hourEnd, nameColW, sidePad, fontSize, am, pm, timeFormat }: {
-  hourStart: number; hourEnd: number; nameColW: number; sidePad: number; fontSize: number; am: string; pm: string; timeFormat: TimeFormat;
+function HourAxis({ hourStart, hourEnd, nameColW, sidePad, fontSize, locale, timeFormat }: {
+  hourStart: number; hourEnd: number; nameColW: number; sidePad: number; fontSize: number; locale: string; timeFormat: TimeFormat;
 }) {
   const hours = Array.from({ length: hourEnd - hourStart }, (_, i) => hourStart + i);
   // Label every hour like the schedule gutter; only a very long window
@@ -205,7 +213,7 @@ function HourAxis({ hourStart, hourEnd, nameColW, sidePad, fontSize, am, pm, tim
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${hours.length}, 1fr)`, fontSize: fontSize * 0.75, color: 'var(--cal-text-tertiary)', fontVariantNumeric: 'tabular-nums', padding: `${fontSize * 0.4}px 0` }}>
         {hours.map((h, i) => (
           <span key={h} style={{ whiteSpace: 'nowrap', visibility: i % step === 0 ? 'visible' : 'hidden' }}>
-            {formatHourLabel(h, timeFormat, am, pm)}
+            {formatHourLabel(h, timeFormat, locale)}
           </span>
         ))}
       </div>
@@ -345,10 +353,11 @@ function Track({ blocks, gaps, fromHour, nowX, x, fontSize, scale, height, fmtLe
 }
 
 /** "7:30 PM" (or "19:30") for a fractional hour on `day`. */
-function formatHourAt(day: Date, hour: number, timeFormat: TimeFormat, locale: string, am: string, pm: string): string {
+function formatHourAt(day: Date, hour: number, timeFormat: TimeFormat, locale: string): string {
   const whole = Math.floor(hour);
   const minutes = Math.round((hour - whole) * 60);
-  if (whole >= 24) return timeFormat === '24h' ? '24:00' : formatHourLabel(24, timeFormat, am, pm);
+  // The end of the day: "24:00" in the language's own pattern ("24.00" in Danish), "12 AM" on a 12-hour clock.
+  if (whole >= 24) return timeFormat === '24h' ? formatHourLabel(0, '24h', locale).replace(/^0+/, '24') : formatHourLabel(24, timeFormat, locale);
   const d = new Date(day.getFullYear(), day.getMonth(), day.getDate(), whole, minutes);
   return formatEventTime(d, timeFormat, locale);
 }

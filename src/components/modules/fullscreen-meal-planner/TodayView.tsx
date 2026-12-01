@@ -1,3 +1,4 @@
+import { FamilyMealStars, WallRateDinnerButton } from '@/components/modules/shared/MealRatingWall';
 import { SLOT_META, SLOT_ORDER, getMealSlotLabelKey, resolveMealWithEntry, toISODate, fromISODate, formatMealTime, resolvePlannedMealTime, mealDayLead, minutesOfDay } from '@/lib/meal-constants';
 import { useFormattingLocale, useTranslate, fullDateHeading } from '@/i18n';
 import type { MealPlannerViewProps } from './meal-planner-utils';
@@ -38,7 +39,7 @@ export default function TodayView({
   const day = lead?.date ?? todayISO;
   const tomorrow = day !== todayISO;
   const heroSlot = lead?.slot ?? activeOrder[0] ?? 'dinner';
-  const heroLabel = t(`fullscreen-meal-planner.heroLabels.${lead?.now ? 'now' : 'upNext'}`);
+  const heroLabel = lead?.now ? t('fullscreen-meal-planner.heroLabels.now') : t('common.upNext');
   const { meal: heroMeal, planned: heroPlanned, name: heroName, courses: heroCourses, notes: heroNotes } = resolveMealWithEntry(day, heroSlot, plan, savedMeals);
   const heroTime = resolvePlannedMealTime(heroPlanned, heroSlot, settings.defaultSlotTimes);
 
@@ -95,7 +96,7 @@ export default function TodayView({
               fontVariantNumeric: 'tabular-nums', fontWeight: 600,
               textTransform: 'none' as const, letterSpacing: 0, opacity: 0.85,
             }}>
-              {formatMealTime(heroTime, timeFormat)}
+              {formatMealTime(heroTime, timeFormat, locale)}
             </span>
           )}
         </span>
@@ -146,6 +147,7 @@ export default function TodayView({
                 {note}
               </span>
             ))}
+            <FamilyMealStars meal={heroMeal} size={P(34)} />
             <MealMetaPills
               meal={heroMeal}
               showPrepTime={showPrepTime}
@@ -163,7 +165,7 @@ export default function TodayView({
         )}
       </div>
 
-      {/* Also Today */}
+      {/* Also today */}
       {!heroAlone && (
         <div style={{
           flex: 1, minHeight: shrinkTo, minWidth: 0,
@@ -228,7 +230,7 @@ export default function TodayView({
                             letterSpacing: 0,
                             fontVariantNumeric: 'tabular-nums',
                           }}>
-                            {formatMealTime(slotTime, timeFormat)}
+                            {formatMealTime(slotTime, timeFormat, locale)}
                           </span>
                         )}
                       </div>
@@ -240,6 +242,7 @@ export default function TodayView({
                       }}>
                         {name ?? t('fullscreen-meal-planner.notPlanned')}
                       </div>
+                      <FamilyMealStars meal={meal} size={P(26)} style={{ marginTop: P(8) }} />
                       <MealCourseLines
                         courses={courses}
                         labelSize={`${P(20)}px`}
@@ -293,6 +296,11 @@ export default function TodayView({
           {cards}
         </WallScroller>
       ) : cards}
+
+      {/* At the view's bottom edge, apart from the meals, as in Week. Inside
+          the hero it read as a button for the lunch shown above it, and it
+          opens the last dinner the family sat down to. */}
+      {interactive && <WallRateDinnerButton size={P(24)} style={{ alignSelf: 'flex-end', marginTop: P(16) }} />}
     </div>
   );
 }

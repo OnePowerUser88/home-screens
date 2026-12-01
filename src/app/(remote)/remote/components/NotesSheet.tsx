@@ -8,17 +8,10 @@ import type { CreateNoteInput, NotePatch } from '@/lib/notes-actions';
 import { DEFAULT_NOTE_LIFE, NOTE_LIVES, NOTES_LIMITS, type Note, type NoteLife } from '@/types/notes';
 import type { FamilyMember } from '@/types/family';
 import BottomSheet from './BottomSheet';
-import {
-  GHOST_BUTTON,
-  HELPER_TEXT,
-  HIT_TARGET,
-  PRIMARY_BUTTON,
-  SEGMENT_ROW,
-  SHEET_FIELD,
-  SHEET_LABEL,
-  personChipStyle,
-  segmentStyle,
-} from './lists-styles';
+import { GHOST_BUTTON, HELPER_TEXT, SEGMENT_ROW, SHEET_FIELD, SHEET_LABEL, segmentStyle } from './remote-styles';
+import PersonChip from './PersonChip';
+import PrimaryButton from './PrimaryButton';
+import { NoteDrawingArt } from '@/components/notes/NoteDrawingArt';
 
 type NotesSheetProps = {
   /** The family roster, in roster order. */
@@ -76,7 +69,8 @@ function toggleStyle(on: boolean, tone: 'plain' | 'danger'): CSSProperties {
   };
 }
 
-const AUTHOR_DOT: CSSProperties = { width: 18, height: 18, borderRadius: '50%', flex: 'none', display: 'block' };
+/** "Nobody" has no face of their own: an empty dashed ring where one would be. */
+const NOBODY_FACE: CSSProperties = { width: 18, height: 18, borderRadius: '50%', display: 'block', border: '1.5px dashed var(--hs-text-faint)', boxSizing: 'border-box' };
 
 /**
  * One sheet for writing a note and for changing one: the text, who it is
@@ -100,6 +94,8 @@ export default function NotesSheet(props: NotesSheetProps) {
   const [important, setImportant] = useState(editing ? editing.important : false);
 
   const clean = text.trim();
+  // A note drawn on the wall: the picture stands where the words would be and cannot be changed here.
+  const drawing = editing?.drawing;
   // An author since removed from the family reads as Nobody here, and saving
   // clears it, the way removing a person does.
   const knownAuthor = authorId !== null && members.some((m) => m.id === authorId) ? authorId : null;
@@ -110,7 +106,7 @@ export default function NotesSheet(props: NotesSheetProps) {
   };
 
   const submit = () => {
-    if (!clean) return;
+    if (!clean && !drawing) return;
     if (props.mode === 'new') {
       props.onPost({ text: clean, life, pinned, important, ...(knownAuthor ? { authorId: knownAuthor } : {}) });
       onClose();
@@ -118,7 +114,7 @@ export default function NotesSheet(props: NotesSheetProps) {
     }
     const note = props.note;
     const patch: NotePatch = {};
-    if (clean !== note.text) patch.text = clean;
+    if (!drawing && clean !== note.text) patch.text = clean;
     if (knownAuthor !== (note.authorId ?? null)) patch.authorId = knownAuthor;
     if (pinned !== note.pinned) patch.pinned = pinned;
     if (important !== note.important) patch.important = important;
@@ -154,59 +150,65 @@ export default function NotesSheet(props: NotesSheetProps) {
           submit();
         }}
       >
-        <label htmlFor={`${ids}-text`} style={{ ...SHEET_LABEL, marginTop: 0 }}>
-          {t('notes.noteLabel')}
-        </label>
-        <textarea
-          id={`${ids}-text`}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={NOTES_LIMITS.maxTextLength}
-          rows={3}
-          autoFocus={props.mode === 'new'}
-          data-testid="notes-sheet-text"
-          style={{ ...SHEET_FIELD, display: 'block', minHeight: 96, lineHeight: 1.35, resize: 'none' }}
-        />
+        {drawing ? (
+          <span style={{ ...SHEET_LABEL, marginTop: 0 }}>{t('notes.noteLabel')}</span>
+        ) : (
+          <label htmlFor={`${ids}-text`} style={{ ...SHEET_LABEL, marginTop: 0 }}>
+            {t('notes.noteLabel')}
+          </label>
+        )}
+        {drawing ? (
+          <>
+            {/* The picture and its line side by side, no taller than the text box it stands in for, so "Take it down now" stays on screen. */}
+            <div
+              id={`${ids}-text`}
+              data-testid="notes-sheet-drawing"
+              style={{ ...SHEET_FIELD, display: 'flex', alignItems: 'center', gap: 12, height: 'auto', minHeight: 96, padding: 8, color: 'var(--hs-text-primary)' }}
+            >
+              <span style={{ display: 'block', width: 112, aspectRatio: '4 / 3', flex: 'none' }}>
+                <NoteDrawingArt drawing={drawing} label={t('notes.drawing')} />
+              </span>
+              <span style={{ ...HELPER_TEXT, margin: 0 }}>{t('notes.drawingHelp')}</span>
+            </div>
+          </>
+        ) : (
+          <textarea
+            id={`${ids}-text`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={NOTES_LIMITS.maxTextLength}
+            rows={3}
+            autoFocus={props.mode === 'new'}
+            data-testid="notes-sheet-text"
+            style={{ ...SHEET_FIELD, display: 'block', minHeight: 96, lineHeight: 1.35, resize: 'none' }}
+          />
+        )}
 
         <span style={SHEET_LABEL} id={`${ids}-from`}>{t('notes.fromLabel')}</span>
-        {/* Chips are drawn 36 tall inside 44-tall buttons, so the rows keep the
-            mockup's spacing and small fingers still get a full-size target. */}
         <div
-          style={{ display: 'flex', flexWrap: 'wrap', columnGap: 8, marginTop: -4, marginBottom: -4 }}
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
           role="group"
           aria-labelledby={`${ids}-from`}
           data-testid="notes-sheet-author"
         >
-          {members.map((m) => {
-            const on = knownAuthor === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                aria-pressed={on}
-                data-author-id={m.id}
-                onClick={() => setAuthorId(m.id)}
-                style={{ ...HIT_TARGET, fontFamily: 'inherit' }}
-              >
-                <span style={{ ...personChipStyle(on), cursor: undefined }}>
-                  <i aria-hidden="true" style={{ ...AUTHOR_DOT, background: m.color }} />
-                  {m.name}
-                </span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
+          {members.map((m) => (
+            <PersonChip
+              key={m.id}
+              member={m}
+              selected={knownAuthor === m.id}
+              aria-pressed={knownAuthor === m.id}
+              data-author-id={m.id}
+              onClick={() => setAuthorId(m.id)}
+            />
+          ))}
+          <PersonChip
+            member={{ name: t('notes.nobody'), color: 'var(--hs-text-muted)' }}
+            selected={knownAuthor === null}
+            face={<i aria-hidden="true" style={NOBODY_FACE} />}
             aria-pressed={knownAuthor === null}
             data-author-id=""
             onClick={() => setAuthorId(null)}
-            style={{ ...HIT_TARGET, fontFamily: 'inherit' }}
-          >
-            <span style={{ ...personChipStyle(knownAuthor === null), cursor: undefined }}>
-              <i aria-hidden="true" style={{ ...AUTHOR_DOT, border: '1.5px dashed var(--hs-text-faint)', boxSizing: 'border-box' }} />
-              {t('notes.nobody')}
-            </span>
-          </button>
+          />
         </div>
 
         <span style={SHEET_LABEL} id={`${ids}-life`}>{t('notes.lifeLabel')}</span>
@@ -221,7 +223,7 @@ export default function NotesSheet(props: NotesSheetProps) {
                 setLife(value);
                 setLifeTouched(true);
               }}
-              style={{ ...segmentStyle(life === value), minHeight: 44, padding: '0 2px' }}
+              style={{ ...segmentStyle(life === value), padding: '0 2px' }}
             >
               {t(`notes.life.${value}`)}
             </button>
@@ -252,15 +254,9 @@ export default function NotesSheet(props: NotesSheetProps) {
           </button>
         </div>
 
-        <button
-          type="submit"
-          className="press-btn"
-          data-testid="notes-sheet-submit"
-          disabled={!clean}
-          style={{ ...PRIMARY_BUTTON, marginTop: 18, opacity: clean ? 1 : 0.5, cursor: clean ? 'pointer' : 'default' }}
-        >
+        <PrimaryButton type="submit" data-testid="notes-sheet-submit" disabled={!clean && !drawing} style={{ marginTop: 18 }}>
           {props.mode === 'new' ? t('notes.post') : t('notes.save')}
-        </button>
+        </PrimaryButton>
         {props.mode === 'edit' && (
           <button
             type="button"

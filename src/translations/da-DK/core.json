@@ -1,36 +1,40 @@
 {
   "refusals": {
-    "hubUnreachable": "Home Screens kunne ikke nås, så det blev ikke gemt. Tjek forbindelsen, og prøv igen.",
+    "hubUnreachable": "Kunne ikke nå Home Screens, så det blev ikke gemt. Tjek forbindelsen, og prøv igen.",
+    "saveFailed": "Det blev ikke gemt. Prøv igen.",
+    "failed": "Noget gik galt. Prøv igen.",
     "lists": {
-      "failed": "Noget gik galt. Prøv igen.",
-      "nameRequired": "Giv listen et navn",
-      "nameTooLong": "Et listenavn må højst være {max} tegn",
-      "textRequired": "Skriv noget først",
-      "textTooLong": "Et punkt må højst være {max} tegn",
-      "badDate": "Den dag kender vi ikke",
-      "badColor": "Vælg en farve fra listen",
-      "listGone": "Den liste findes ikke længere",
-      "itemGone": "Det punkt findes ikke længere",
-      "tooManyLists": "Du kan have op til {max} lister",
-      "tooManyItems": "En liste kan rumme op til {max} punkter",
+      "nameRequired": "Giv listen et navn.",
+      "nameTooLong": "Et listenavn må højst være {max} tegn.",
+      "textRequired": "Skriv noget først.",
+      "textTooLong": "Et punkt må højst være {max} tegn.",
+      "badDate": "Den dag kender vi ikke.",
+      "badColor": "Vælg en farve fra listen.",
+      "listGone": "Den liste findes ikke længere.",
+      "itemGone": "Det punkt findes ikke længere.",
+      "tooManyLists": "Du kan have op til {max} lister.",
+      "tooManyItems": "En liste kan rumme op til {max} punkter.",
       "orderChanged": "Listen ændrede sig, mens du flyttede rundt på ting. Prøv igen.",
+      "wallAddOff": "Tilføjelse fra væggen er slået fra for denne liste.",
       "badRequest": "Den ændring kunne ikke forstås. Genindlæs siden, og prøv igen."
     },
     "notes": {
-      "failed": "Det blev ikke gemt. Prøv igen.",
       "textRequired": "Skriv noget først.",
-      "textTooLong": "En seddel må højst være {max} tegn.",
+      "textTooLong": "En note må højst være {max} tegn.",
       "badAuthor": "Afsenderen skal være en fra familien.",
-      "badLife": "Vælg, hvor længe sedlen skal blive hængende.",
+      "badLife": "Vælg, hvor længe noten skal blive hængende.",
       "badRequest": "Den ændring kunne ikke forstås. Genindlæs siden, og prøv igen.",
-      "noteGone": "Den seddel er her ikke længere.",
-      "boardFull": "Tavlen er fuld: {max} sedler. Tag nogle ned først."
+      "noteGone": "Den note er her ikke længere.",
+      "boardFull": "Tavlen er fuld: {max} noter. Tag nogle ned først.",
+      "badDrawing": "Den tegning kunne ikke gemmes.",
+      "wallDrawOff": "Det er slået fra at tegne på væggen.",
+      "wallWriteOff": "Det er slået fra at skrive på væggen."
     },
     "family": {
       "revision": "Nogen ændrede familien, mens du redigerede. Den aktuelle liste vises. Foretag din ændring igen.",
       "badRequest": "Den ændring kunne ikke forstås. Genindlæs siden, og prøv igen.",
       "nameTooLong": "Navne må højst være {max} tegn.",
-      "tooManyMembers": "Du kan tilføje personer, så længe familien har færre end {max} medlemmer.",
+      "tooManyMembers": "En familie kan have op til {max} personer.",
       "tooManyGroups": "Du kan have op til {max} grupper.",
       "groupNameTooLong": "Gruppenavne må højst være {max} tegn.",
       "groupNameTaken": "Du har allerede en gruppe, der hedder {name}.",
@@ -40,6 +44,106 @@
       "dataInvalid": "Familiens data kræver opmærksomhed. Åbn indstillingerne for at gennemgå dem, eller gendan en sikkerhedskopi.",
       "dataWaiting": "Familiens data er ved at blive gendannet. Prøv igen om et minut.",
       "restoreMissing": "Den sikkerhedskopi nævner personer eller grupper, der ikke står på dens familieliste, så den blev ikke gendannet. Gendan en sikkerhedskopi, der har dem med."
+    },
+    "library": {
+      "badFolder": "Den mappe kan ikke bruges.",
+      "folderGone": "Den mappe findes ikke længere.",
+      "badPath": "Den fil kan ikke bruges.",
+      "fileGone": "{name} findes ikke længere.",
+      "fileExists": "{name} ligger allerede i den mappe.",
+      "nameClash": "To af filerne hedder {name}; kun én kan komme derhen.",
+      "reservedName": "Navne, der begynder med \"rotation-\", er reserveret til skiftende baggrunde på øverste niveau. Omdøb {name} først.",
+      "badName": "Det mappenavn kan ikke bruges. Prøv et med bogstaver og tal.",
+      "tooDeep": "Mapper kan kun gå {max} niveauer ned.",
+      "folderExists": "Der er allerede en mappe, der hedder {name}, her.",
+      "folderNotEmpty": "Der er stadig filer i den mappe. Flyt eller slet dem først.",
+      "badType": "{name} er ikke en slags billede eller video, som Home Screens kan vise.",
+      "tooBig": "{name} fylder for meget. Billeder må højst fylde 10 MB og videoer 200 MB.",
+      "tooBigAll": "Det er for meget at uploade på én gang. Videoer må højst fylde 200 MB.",
+      "svgNoSize": "{name} har ingen oplysninger om størrelse. Tilføj en viewBox til SVG-filen, og prøv igen.",
+      "replaceKind": "Den nye fil skal ende på {ext} ligesom den, den erstatter."
+    },
+    "calendarWrite": {
+      "titleRequired": "Giv begivenheden et navn.",
+      "titleTooLong": "Navnet kan højst have {max} tegn.",
+      "placeTooLong": "Stedet kan højst have {max} tegn.",
+      "badDate": "Den dag ser forkert ud.",
+      "dayTooFar": "En begivenhed skal starte inden for {years} år fra i dag.",
+      "badTime": "Det tidspunkt ser forkert ud.",
+      "endsWhenItStarts": "Den slutter samtidig med, at den starter. Vælg en senere sluttid.",
+      "lastDayBeforeFirst": "Den sidste dag ligger før den første.",
+      "tooManyDays": "En heldagsbegivenhed kan højst vare {max} dage.",
+      "badRepeat": "Den gentagelse kan Home Screens ikke lave.",
+      "weekdaysOnWeekend": "For at gentage alle hverdage skal begivenheden starte på en hverdag.",
+      "repeatEndsBeforeStart": "Den stopper, før den starter.",
+      "repeatTooLong": "En gentagelse kan højst vare {years} år.",
+      "repeatNeedsEveryTime": "Ændrer du, hvordan den gentages, ændres den alle gange.",
+      "notOffered": "Det er slået fra at tilføje begivenheder lige nu.",
+      "calendarNotTicked": "Der kan ikke lægges begivenheder i den kalender.",
+      "notEditable": "Den begivenhed kan ikke ændres herfra.",
+      "changedElsewhere": "En anden har lige ændret denne begivenhed.",
+      "gone": "Den begivenhed er allerede fjernet.",
+      "notAllowed": "Denne kalender kan ikke ændres fra Home Screens.",
+      "signInNeeded": "Du skal logge ind igen for at bruge kalenderen. Det gør du under Indstillinger > Kalender.",
+      "unreachable": "Kunne ikke nå kalenderen, så intet er ændret endnu. Prøv igen om et minut."
+    },
+    "unreachable": "Kunne ikke nå Home Screens. Tjek forbindelsen, og prøv igen.",
+    "power": {
+      "notManaged": "Home Screens kan ikke genstarte sig selv på denne enhed. Sluk og tænd det hele i stedet."
+    },
+    "network": {
+      "addressNeeded": "Skriv adressen til denne forbindelse.",
+      "badAddress": "Den adresse forstår Home Screens ikke. Brug fire tal med punktummer imellem, som 192.168.1.50.",
+      "prefixNeeded": "Skriv præfikset, altså tallet efter skråstregen, som 24.",
+      "badPrefix": "Præfikset er et tal fra 1 til 32, som 24.",
+      "gatewayNeeded": "Skriv gatewayens adresse. Det er som regel din router, som 192.168.1.1.",
+      "badGateway": "Den gateway-adresse forstår Home Screens ikke. Brug fire tal med punktummer imellem, som 192.168.1.1.",
+      "badDns": "En af DNS-serverne er ikke en adresse, Home Screens forstår. Brug fire tal med punktummer imellem, som 1.1.1.1.",
+      "changePending": "En anden netværksændring venter stadig på at blive bekræftet. Vent, til den er færdig, eller gå tilbage, og prøv så igen.",
+      "badHostname": "Det navn kan ikke bruges. Brug bogstaver, tal og bindestreger, højst 63 tegn."
+    },
+    "wifi": {
+      "badName": "Det netværksnavn kan ikke bruges. Tjek det, og prøv igen.",
+      "badPassword": "En Wi-Fi-adgangskode er på 8 til 63 tegn. Tjek den, og prøv igen.",
+      "passwordNeeded": "Dette netværk kræver en adgangskode.",
+      "wrongPassword": "Wi-Fi-adgangskoden blev ikke godkendt. Tjek den, og prøv igen.",
+      "notFound": "Netværket kunne ikke findes. Tjek navnet, og at det er inden for rækkevidde.",
+      "timedOut": "Netværket svarede ikke i tide. Prøv igen om lidt."
+    },
+    "allowlist": {
+      "badEntry": "“{entry}” er ikke en netværksadresse. Prøv en som 192.168.1.0/24."
+    },
+    "timezone": {
+      "unknown": "Den tidszone kender Home Screens ikke. Vælg en fra listen."
+    },
+    "plugins": {
+      "needsNewerHost": "Denne version af pluginnet kræver en nyere Home Screens. Opdatér Home Screens først.",
+      "downloadFailed": "Kunne ikke hente pluginnet. Tjek internetforbindelsen, og prøv igen.",
+      "badLink": "Det link kan ikke bruges. Indsæt hele https-linket til pluginnet.",
+      "blockedLink": "Det link peger ind i dit hjemmenetværk, så Home Screens henter ikke noget derfra.",
+      "notHttps": "Det link er ikke et sikkert https-link, så Home Screens henter ikke noget derfra.",
+      "needsVersion": "Det link mangler et versionsnummer. Skriv, hvilken version der skal installeres.",
+      "notAPlugin": "Det link er ikke et Home Screens-plugin. Tjek, at det peger på pluginnets .tar.gz-fil.",
+      "tooBig": "Den fil er for stor til at være et plugin. Plugins må højst fylde {max} MB.",
+      "alreadyInstalled": "Det plugin er allerede installeret fra pluginbutikken. Opdatér det på fanen Opdateringer i stedet."
+    },
+    "icloud": {
+      "signInRefused": "Kunne ikke logge ind på iCloud. Tjek Apple-id'et, og sørg for, at adgangskoden er en app-adgangskode, der er oprettet på account.apple.com; din almindelige Apple-adgangskode virker ikke her."
+    },
+    "secrets": {
+      "todoistRefused": "Todoist godkendte ikke det token. Kopiér det igen fra Todoist, og indsæt det her."
+    },
+    "pluginAuth": {
+      "credentialsNeeded": "Indtast din e-mail og adgangskode.",
+      "codeNeeded": "Indtast den kode, du har fået.",
+      "wrongCode": "Den kode virkede ikke. Tjek den, og prøv igen.",
+      "expired": "Dette login er udløbet. Start det igen.",
+      "notApproved": "Login blev ikke godkendt. Start det igen, hvis du vil oprette forbindelse."
+    },
+    "backup": {
+      "notABackup": "Den fil er ikke en sikkerhedskopi fra Home Screens.",
+      "noRoom": "Der er ikke plads nok på Home Screens til denne sikkerhedskopi.",
+      "noRoomForPictures": "Der er ikke plads nok på Home Screens til billederne i denne sikkerhedskopi."
     }
   },
   "today": "I dag",
@@ -53,7 +157,6 @@
     "add": "Tilføj",
     "close": "Luk",
     "back": "Tilbage",
-    "confirm": "Bekræft",
     "save": "Gem",
     "done": "Afslut",
     "edit": "Redigér",
@@ -62,15 +165,15 @@
     "name": "Navn",
     "color": "Farve",
     "icon": "Ikon",
-    "label": "Etiket"
+    "label": "Etiket",
+    "ok": "OK"
   },
   "status": {
     "saving": "Gemmer…",
-    "uploadingCount": "Uploader {current} af {total}...",
+    "copied": "Kopieret",
+    "uploadingCount": "Uploader {current} af {total}…",
     "connected": "Forbundet",
-    "disabled": "Deaktiveret",
-    "never": "Aldrig",
-    "none": "Ingen"
+    "disabled": "Deaktiveret"
   },
   "relativeTime": {
     "justNow": "lige nu",
@@ -83,8 +186,8 @@
   "emptyDisplay": {
     "eyebrow": "Home Screens",
     "headline": "Der er ikke noget på denne skærm endnu",
-    "body": "Åbn på en telefon eller computer på dit hjemme-wi-fi",
-    "hideHint": "Vil du hellere have en tom skærm? Indstillinger › Skærm › Vis dette tip"
+    "body": "Åbn denne adresse på en telefon eller computer på jeres Wi-Fi derhjemme",
+    "hideHint": "Vil du hellere have en tom skærm? Slå opsætningsbeskeden fra under {place}."
   },
   "openedScreen": {
     "backTo": "Tilbage til {name}",
@@ -94,70 +197,86 @@
     "paused": "Sat på pause",
     "previousScreen": "Forrige skærm",
     "nextScreen": "Næste skærm",
+    "pause": "Bliv på denne skærm (tryk to gange)",
+    "resume": "Begynd at skifte skærm igen",
+    "goTo": "Gå til skærm {number}",
+    "goToNamed": "Gå til skærm {number}: {name}",
     "resumesIn": "Fortsætter om {time} · tryk for at fortsætte nu",
     "tapToResume": "tryk for at fortsætte",
     "minutes": "{count} min",
-    "seconds": "{count} sek.",
+    "seconds": "{count} sek",
     "heldInPreview": "Rotationen står stille i forhåndsvisningen"
   },
   "displayNotFound": {
-    "notRegistered": "Skærm ikke tilføjet endnu",
-    "adoptionLine1": "Denne skærm er forbundet til Home Screens, men er ikke tilføjet endnu.",
-    "adoptionLine2": "Åbn redigeringsværktøjet på hoved-Pi'en, gå til",
-    "settingsLink": "Indstillinger → Skærme",
+    "notRegistered": "Display ikke tilføjet endnu",
+    "adoptionLine1": "Dette display er forbundet til Home Screens, men er ikke tilføjet endnu.",
+    "adoptionLine2": "Åbn Home Screens-editoren, gå til",
     "andClick": "og klik",
     "adoptLabel": "Tilføj",
     "nextTo": "ved siden af",
     "waitingForAdoption": "Venter på at blive tilføjet…",
-    "recoveryNotice": "Denne skærm er ikke sat op endnu, men det er dine andre skærme. Skifter til hovedskærmen om {seconds}s.",
-    "goToDefault": "Gå til hovedskærmen nu"
+    "recoveryNotice": "Dette display er ikke sat op endnu, men det er dine andre displays. Skifter til hoveddisplayet om {seconds} sek.",
+    "goToDefault": "Gå til hoveddisplayet nu"
+  },
+  "wallGate": {
+    "title": "Denne væg skal lukkes ind",
+    "line": "Det kan en voksen gøre i Home Screens-editoren. Gå til {place}, og klik på Luk ind.",
+    "waiting": "Venter på at blive lukket ind…",
+    "signIn": "Vil du bare kigge? Log ind",
+    "noCookieTitle": "Denne browser glemmer hele tiden, at den er en væg",
+    "noCookieLine": "Home Screens husker en væg med en cookie, og denne browser beholdt den ikke. Slå cookies til for denne adresse, og indlæs siden igen.",
+    "keepLine": "Du er logget ind, så du kigger bare med.",
+    "keepButton": "Behold som væg",
+    "keepClose": "Luk",
+    "kept": "Denne browser er nu en væg.",
+    "keepFailed": "Det lykkedes ikke. Prøv igen."
   },
   "login": {
     "checkingAuth": "Kontrollerer godkendelse…",
+    "title": "Log ind",
     "ipBlocked": "Denne enhed må ikke logge ind",
-    "enterPasswordToContinue": "Indtast dit kodeord for at fortsætte",
+    "enterPasswordToContinue": "Indtast din adgangskode for at fortsætte",
     "accessRestricted": "Begrænset adgang",
     "accessRestrictedDescription": "Home Screens tager kun imod forbindelser fra bestemte enheder, og denne er ikke på listen. Det hjælper ikke at logge ind. Bed den, der satte Home Screens op, om at tilføje denne enhed, eller prøv fra en enhed, der allerede har lov.",
-    "passwordPlaceholder": "Kodeord",
+    "passwordPlaceholder": "Adgangskode",
     "rememberMe": "Husk mig i 90 dage",
     "signingIn": "Logger ind…",
     "unlock": "Lås op",
     "loading": "Henter…",
-    "backToDisplay": "Tilbage til skærm",
-    "loginFailed": "Logind fejlede",
+    "backToDisplay": "Tilbage til væggen",
+    "loginFailed": "Du blev ikke logget ind. Prøv igen.",
     "unreachable": "Kan ikke nå Home Screens",
     "errors": {
-      "wrongPassword": "Det kodeord passer ikke.",
+      "wrongPassword": "Den adgangskode passer ikke.",
       "tooManyTries": {
         "one": "For mange forsøg. Vent {count} minut, og prøv så igen.",
         "other": "For mange forsøg. Vent {count} minutter, og prøv så igen."
       }
     },
     "forgotPassword": {
-      "link": "Glemt kodeordet?",
-      "title": "Nulstil kodeordet",
-      "body": "Den, der satte enheden op, kan slette kodeordet. Kør det på selve enheden (med et tastatur i) eller fra en anden computer i en terminal:",
+      "link": "Glemt adgangskoden?",
+      "title": "Nulstil adgangskoden",
+      "body": "Den, der satte Home Screens op, kan fjerne adgangskoden. Kør denne kommando på den computer, Home Screens kører på (sæt et tastatur i), eller fra en anden computer i en terminal:",
       "fallback": "Findes den kommando ikke, gør det det samme at slette filen {file} i Home Screens-mappen.",
-      "after": "Derefter åbner Home Screens uden kodeord, og du kan vælge et nyt under indstillinger."
+      "after": "Derefter åbner Home Screens uden adgangskode, og du kan vælge en ny under {place}."
     }
   },
   "errors": {
     "fetchFailed": "Kunne ikke oprette forbindelse for at hente disse data",
-    "loadImagesFailed": "Indlæsning af billederne fejlede",
-    "uploadFailed": "Upload fejlede",
-    "uploadFailedFor": "Upload af {name} mislykkedes",
-    "createFolderFailed": "Oprettelse af mappen fejlede",
-    "deleteFolderFailed": "Sletning af mappen fejlede",
-    "deleteImageFailed": "Sletning af billedet fejlede",
+    "loadImagesFailed": "Kunne ikke hente billederne. Prøv igen.",
+    "uploadFailed": "Det blev ikke uploadet. Prøv igen.",
+    "uploadFailedFor": "{name} blev ikke uploadet. Prøv igen.",
+    "createFolderFailed": "Kunne ikke oprette mappen. Prøv igen.",
+    "deleteFolderFailed": "Kunne ikke slette mappen. Prøv igen.",
+    "deleteImageFailed": "Kunne ikke slette billedet. Prøv igen.",
     "googleExpired": "Din Google-forbindelse er udløbet. Log ind igen.",
     "googleDisconnectFailed": "Google kunne ikke afbrydes. Tjek din internetforbindelse, og prøv igen.",
     "googleStatusFailed": "Din Google-forbindelse kunne ikke tjekkes. Genindlæs siden, og prøv igen.",
-    "deviceFlowFailed": "Kunne ikke starte enhedslogin",
-    "codeExpired": "Koden er udløbet. Prøv igen.",
-    "authorizationFailed": "Godkendelse fejlede",
-    "startSignInFailed": "Start af logind fejlede",
-    "deleteImageInUse": "Dette billede vises stadig på en skærm, så det kan ikke slettes",
-    "deleteImageInUseOn": "Dette billede bruges stadig på {where}, så det kan ikke slettes"
+    "deviceFlowFailed": "Kunne ikke starte login. Prøv igen.",
+    "codeExpired": "Koden er udløbet. Start login igen.",
+    "authorizationFailed": "Det login virkede ikke. Prøv igen.",
+    "deleteImageInUse": "Dette billede vises stadig på en skærm, så det kan ikke slettes.",
+    "deleteImageInUseOn": "Dette billede bruges stadig på {where}, så det kan ikke slettes."
   },
   "days": {
     "sunday": "søndag",
@@ -206,8 +325,8 @@
       "categoryLabels": {
         "produce": "Frugt og grønt",
         "dairy": "Mejeriprodukter og æg",
-        "meat": "Kød og Fisk og skaldyr",
-        "seafood": "Kød og Fisk og skaldyr",
+        "meat": "Kød, fisk og skaldyr",
+        "seafood": "Kød, fisk og skaldyr",
         "bakery": "Bagværk",
         "pantry": "Spisekammer",
         "frozen": "Frossen",
@@ -224,7 +343,10 @@
   },
   "timer": {
     "stepCount": "Trin {current} af {total}",
-    "quickName": "{minutes} minutters timer",
+    "quickName": {
+      "one": "{minutes} minuts timer",
+      "other": "{minutes} minutters timer"
+    },
     "almostDone": "Næsten færdig!",
     "done": "Færdig!",
     "paused": "På pause",
@@ -234,24 +356,52 @@
     "stepsDone": "trin klaret",
     "totalTime": "samlet tid",
     "nextUp": "Næste:",
-    "minutesShort": "{minutes} min.",
+    "minutesShort": "{minutes} min",
     "moreSteps": "+{count} mere",
     "progressWords": "{done} klaret · {left} tilbage",
-    "quickNameSeconds": "{seconds} sekunders timer",
-    "quickNameClock": "{time}-timer"
+    "quickNameSeconds": {
+      "one": "{seconds} sekunds timer",
+      "other": "{seconds} sekunders timer"
+    },
+    "quickNameClock": "{time}-timer",
+    "pause": "Pause",
+    "resume": "Fortsæt",
+    "stop": "Stop",
+    "addMinute": "+1 min",
+    "secondsShort": "{seconds} sek",
+    "stopHoldHint": "Stop (hold inde for at bekræfte)",
+    "keepHoldingToStop": "Bliv ved med at holde for at stoppe",
+    "tapToClose": "Tryk for at lukke",
+    "controls": "Timerknapper",
+    "replaceTitle": "Start en ny timer?",
+    "replaceBody": "Der kører allerede en timer. En ny timer stopper den.",
+    "routinesLoadError": "Dine rutiner kunne ikke hentes. Tjek, at Home Screens er tændt, og prøv igen.",
+    "routineMeta": {
+      "one": "{steps} trin · {minutes} min",
+      "other": "{steps} trin · {minutes} min"
+    },
+    "holdShort": "hold inde",
+    "oneMinute": "1 min",
+    "holdToStop": "Hold inde for at stoppe",
+    "subtractMinuteSpoken": "Et minut mindre",
+    "addMinuteSpoken": "Et minut mere",
+    "subtractMinute": "-1 min",
+    "soundOff": "Lyd fra",
+    "soundOn": "Lyd til",
+    "stepDone": "Næste trin"
   },
   "launcher": {
     "heading": "Hvor vil du hen?",
     "remote": {
       "title": "Familiefjernbetjening",
-      "body": "Pligter, måltider, timere og skærmene"
+      "body": "Pligter, måltider, timere og væggen"
     },
     "chores": {
       "title": "Børnenes pligter",
       "body": "Sæt kryds ved dagens pligter"
     },
     "display": {
-      "title": "Skærm",
+      "title": "Væggen",
       "body": "Se hvad væggen viser"
     },
     "editor": {
@@ -261,7 +411,6 @@
     "editorAddressHint": "Åbn denne adresse på en computer for at bygge dine skærme:",
     "editorAddressLabel": "Editorens adresse",
     "copy": "Kopiér",
-    "copied": "Kopieret",
     "openEditor": "Åbn editoren"
   },
   "alerts": {
@@ -275,13 +424,11 @@
     "color": "Farve",
     "emptyTitle": "Ingen endnu",
     "emptyDescription": "Tilføj personerne i din husstand. De bliver tilgængelige i pligter, belønninger, kalendere og skemaer.",
-    "loadFailed": "Din familie kunne ikke indlæses.",
-    "saveFailed": "Din familie kunne ikke gemmes.",
+    "loadFailed": "Kunne ikke hente din familie. Tjek, at Home Screens er tændt, og prøv igen.",
     "retry": "Prøv igen",
     "saved": "Familie gemt.",
-    "saving": "Gemmer…",
     "removeTitle": "Fjern {name}?",
-    "removeDescription": "Når du fjerner {name}, slettes personens pligter, planer, historik, billetter og adgang til belønninger. Valget af personens kalendere glemmes også. Pligter uden nogen tilbage til at udføre dem slettes. Dette kan ikke fortrydes.",
+    "removeDescription": "Når du fjerner {name}, slettes personens pligter, planer, historik, billetter, bedømmelser af retter og adgang til belønninger. Valget af personens kalendere glemmes også. Pligter uden nogen tilbage til at udføre dem slettes. Dette kan ikke fortrydes.",
     "remove": "Fjern person",
     "editName": "Rediger {name}",
     "moveUp": "Flyt {name} op",
@@ -311,7 +458,6 @@
       "noMembers": "Ingen endnu",
       "editName": "Rediger {name}",
       "remove": "Fjern gruppe",
-      "duplicateName": "Du har allerede en gruppe, der hedder {name}.",
       "removeTitle": "Fjern {name}?",
       "removeDescription": "Skærme, der kun viser {name}, viser alle igen. Ingen fjernes fra familien.",
       "removeChoreCount": {
@@ -319,7 +465,6 @@
         "other": "{count} pligter går til {name}. De bliver på din liste, og dem, som ingen andre er på, venter, til du vælger nogen."
       },
       "saved": "Grupper gemt.",
-      "saveFailed": "Grupperne kunne ikke gemmes.",
       "limit": "Du kan have op til {count} grupper.",
       "hint": "Grupper bruges af kalenderens farvenøgle og dens filter \"Vis kun\". En pligt kan også gives til en gruppe. Belønninger tildeles stadig personer."
     }
@@ -376,7 +521,7 @@
         "other": "Bruges {count} steder"
       },
       "dropHint": "Slip billeder her",
-      "tapHint": "Tryk på et billede for at omdøbe eller fjerne det.",
+      "tapHint": "Tryk på et billede for at omdøbe eller slette det.",
       "usedByList": "Bruges af: {list}.",
       "empty": "Ingen ikoner endnu. Tilføj et billede, og brug det til måltider, pligter og meget mere."
     },
@@ -384,7 +529,7 @@
       "added": "Tilføjet {date} · {size}",
       "usedBy": "Bruges af",
       "save": "Gem",
-      "remove": "Fjern ikon",
+      "remove": "Slet ikon",
       "rename": "Omdøb"
     },
     "kinds": {
@@ -396,13 +541,11 @@
       "screen": "Skærm"
     },
     "remove": {
-      "title": "Fjern {name}?",
       "inUse": {
         "one": "Det bruges {count} sted. Der vises et standardikon i stedet.",
         "other": "Det bruges {count} steder. Der vises et standardikon i stedet."
       },
       "notUsed": "Det bruges ikke nogen steder.",
-      "confirm": "Fjern",
       "keep": "Behold det"
     },
     "settingsRow": {
@@ -429,7 +572,7 @@
     "heading": "Billeder",
     "off": "Ikke med",
     "used": "Kun dem, dine skærme bruger",
-    "all": "Hele dit billedbibliotek",
+    "all": "Alt i Billeder & videoer",
     "help": "Baggrunde, diasshow-mapper og videoer på dine skærme. En sikkerhedskopi med billeder gemmes som en zip-fil.",
     "files": {
       "one": "{count} fil",
@@ -442,34 +585,315 @@
     "openLibrary": "Åbn Billeder & videoer",
     "leftOut": "Gemt, men dine billeder kunne ikke komme med. Prøv igen for at tage dem med.",
     "restoreConfirm": {
-      "one": "Denne sikkerhedskopi har {count} billede ({size}). Et billede med samme navn på denne hub bliver erstattet; intet bliver fjernet.",
-      "other": "Denne sikkerhedskopi har {count} billeder og videoer ({size}). Et billede med samme navn på denne hub bliver erstattet; intet bliver fjernet."
+      "one": "Denne sikkerhedskopi har {count} billede ({size}). Et billede med samme navn, der allerede er på Home Screens, bliver erstattet; intet bliver fjernet.",
+      "other": "Denne sikkerhedskopi har {count} billeder og videoer ({size}). Et billede med samme navn, der allerede er på Home Screens, bliver erstattet; intet bliver fjernet."
     },
     "restoreConfirmButton": "Gendan",
     "restoreMissing": "Nogle skærme bruger billeder, der ikke var med i denne sikkerhedskopi. Åbn Billeder & videoer for at se hvilke.",
+    "phoneRestoreMissing": "Nogle skærme bruger billeder, der ikke var med i denne sikkerhedskopi. Du kan se hvilke på computeren under {place}.",
     "phoneRow": "Billeder i sikkerhedskopien",
     "phoneUsed": "Kun dem på skærmen",
-    "phoneAll": "Hele dit bibliotek",
+    "phoneAll": "Alle dine billeder og videoer",
     "phoneOff": "Ikke med"
   },
   "noTimezone": {
     "title": "Ingen tidszone endnu.",
-    "body": "Dine skærme bruger hubbens ur ({zone}), så tiderne kan være forkerte.",
+    "body": "Dine skærme bruger uret i Home Screens ({zone}), så tiderne kan være forkerte.",
     "action": "Vælg tidszone"
   },
   "routeError": {
     "title": "Siden kan ikke indlæses lige nu",
     "body": "Home Screens har problemer med at læse sine gemte data. Den prøver selv igen om lidt.",
-    "help": "Hvis det ikke går væk, kan en voksen åbne Home Screens på en computer og lægge en sikkerhedskopi tilbage under Indstillinger.",
+    "help": "Hvis det ikke går væk, kan en voksen åbne Home Screens på en computer og lægge en sikkerhedskopi tilbage under {place}.",
     "retry": "Prøv igen"
   },
   "mealTimeChip": {
     "servingTimeAria": "Serveringstide {time}, klik for at ændre",
     "servingTimeTitle": "Serveringstid: {time}",
     "setServingTime": "Indstil serveringstid",
-    "setTime": "+ Indstil tid",
+    "setTime": "Indstil tid",
     "setMealTime": "Indstil tid for måltid",
     "servingTime": "Indstil tid for servering",
     "clearTime": "Nulstil tid"
+  },
+  "mealRatings": {
+    "average": "★ {average} / 5 · Familiestemmer: {count}",
+    "forMeal": "Bedøm {meal}",
+    "who": "Hvem bedømmer?",
+    "choose": "Vælg et familiemedlem",
+    "stars": "Vælg 1 til 5 stjerner",
+    "star": "{count} stjerner",
+    "yourVote": "Din bedømmelse: {rating} / 5",
+    "notRated": "Du har ikke bedømt denne opskrift endnu.",
+    "clear": "Ryd min bedømmelse",
+    "saveError": "Din bedømmelse blev ikke gemt. Tjek forbindelsen, og tryk på en stjerne for at prøve igen.",
+    "loadError": "Bedømmelserne kunne ikke opdateres.",
+    "loading": "Henter bedømmelser…",
+    "noMembers": "Tilføj personer under {place} for at bedømme.",
+    "rate": "Bedøm retten",
+    "dinner": "Bedøm aftensmaden",
+    "close": "Færdig",
+    "hint": "Hver person har én bedømmelse pr. opskrift. Bedøm den igen for at ændre din stemme. Familiens gennemsnit regnes ud fra alles nuværende stemmer.",
+    "noDinner": "Der er ikke planlagt aftensmad denne dag.",
+    "typed": {
+      "one": "{dishes} er bare skrevet ind, så der er ingen opskrift at bedømme.",
+      "other": "{dishes} er bare skrevet ind, så der er ingen opskrift at bedømme."
+    },
+    "unavailable": "Den gemte opskrift til aftensmaden er ikke tilgængelig."
+  },
+  "chores": {
+    "changedElsewhere": "En anden har ændret pligterne. Din seneste ændring blev ikke gemt. Prøv igen.",
+    "coverage": "Dækning: {covered} af 7 dage",
+    "holdToUncheck": "Hold nede for at fjerne fluebenet",
+    "deleteBody": "Pligten forsvinder. Billetter, som børnene allerede har tjent for den, bliver på deres kort."
+  },
+  "rewards": {
+    "redeem": {
+      "removed": "Den person er ikke længere med i familien.",
+      "notOffered": "Den belønning findes ikke længere."
+    }
+  },
+  "imports": {
+    "icloudTitle": "Tilføj fra et iCloud-link",
+    "alreadyHere": {
+      "one": "1 var her allerede.",
+      "other": "{count} var her allerede."
+    },
+    "nothingFound": "Der er intet at tilføje fra det album.",
+    "googleWaiting": "Venter på dine valg…"
+  },
+  "mealie": {
+    "grocery": {
+      "addButton": "Tilføj",
+      "undo": "Fortryd",
+      "addPlaceholder": "Tilføj til {list}",
+      "added": "{item} er på {list}",
+      "addedUnder": "{item} er på {list}, under {label}",
+      "already": "{item} er allerede på {list}",
+      "putBack": "{item} er tilbage på {list}",
+      "picked": "Alle ser nu {list}.",
+      "moved": "Viser {list}, valgt på en anden enhed.",
+      "gone": "{from} findes ikke længere i Mealie. Viser {list}.",
+      "forRecipes": "til {recipes}",
+      "noLabel": "Ingen etiket",
+      "toGet": {
+        "one": "1 ting at købe",
+        "other": "{count} ting at købe"
+      },
+      "allGot": "Alt er krydset af",
+      "openListAria": "Åbn {list} i Mealie (ny side)",
+      "inCart": "Afkrydset ({count})",
+      "staleUnreachable": "Mealie svarer ikke. Dette er listen fra {time}.",
+      "staleToken": "Mealie lukker ikke Home Screens ind længere. Dette er listen fra {time}.",
+      "staleSetup": "Home Screens kan ikke bruge denne Mealie. Dette er listen fra {time}.",
+      "staleNotConnected": "Mealie er ikke forbundet. Dette er listen fra {time}.",
+      "staleConnection": "Kan ikke nå Home Screens. Dette er listen fra {time}.",
+      "loading": "Henter din liste fra Mealie…",
+      "noListsTitle": "Mealie har ingen indkøbslister endnu",
+      "noListsDescription": "Lav en indkøbsliste i Mealie, så dukker den op her.",
+      "emptyTitle": "Intet på {list} endnu",
+      "emptyDescription": "Tilføj noget ovenfor, eller send en opskrifts ingredienser hertil fra Mealie.",
+      "unreachableDescription": "Din liste ligger sikkert i Mealie. Tjek, at Mealie kører, og prøv igen.",
+      "notSaved": {
+        "one": "{items} blev ikke gemt. Prøv igen.",
+        "other": "{items} blev ikke gemt. Prøv igen."
+      },
+      "notSavedUnreachable": {
+        "one": "{items} blev ikke gemt. Mealie svarer ikke, så prøv igen om lidt.",
+        "other": "{items} blev ikke gemt. Mealie svarer ikke, så prøv igen om lidt."
+      },
+      "notSavedToken": {
+        "one": "{items} blev ikke gemt. Mealie lukker ikke Home Screens ind længere.",
+        "other": "{items} blev ikke gemt. Mealie lukker ikke Home Screens ind længere."
+      },
+      "notSavedSetup": {
+        "one": "{items} blev ikke gemt. Home Screens kan ikke bruge denne Mealie.",
+        "other": "{items} blev ikke gemt. Home Screens kan ikke bruge denne Mealie."
+      },
+      "notSavedNotConnected": {
+        "one": "{items} blev ikke gemt. Mealie er ikke forbundet.",
+        "other": "{items} blev ikke gemt. Mealie er ikke forbundet."
+      },
+      "notSavedConnection": {
+        "one": "{items} blev ikke gemt. Kan ikke nå Home Screens, så tjek forbindelsen, og prøv igen.",
+        "other": "{items} blev ikke gemt. Kan ikke nå Home Screens, så tjek forbindelsen, og prøv igen."
+      },
+      "moreItems": {
+        "one": "1 mere",
+        "other": "{count} mere"
+      },
+      "listGone": "Den liste findes ikke længere i Mealie."
+    },
+    "suggest": {
+      "allPlanned": "Alle aftensmåltider i denne uge er allerede planlagt.",
+      "allPlannedDates": "Alle aftensmåltider i ugen {range} er allerede planlagt.",
+      "noDinners": "Foreslå udfylder tomme aftensmåltider, og aftensmad er slået fra i måltidsindstillingerne.",
+      "done": {
+        "one": "Aftensmad planlagt til {days}.",
+        "other": "Aftensmad planlagt til {days}."
+      },
+      "doneEveryNight": "Aftensmad planlagt til hver aften i denne uge.",
+      "doneEveryNightDates": "Aftensmad planlagt til hver aften i ugen {range}.",
+      "nothingFits": "Mealie havde ingen opskrifter at foreslå til de måltider. Se reglerne for madplanen i Mealie."
+    },
+    "search": {
+      "placeholder": "Søg i opskrifter i Mealie",
+      "favorites": "Favoritter",
+      "recent": "Lavet for nylig",
+      "looking": "Søger i Mealie…",
+      "typeInsteadNote": "Ingen opskrift. Mealie gemmer det som en note.",
+      "noneDescription": "Tjek stavningen, eller skriv det ind i stedet. Så kommer det på madplanen som en note uden opskrift.",
+      "categoryCount": {
+        "one": "1 opskrift i {category}",
+        "other": "{count} opskrifter i {category}"
+      }
+    },
+    "pill": {
+      "label": "Fra Mealie"
+    },
+    "openMealie": "Åbn Mealie",
+    "unreachable": {
+      "title": "Kan ikke nå Mealie lige nu",
+      "description": "Jeres måltider ligger i Mealie, og Home Screens kan ikke nå dem. Tjek, at Mealie kører, og prøv igen."
+    },
+    "notConnected": {
+      "title": "Mealie er ikke forbundet"
+    },
+    "tokenRefused": {
+      "title": "Mealie lukker ikke Home Screens ind længere"
+    },
+    "setup": {
+      "title": "Home Screens kan ikke bruge denne Mealie"
+    },
+    "paused": {
+      "description": "Planlægningen er sat på pause, indtil Mealie er tilbage.",
+      "descriptionWithTime": "Planlægningen er sat på pause, indtil Mealie er tilbage. Dette er madplanen fra {time}."
+    },
+    "connection": {
+      "title": "Kan ikke nå Home Screens lige nu"
+    }
+  },
+  "grownUp": {
+    "title": "Voksenkode",
+    "ask": "Spørg en voksen",
+    "why": {
+      "redeem": {
+        "one": "For at bruge 1 af {member}s billetter på {reward}",
+        "other": "For at bruge {count} af {member}s billetter på {reward}"
+      },
+      "untick": "For at fjerne {member}s flueben ved {chore}",
+      "todoistClose": "For at markere {task} som klaret",
+      "calendarRemove": "For at fjerne {title}",
+      "calendarChangeSeries": "For at ændre {title} alle gange"
+    },
+    "wrong": "Det var ikke den. Prøv igen.",
+    "tooMany": {
+      "one": "For mange forsøg. Vent {count} sekund, og prøv så igen.",
+      "other": "For mange forsøg. Vent {count} sekunder, og prøv så igen."
+    },
+    "tooManyMinutes": {
+      "one": "For mange forsøg. Vent {count} minut, og prøv så igen.",
+      "other": "For mange forsøg. Vent {count} minutter, og prøv så igen."
+    },
+    "unlocked": {
+      "one": "Låst op i 1 minut mere",
+      "other": "Låst op i {count} minutter mere"
+    },
+    "lockNow": "Lås nu",
+    "lockedTitle": "For mange forkerte forsøg",
+    "letThemTry": "Lad dem prøve nu",
+    "clearFailed": "Ventetiden kunne ikke afsluttes. Prøv igen."
+  },
+  "calendarRepeat": {
+    "none": "Gentages ikke",
+    "daily": "Hver dag",
+    "weekdays": "Alle hverdage",
+    "weekdaysHint": "Mandag til fredag",
+    "weekly": "Hver {weekday}",
+    "biweekly": "Hver anden {weekday}",
+    "monthly": "Hver måned den {day}.",
+    "yearly": "Hvert år den {date}",
+    "until": "{rule}, indtil {date}",
+    "other": "Gentages på en måde, der er valgt et andet sted",
+    "short": {
+      "daily": "Hver dag",
+      "weekdays": "Hverdage",
+      "weekly": "Hver uge",
+      "biweekly": "Hver anden uge",
+      "monthly": "Hver måned",
+      "yearly": "Hvert år"
+    }
+  },
+  "calendarChange": {
+    "longNote": "Denne begivenhed varer et døgn eller mere. Dag og tidspunkter ændrer du i din kalender-app.",
+    "thisDayStays": "{day}. De andre dage bliver, som de er.",
+    "everyTimePastFuture": "Alle gange, både de tidligere og de kommende",
+    "askBody": "Skal ændringen kun gælde denne dag eller alle gange?",
+    "everyTimeFromFirst": "Alle gange, helt fra den første",
+    "everyTimeMovesTo": "Hver gang flyttes lige så meget, til {time}",
+    "nextDay": "næste dag",
+    "onlySome": {
+      "links": "Kun nogle kalendere kan få nye begivenheder. Kalenderlinks kan kun ses, ikke ændres.",
+      "readOnly": "Kun nogle kalendere kan få nye begivenheder. Nogle kan kun ses, ikke ændres.",
+      "both": "Kun nogle kalendere kan få nye begivenheder. Kalenderlinks og nogle andre kan kun ses, ikke ændres."
+    }
+  },
+  "notice": {
+    "title": "Bemærk"
+  },
+  "settingsPages": {
+    "calendar": "Kalender",
+    "weather": "Vejr",
+    "location": "Placering og sprog",
+    "data": "Sikkerhedskopier og data",
+    "integrations": "API-nøgler",
+    "media": "Billeder & videoer",
+    "icons": "Dine ikoner",
+    "meals": "Måltider",
+    "network": "Netværk",
+    "security": "Sikkerhed",
+    "stats": "Status",
+    "system": "System og opdateringer",
+    "displays": "Displays",
+    "screen": "Skærm",
+    "automation": "Automatisering",
+    "phone": "På din telefon",
+    "family": "Familie"
+  },
+  "confirm": {
+    "deleteTitle": "Slet “{name}”?",
+    "removeTitle": "Fjern “{name}”?",
+    "clearTitle": "Ryd “{name}”?",
+    "cantUndo": "Det kan ikke fortrydes."
+  },
+  "lists": {
+    "removeDoneTitle": {
+      "one": "Fjern 1 færdigt punkt fra “{name}”?",
+      "other": "Fjern {count} færdige punkter fra “{name}”?"
+    },
+    "removeDoneBody": "De forsvinder fra listen for altid.",
+    "alreadyOnList": "{item} står allerede på listen",
+    "putBack": "{item} står på listen igen",
+    "deleted": "{item} er fjernet fra listen.",
+    "undo": "Fortryd"
+  },
+  "wallNames": {
+    "hubScreen": "Browseren på selve Home Screens",
+    "someBrowser": "En browser",
+    "browserOn": "{browser} på {device}",
+    "justDevice": "En browser på {device}",
+    "device": {
+      "iphone": "en iPhone",
+      "ipad": "en iPad",
+      "androidPhone": "en Android-telefon",
+      "androidTablet": "en Android-tablet",
+      "mac": "en Mac",
+      "windows": "en Windows-pc",
+      "chromebook": "en Chromebook",
+      "linux": "en Linux-computer"
+    }
+  },
+  "hubReach": {
+    "lostSince": "Kan ikke nå Home Screens siden kl. {time}"
   }
 }

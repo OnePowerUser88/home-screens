@@ -4,6 +4,8 @@ import type {
   SettingsRoute,
   TabbedPageId,
 } from '@/lib/settings-route';
+import { WEATHER_PROVIDER_IDS } from '@/lib/weather-providers';
+import { weatherProviderName } from '@/lib/weather-provider-names';
 
 /**
  * One searchable field on a `Defaults → X` page. `fieldId` matches the
@@ -144,6 +146,7 @@ export const SETTINGS_FIELD_INDEX: SettingsFieldEntry[] = [
   { pageId: 'screen', fieldId: 'display.canvasResolution', labelKey: 'common.resolution', panel: 'appearance', visibleWhen: singleDisplayOnly },
   { pageId: 'screen', fieldId: 'display.canvasFlip', labelKey: 'settings.defaultDisplayPage.canvas.flipLabel', panel: 'appearance', visibleWhen: singleDisplayOnly, keywordKeys: ['settings.defaultDisplayPage.canvas.flipHelp'] },
   { pageId: 'screen', fieldId: 'display.touchAlignment', labelKey: 'settings.touchAlignment.label', panel: 'appearance', visibleWhen: singleDisplayOnly, keywordKeys: ['settings.touchAlignment.help'] },
+  { pageId: 'screen', fieldId: 'display.touchAll', labelKey: 'settings.touchAll.title', panel: 'appearance', keywordKeys: ['settings.touchAll.help', 'settings.touchAll.allOn', 'settings.touchAll.allOff'] },
   { pageId: 'screen', fieldId: 'display.rotateAutomatically', labelKey: 'settings.defaultDisplayPage.fields.rotateLabel', panel: 'appearance', keywordKeys: ['settings.defaultDisplayPage.fields.rotateToggle', 'settings.defaultDisplayPage.fields.rotateHelp'] },
   { pageId: 'screen', fieldId: 'display.rotationInterval', labelKey: 'settings.defaultDisplayPage.fields.rotationIntervalLabel', panel: 'appearance', visibleWhen: rotationOn, keywordKeys: ['settings.defaultDisplayPage.fields.rotationIntervalHelp'] },
   { pageId: 'screen', fieldId: 'display.pauseEnabled', labelKey: 'settings.defaultDisplayPage.fields.pauseEnabledLabel', panel: 'appearance', visibleWhen: hasDots, keywordKeys: ['settings.defaultDisplayPage.fields.pauseEnabledHelp'] },
@@ -185,6 +188,7 @@ export const SETTINGS_FIELD_INDEX: SettingsFieldEntry[] = [
   { pageId: 'screen', fieldId: 'alerts.defaultDuration', labelKey: 'settings.alertFormFields.defaultDurationLabel', panel: 'alerts', keywordKeys: ['settings.alertFormFields.defaultDurationHelp'] },
   { pageId: 'screen', fieldId: 'alerts.scale', labelKey: 'settings.alertFormFields.alertSizeLabel', panel: 'alerts' },
 
+  { pageId: 'location', fieldId: 'location.query', labelKey: 'settings.locationPage.queryLabel' },
   { pageId: 'location', fieldId: 'location.timezone', labelKey: 'settings.locationPage.timezoneLabel', keywordKeys: ['settings.locationPage.timezoneHelp', 'settings.locationPage.timezoneSearchWords'] },
   { pageId: 'location', fieldId: 'location.latitude', labelKey: 'settings.locationPage.latitudeLabel' },
   { pageId: 'location', fieldId: 'location.longitude', labelKey: 'settings.locationPage.longitudeLabel' },
@@ -194,24 +198,30 @@ export const SETTINGS_FIELD_INDEX: SettingsFieldEntry[] = [
 
   { pageId: 'weather', fieldId: 'weather.units', labelKey: 'settings.weatherPage.unitsLabel', keywordKeys: ['settings.weatherPage.imperialOption', 'settings.weatherPage.metricOption'], keywords: ['celsius', 'fahrenheit'] },
   { pageId: 'weather', fieldId: 'weather.radarServer', labelKey: 'settings.weatherPage.radar.heading' },
-  { pageId: 'weather', fieldId: 'weather.provider.open-meteo', label: 'Open-Meteo' },
-  { pageId: 'weather', fieldId: 'weather.provider.weatherapi', label: 'WeatherAPI.com' },
-  { pageId: 'weather', fieldId: 'weather.provider.openweathermap', label: 'OpenWeatherMap' },
-  { pageId: 'weather', fieldId: 'weather.provider.pirateweather', label: 'Pirate Weather' },
-  { pageId: 'weather', fieldId: 'weather.provider.noaa', label: 'NOAA / NWS' },
-  { pageId: 'weather', fieldId: 'weather.provider.yr', label: 'Yr.no / MET Norway' },
-  { pageId: 'weather', fieldId: 'weather.provider.smhi', label: 'SMHI' },
-  { pageId: 'weather', fieldId: 'weather.provider.metoffice', label: 'UK Met Office' },
-  { pageId: 'weather', fieldId: 'weather.provider.envcanada', label: 'Environment Canada' },
+  // One row per weather source, named as its card names it.
+  ...WEATHER_PROVIDER_IDS.map((id): SettingsFieldEntry => (
+    { pageId: 'weather', fieldId: `weather.provider.${id}`, label: weatherProviderName(id) }
+  )),
 
+  { pageId: 'calendar', fieldId: 'calendar.personSources', labelKey: 'settings.calendarPage.people.heading', keywordKeys: ['settings.calendarPage.people.help'] },
   { pageId: 'calendar', fieldId: 'calendar.holidayCountry', labelKey: 'settings.calendarPage.holidays.heading' },
   { pageId: 'calendar', fieldId: 'calendar.daysAhead', labelKey: 'settings.calendarPage.shared.daysAheadLabel' },
   { pageId: 'calendar', fieldId: 'calendar.hideDeclined', labelKey: 'settings.calendarPage.google.hideDeclinedLabel' },
+  // The rows under it (which calendars, where new events go, usual length,
+  // the walls' switch) only show while it is on, so searches for them land here.
+  { pageId: 'calendar', fieldId: 'calendar.eventEntry', labelKey: 'settings.calendarPage.adding.switch', keywordKeys: ['settings.calendarPage.adding.heading', 'settings.calendarPage.adding.wallSwitch', 'settings.calendarPage.adding.defaultLabel', 'settings.calendarPage.adding.lengthLabel'], keywords: ['add event', 'new event', 'edit event', 'change event', 'remove event', 'write', 'wall', 'repeat'] },
+  { pageId: 'calendar', fieldId: 'calendar.calendarOverrides', labelKey: 'settings.calendarPage.appearance.searchLabel', keywordKeys: ['settings.calendarPage.google.heading', 'settings.calendarPage.icloud.heading'], keywords: ['rename', 'rename calendar', 'recolor', 'recolour', 'color', 'colour', 'calendar name', 'calendar color', 'calendar colour'] },
+  { pageId: 'calendar', fieldId: 'calendar.calendarOrder', labelKey: 'settings.calendarPage.ordering.heading', keywordKeys: ['settings.calendarPage.ordering.help'], keywords: ['order', 'priority', 'rank', 'busy day', 'drop off'] },
+  { pageId: 'calendar', fieldId: 'calendar.swatches', labelKey: 'settings.calendarPage.swatches.heading', keywordKeys: ['settings.calendarPage.swatches.help', 'settings.calendarPage.swatches.wallHint'], keywords: ['palette', 'colour', 'color', 'swatches', 'hide', 'hidden', 'hide calendar', 'missing calendar', 'color key', 'colour key'] },
 
   { pageId: 'family', fieldId: 'family.grabLimit', labelKey: 'settings.familyPage.chores.grabLimitLabel', keywordKeys: ['settings.familyPage.chores.heading', 'settings.familyPage.chores.description'], keywords: ['bonus', 'grab', 'grab limit', 'up for grabs', 'chores', 'chore settings', 'extra tickets', 'at once'] },
   { pageId: 'family', fieldId: 'family.grabHold', labelKey: 'settings.familyPage.chores.grabHoldLabel', keywordKeys: ['settings.familyPage.chores.heading', 'settings.familyPage.chores.description'], keywords: ['bonus', 'grab', 'up for grabs', 'chores', 'chore settings', 'bedtime', 'extra tickets', 'comes back'] },
+  { pageId: 'family', fieldId: 'family.grownUpCode', labelKey: 'settings.familyPage.grownUp.heading', keywordKeys: ['settings.familyPage.grownUp.description'], keywords: ['pin', 'code', 'parent', 'lock', 'kids', 'child lock', 'parental'] },
+  { pageId: 'family', fieldId: 'family.grownUpJobs', labelKey: 'settings.familyPage.grownUp.jobsLabel', keywordKeys: ['settings.familyPage.grownUp.heading'], keywords: ['pin', 'redeem', 'rewards', 'untick', 'todoist', 'lock'] },
+  { pageId: 'family', fieldId: 'family.grownUpUnlock', labelKey: 'settings.familyPage.grownUp.unlockLabel', keywordKeys: ['settings.familyPage.grownUp.heading'], keywords: ['pin', 'unlocked', 'minutes'] },
 
   { pageId: 'meals', fieldId: 'meals.planSource', labelKey: 'settings.mealsPage.planSource.heading', keywordKeys: ['settings.mealsPage.planSource.description'], keywords: ['mealie', 'recipes', 'meal plan'] },
+  { pageId: 'meals', fieldId: 'meals.groceryExtrasList', labelKey: 'settings.mealsPage.groceryExtras.heading', keywordKeys: ['settings.mealsPage.groceryExtras.description'], keywords: ['grocery', 'shopping', 'shopping list', 'groceries', 'add on the wall'] },
   { pageId: 'meals', fieldId: 'meals.enabledSlots', labelKey: 'settings.mealsPage.slots.heading' },
   { pageId: 'meals', fieldId: 'meals.weekStartDay', labelKey: 'settings.mealsPage.weekStart.heading', keywordKeys: ['settings.mealsPage.weekStart.heading'] },
   { pageId: 'meals', fieldId: 'meals.timeFormat', labelKey: 'settings.mealsPage.timeFormat.heading', keywordKeys: ['settings.mealsPage.timeFormat.description', 'settings.mealsPage.timeFormat.twelveHourLabel', 'settings.mealsPage.timeFormat.twentyFourHourLabel'], keywords: ['clock'] },
@@ -241,7 +251,24 @@ export const SETTINGS_FIELD_INDEX: SettingsFieldEntry[] = [
   { pageId: 'data', fieldId: 'data.fullBackupRestore', labelKey: 'settings.dataPage.fullBackup.restoreButton' },
   { pageId: 'data', fieldId: 'data.fullBackupIncludeCredentials', labelKey: 'settings.dataPage.fullBackup.includeCredentialsLabel', keywordKeys: ['settings.dataPage.fullBackup.includeCredentialsHelp'] },
   { pageId: 'data', fieldId: 'data.fullBackupProtectCredentials', labelKey: 'settings.dataPage.fullBackup.protectLabel' },
-  { pageId: 'data', fieldId: 'data.configBackups', labelKey: 'settings.dataPage.configBackups.heading' },
+  // Everything else in the block shows only once it is switched on, right
+  // below the switch, so the switch carries their words.
+  {
+    pageId: 'data',
+    fieldId: 'data.autoBackupEnabled',
+    labelKey: 'settings.dataPage.autoBackup.toggleLabel',
+    keywordKeys: [
+      'settings.dataPage.autoBackup.heading',
+      'settings.dataPage.autoBackup.keepLabel',
+      'settings.dataPage.autoBackup.offsite.heading',
+      'settings.dataPage.autoBackup.folder.name',
+      'settings.dataPage.autoBackup.folder.kindShare',
+      'settings.dataPage.autoBackup.link.name',
+      'settings.dataPage.autoBackup.copies.heading',
+    ],
+    keywords: ['WebDAV', 'Nextcloud', 'Synology', 'NAS', 'SMB', 'Samba', 'Windows share', 'UniFi', 'UNAS', 'TrueNAS', 'QNAP'],
+  },
+  { pageId: 'data', fieldId: 'data.configBackups', labelKey: 'settings.dataPage.groups.update.title', keywordKeys: ['settings.dataPage.configBackups.heading'] },
   { pageId: 'data', fieldId: 'data.backupReminderEnabled', labelKey: 'settings.dataPage.backupReminder.enableLabel' },
   { pageId: 'data', fieldId: 'data.backupReminderInterval', labelKey: 'settings.dataPage.backupReminder.remindAfterLabel' },
 

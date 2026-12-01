@@ -1,13 +1,16 @@
 'use client';
 
+import { useMemo } from 'react';
 import type { FamilyGroup, FamilyMember } from '@/types/family';
 
 import type { ChoreChartConfig, ChoreDefinition } from '@/types/config';
 import type { ResolvedAssignment, MemberStats } from '../types';
-import { completionKey, choreAppliesToday, isChoreSkipped, parseISO, resolveAssignee } from '../types';
+import type { BonusItem } from '@/lib/chore-bonus';
+import { BonusRows } from '../BonusRows';
+import { completionKey, choreAppliesToday, isChoreSkipped, resolveAssignee } from '../types';
 import { choreIconSize, choreTapSize, partitionMembers } from '../layout';
 import { CHORE_ROW_ATTR, FitRows } from '../FitRows';
-import { TEXT_OPACITY, DIVIDER, ink } from '@/lib/constants';
+import { DIVIDER, ink, NO_VALUE, TEXT_OPACITY } from '@/lib/constants';
 import { useTranslate } from '@/i18n';
 import ChoreIcon from '../ChoreIcon';
 import { TapCheckbox } from '../../shared/TapCheckbox';
@@ -15,7 +18,9 @@ import { wallRowPress } from '../../shared/wallPress';
 import { usePressedKey } from '../../shared/usePressedKey';
 import { useHoldToUncheck } from '@/hooks/useHoldToUncheck';
 import { HoldHint, HoldProgress, TicketValue, showsTicketValue } from '../ChoreRowExtras';
-import { memberInitials } from '@/lib/family-avatar';
+import { getUniqueInitials, memberInitials, memberInk } from '@/lib/family-avatar';
+import { MemberBadge } from '../../shared/MemberBadge';
+import { localDateFromIso } from '@/lib/iso-date';
 
 interface CompactViewProps {
   config: ChoreChartConfig;
@@ -29,6 +34,8 @@ interface CompactViewProps {
     toggleComplete: (choreId: string, memberId: string) => Promise<unknown>;
     /** The hub's calendar day. */
     today: string;
+    /** Today's bonus chores; they follow the grid and never count. */
+    todayBonus?: BonusItem[];
   };
   /** Measured box width in px (0 until measured). */
   width: number;
@@ -47,13 +54,15 @@ const MAX_COLUMNS_SHARE = 0.45;
 
 export function CompactView({ config, data, width, fontSize }: CompactViewProps) {
   const { members, chores, completionSet, memberStats, toggleComplete, today } = data;
-  const dayOfWeek = parseISO(today).getDay();
+  const dayOfWeek = localDateFromIso(today).getDay();
   const allowTouch = config.allowDisplayComplete;
   const t = useTranslate('modules');
   const [pressedKey, press] = usePressedKey();
   // Ticking is one tap; un-ticking takes a press and hold, the same gesture
   // the kid tablet asks for.
   const hold = useHoldToUncheck();
+  // A column's head has no name beside it, so two people never share a letter.
+  const initials = useMemo(() => getUniqueInitials(members), [members]);
   // Tappable boxes are fixed-size touch targets; read-only glyphs scale with the text.
   const columnWidth: string | number = allowTouch ? touchColumnPx(fontSize) : `${COLUMN_EM}em`;
 
@@ -121,7 +130,9 @@ export function CompactView({ config, data, width, fontSize }: CompactViewProps)
         <div className="flex-1" />
         {!aggregate && active.map((m) => (
           <span key={m.id} title={m.name} className="flex items-center justify-center" style={{ width: columnWidth }}>
-            {m.emoji ? <ChoreIcon value={m.emoji} size={16} color={m.color} fallback={<span style={{ color: m.color }}>{memberInitials(m.name)}</span>} /> : <span style={{ color: m.color }}>{memberInitials(m.name)}</span>}
+            <MemberBadge initials={initials.get(m.id) ?? memberInitials(m.name)} color={m.color} fontSize="0.62em" size="1.7em">
+              {m.emoji ? <ChoreIcon value={m.emoji} size={Math.round(fontSize * 0.62)} color={memberInk(m.color)} bare fallback={initials.get(m.id) ?? memberInitials(m.name)} /> : undefined}
+            </MemberBadge>
           </span>
         ))}
       </div>
@@ -188,6 +199,8 @@ export function CompactView({ config, data, width, fontSize }: CompactViewProps)
             </div>
           );
         })}
+        {/* Bonus chores have no column to sit in: they follow the grid. */}
+        <BonusRows config={config} items={data.todayBonus ?? []} members={members} today={today} fontSize={fontSize} toggleComplete={toggleComplete} variant="plain" />
       </FitRows>
 
       {/* Summary row */}
@@ -201,7 +214,7 @@ export function CompactView({ config, data, width, fontSize }: CompactViewProps)
             const stats = memberStats.get(m.id);
             return (
               <span key={m.id} style={{ width: allowTouch ? touchColumnPx(fontSize) : `${COLUMN_EM / 0.7}em`, textAlign: 'center', fontSize: '0.95em', fontVariantNumeric: 'tabular-nums' }}>
-                {stats ? `${stats.completed}/${stats.total}` : '—'}
+                {stats ? `${stats.completed}/${stats.total}` : NO_VALUE}
               </span>
             );
           })}

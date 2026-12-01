@@ -2,7 +2,7 @@
 
 import type { FamilyMember } from '@/types/family';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import { ArrowLeft, Ticket } from 'lucide-react';
 
 import type { RewardRedemption } from '@/lib/reward-data';
@@ -13,12 +13,18 @@ import { getDensityMultiplier } from '@/lib/fullscreen-themes';
 import { useTranslate } from '@/i18n';
 import FamilyEmptyState from '@/components/modules/FamilyEmptyState';
 import { useElementBox } from '@/hooks/useElementBox';
+import { useRealClock } from '@/hooks/useTZClock';
 import FitList from './FitList';
+import { useAutoClose } from '../shared/useAutoClose';
+import { WallButton } from '../shared/WallButton';
+import { BROWSE_HOLD_ATTR } from '@/components/display/useTapRotationHold';
 import { splitGroupsAt } from './rewards/historyLayout';
 import { memberInitials, memberInk } from '@/lib/family-avatar';
 
 /** `days` groups the feed by how long ago, `totals` leads with sums, `spotlight` with the newest. */
 export type RewardHistoryVariant = 'days' | 'totals' | 'spotlight';
+
+const NO_BACK = () => {};
 
 interface RewardHistoryViewProps {
   variant: RewardHistoryVariant;
@@ -39,16 +45,6 @@ interface RewardHistoryViewProps {
   timezone?: string;
 }
 
-/** The "how long ago" column and the day groups both go stale on a quiet wall. */
-function useMinuteClock(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
-
 export function RewardHistoryView({
   variant,
   members,
@@ -64,7 +60,8 @@ export function RewardHistoryView({
 }: RewardHistoryViewProps) {
   const t = useTranslate('modules');
   const tCore = useTranslate('core');
-  const now = useMinuteClock();
+  // The "how long ago" column and the day groups both go stale on a quiet wall.
+  const now = useRealClock();
 
   const tt = k * typoMul;
   const d = getDensityMultiplier(density);
@@ -77,18 +74,7 @@ export function RewardHistoryView({
   const [bodyRef, bodyBox] = useElementBox();
 
   // Opened from the wall: go back on its own once nobody is touching it.
-  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const resetIdleTimer = useCallback(() => {
-    if (!idleTimeoutMs || !onBack) return;
-    if (idleTimerRef.current !== null) clearTimeout(idleTimerRef.current);
-    idleTimerRef.current = setTimeout(onBack, idleTimeoutMs);
-  }, [idleTimeoutMs, onBack]);
-  useEffect(() => {
-    resetIdleTimer();
-    return () => {
-      if (idleTimerRef.current !== null) clearTimeout(idleTimerRef.current);
-    };
-  }, [resetIdleTimer]);
+  const resetIdleTimer = useAutoClose(onBack ?? NO_BACK, idleTimeoutMs ?? 0, { paused: !onBack || !idleTimeoutMs });
 
   const avatar = (redemption: RewardRedemption, size: number) => {
     const member = memberMap.get(redemption.memberId);
@@ -344,6 +330,7 @@ export function RewardHistoryView({
     <div
       data-testid="fcc-history"
       data-variant={variant}
+      {...BROWSE_HOLD_ATTR}
       onPointerDown={resetIdleTimer}
       style={{
         height: '100%',
@@ -368,7 +355,7 @@ export function RewardHistoryView({
           </div>
         </div>
         {onBack && (
-          <button
+          <WallButton
             data-testid="fcc-history-back"
             onClick={onBack}
             style={{
@@ -393,7 +380,7 @@ export function RewardHistoryView({
           >
             <ArrowLeft size={22 * k} strokeWidth={2.5} aria-hidden="true" />
             {backLabel}
-          </button>
+          </WallButton>
         )}
       </div>
 

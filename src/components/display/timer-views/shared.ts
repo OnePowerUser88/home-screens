@@ -29,7 +29,6 @@ export interface TimerViewProps {
   /** Remaining fraction of the current step, clamped 0..1. */
   fraction: number;
   nudge: boolean;
-  paused: boolean;
   /** Localized session title (routine name, or "N minute timer"). */
   title: string;
   s: number;
@@ -46,8 +45,13 @@ export function formatQuickName(
   t: TimerTranslate,
   keyPrefix: 'timer' | 'timers',
 ): string {
-  if (durationSec < 60) return t(`${keyPrefix}.quickNameSeconds`, { seconds: durationSec });
-  if (durationSec % 60 === 0) return t(`${keyPrefix}.quickName`, { minutes: durationSec / 60 });
+  // `count` picks the plural form: "1 seconde" and "30 seconden" in Dutch,
+  // "1 Minute" and "5 Minuten" in German.
+  if (durationSec < 60) return t(`${keyPrefix}.quickNameSeconds`, { count: durationSec, seconds: durationSec });
+  if (durationSec % 60 === 0) {
+    const minutes = durationSec / 60;
+    return t(`${keyPrefix}.quickName`, { count: minutes, minutes });
+  }
   return t(`${keyPrefix}.quickNameClock`, { time: formatRemaining(durationSec * 1000) });
 }
 
@@ -89,7 +93,7 @@ export function stepWindow(
   };
 }
 
-/** Shared "Paused" / "Done!" pill used by every view. */
+/** The "Done!" pill every view shows on a step waiting for its tap. */
 export const pillStyle = (s: number, color: string, bg: string): CSSProperties => ({
   display: 'inline-flex',
   alignItems: 'center',

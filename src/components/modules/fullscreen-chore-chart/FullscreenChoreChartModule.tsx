@@ -22,8 +22,9 @@ import MemberStrip from './MemberStrip';
 import MemberBand, { memberHeaderHeight } from './MemberBand';
 import BonusBand, { BonusMoreSheet, GrabbedSheet, GrabPickerSheet } from './BonusBand';
 import { atGrabLimit, type BonusItem } from '@/lib/chore-bonus';
-import { parseISO } from '@/lib/chore-assignments';
-import type { ChoreWriteOutcome } from '@/components/modules/chore-chart/useChoreData';
+import { localDateFromIso } from '@/lib/iso-date';
+import { CHORE_STORE_IDLE_MS } from '@/lib/chore-constants';
+import { useChoreWriteAlert } from '@/components/modules/chore-chart/useChoreWriteAlert';
 import type { MemberStats } from '@/components/modules/chore-chart/types';
 import FitList from './FitList';
 import { Star } from 'lucide-react';
@@ -33,18 +34,22 @@ import { RewardsStoreView } from './RewardsStoreView';
 import DayCompleteOverlay, { type DayCompleteEvent } from './DayCompleteOverlay';
 import { detectDayComplete } from '@/lib/chore-celebration';
 import { rememberCelebrated, wasCelebratedToday } from '@/lib/celebrated-today';
-import { resolveSavingsGoal } from '@/lib/reward-rules';
+import { resolveSavingsGoal, storeMembers } from '@/lib/reward-rules';
+import { WallButton } from '@/components/modules/shared/WallButton';
+import { ModuleLoadingState, ModuleNotUpdatingState } from '../ModuleStates';
+import { fullscreenStateStyle } from '../shared/FullscreenStateShell';
 
 const EMPTY_GOALS: Record<string, string> = {};
 import type { RewardDefinition } from '@/lib/reward-data';
 import { RewardHistoryView, type RewardHistoryVariant } from './RewardHistoryView';
-import { type ChoreRow, buildChoreRows, getUniqueInitials } from '@/lib/chore-rows';
+import { type ChoreRow, buildChoreRows, mergeChoreRows } from '@/lib/chore-rows';
 import { getOrientation } from '@/lib/orientation';
+import { getUniqueInitials } from '@/lib/family-avatar';
+import { getCurrentTimeOfDay } from '@/components/modules/chore-chart/types';
 import {
   type ToggleParams,
   TOD_ORDER,
   ROW_HEIGHT_FLOOR,
-  getCurrentTimeOfDay,
   buildMemberRows,
   fitRowHeight,
   fitDotSize,
@@ -63,8 +68,6 @@ interface FullscreenChoreChartModuleProps {
   timezone?: string;
 }
 
-/** How long "Esme got it first" stays in the toast strip. */
-const BONUS_ALERT_MS = 5000;
 /**
  * After a tap opens or closes a sheet, a second tap near the same spot is
  * ignored for this long: it belongs to the same double tap, and what is under
@@ -139,7 +142,7 @@ interface Section {
 
 export default function FullscreenChoreChartModule({
   config,
-  style: _style,
+  style,
   fullscreenTheme,
   timezone,
 }: FullscreenChoreChartModuleProps) {
@@ -167,12 +170,7 @@ export default function FullscreenChoreChartModule({
   const [bonusSheet, setBonusSheet] = useState<{ kind: 'pick' | 'grabbed'; choreId: string } | { kind: 'more'; choreIds: string[] } | null>(null);
   // "Esme got it first": a refused tick or grab, said in the toast strip for a
   // few seconds. The wall cannot tell who tapped, so it names who has it.
-  const [bonusAlert, setBonusAlert] = useState<{ text: string; bonus: boolean } | null>(null);
-  useEffect(() => {
-    if (!bonusAlert) return;
-    const id = setTimeout(() => setBonusAlert(null), BONUS_ALERT_MS);
-    return () => clearTimeout(id);
-  }, [bonusAlert]);
+  const { alert: bonusAlert, report: reportWrite } = useChoreWriteAlert(members);
   const closeBonusSheet = useCallback(() => setBonusSheet(null), []);
   const lastPointer = useRef<{ x: number; y: number; at: number } | null>(null);
   const nearTapGuard = useRef<{ x: number; y: number; until: number } | null>(null);
@@ -194,6 +192,10 @@ export default function FullscreenChoreChartModule({
   // an empty star row said nothing).
   const { active: activeMembers, dayOff: dayOffMembers } = useMemo(() => partitionMembers(members, memberStats), [members, memberStats]);
   const chartedMembers = useMemo(() => weekMembers(members, memberStats), [members, memberStats]);
+  // Who the rewards store lists: the chart's people first, then anyone else
+  // holding tickets or with a reward on record; a grown-up with nothing to
+  // spend is left off (`storeMembers`).
+  const storeShoppers = useMemo(() => storeMembers(members, memberStats, allRedemptions), [members, memberStats, allRedemptions]);
   // `tzNow` is a "shifted" Date whose local-time methods reflect the
   // configured IANA timezone — used by `getCurrentTimeOfDay` which reads
   // `.getHours()`. `formatDateInTZ` further down takes a real UTC instant
@@ -238,13 +240,15 @@ export default function FullscreenChoreChartModule({
     }
   }, [recentRedemptions, members, t]);
 
-  // ── Rewards Store view switching ──
+  // ── Rewards store view switching ──
   const [showRewardsOverride, setShowRewardsOverride] = useState(false);
 
   const effectiveView = showRewardsOverride ? 'rewards-store' : (config.view ?? 'chores');
   // The store's own History pill: the totals view, opened in place.
   const [showStoreHistory, setShowStoreHistory] = useState(false);
   const closeStoreHistory = useCallback(() => setShowStoreHistory(false), []);
+  const openStoreHistory = useCallback(() => setShowStoreHistory(true), []);
+  const closeRewardsOverride = useCallback(() => setShowRewardsOverride(false), []);
   const historyVariant: RewardHistoryVariant | null = effectiveView === 'rewards-store'
     ? (showStoreHistory ? 'totals' : null)
     : HISTORY_VARIANTS[effectiveView] ?? null;
@@ -273,43 +277,23 @@ export default function FullscreenChoreChartModule({
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Words for a write the hub refused: who has it, when that is known. Only
-  // a bonus refusal gets bonus words; anything else (a regular chore, a lost
-  // connection) is a plain "didn't save".
-  const refusalText = useCallback((outcome: ChoreWriteOutcome) => {
-    if (outcome.ok) return null;
-    if (!outcome.refusal) return t('fullscreen-chore-chart.saveFailed');
-    const name = members.find((m) => m.id === outcome.memberId)?.name;
-    if (outcome.refusal === 'grabbed' && name) return t('chore-chart.bonus.refused.grabbed', { name });
-    if (outcome.refusal === 'taken' && name) return t('chore-chart.bonus.refused.taken', { name });
-    return t('chore-chart.bonus.refused.other');
-  }, [members, t]);
-
-  const refusalAlert = useCallback((outcome: ChoreWriteOutcome) => {
-    const text = refusalText(outcome);
-    return text ? { text, bonus: !outcome.ok && !!outcome.refusal } : null;
-  }, [refusalText]);
-
   // The toast (with its Undo) only goes up once the hub has taken the tick:
   // a refused tick says who has the chore instead.
   const handleToggle = useCallback(async ({ choreId, memberId, choreName, memberName, memberColor, wasCompleted }: ToggleParams) => {
     const outcome = await toggleComplete(choreId, memberId);
-    if (!outcome.ok) {
-      setBonusAlert(refusalAlert(outcome));
-      return;
-    }
     // A try that went through clears an earlier "didn't save".
-    setBonusAlert(null);
+    reportWrite(outcome);
+    if (!outcome.ok) return;
     // Nothing changed on the hub: no toast claiming it did.
     if (!outcome.changed) return;
     const id = String(++toastIdRef.current);
     setToasts((prev) => [...prev.slice(-2), { id, choreId, memberId, choreName, memberName, memberColor, wasCompleted: !wasCompleted }]);
-  }, [toggleComplete, refusalAlert]);
+  }, [toggleComplete, reportWrite]);
 
   const handleGrab = useCallback(async (choreId: string, memberId: string, action: 'grab' | 'let-go') => {
     const outcome = await grabChore(choreId, memberId, action);
-    if (!outcome.ok) setBonusAlert(refusalAlert(outcome));
-  }, [grabChore, refusalAlert]);
+    if (!outcome.ok) reportWrite(outcome);
+  }, [grabChore, reportWrite]);
 
   // An Undo that did not go through says so, as a tick does: a kid who
   // thinks it was undone would otherwise keep tickets nobody earned.
@@ -318,15 +302,18 @@ export default function FullscreenChoreChartModule({
     setToasts((prev) => prev.filter((t) => t.id !== toastId));
     if (!toast) return;
     const outcome = await toggleComplete(toast.choreId, toast.memberId);
+    reportWrite(outcome);
     if (outcome.ok) {
-      setBonusAlert(null);
+      // Say what the Undo did, in a whole sentence and with no Undo of its own,
+      // so a child who tapped it by mistake can see whose chore it was.
+      const message = t(toast.wasCompleted ? 'fullscreen-chore-chart.undone.notDone' : 'fullscreen-chore-chart.undone.doneAgain', { chore: toast.choreName, member: toast.memberName });
+      setToasts((prev) => [...prev.slice(-2), { ...toast, id: String(++toastIdRef.current), choreId: '', message }]);
       return;
     }
-    setBonusAlert(refusalAlert(outcome));
     // The toast comes back with its Undo, so "try again" has something to tap:
     // a finished bonus tile cannot be tapped to undo.
     if (!outcome.refusal) setToasts((prev) => [...prev.slice(-2), { ...toast, id: String(++toastIdRef.current) }]);
-  }, [toggleComplete, refusalAlert]);
+  }, [toggleComplete, reportWrite, t]);
 
   // Build chore rows grouped by time-of-day; dots keep household order.
   const memberOrder = useMemo(() => new Map(members.map((m, i) => [m.id, i])), [members]);
@@ -347,7 +334,7 @@ export default function FullscreenChoreChartModule({
   // Wednesday's list.
   // Blank until the hub has said which day it is: the server's first paint
   // and a screen on another clock would otherwise name different days.
-  const headerDate = parseISO(today);
+  const headerDate = localDateFromIso(today);
   const dayName = todayKnown ? formatDateInTZ(headerDate, undefined, { weekday: 'long' }, locale) : '\u00a0';
   const dateStr = todayKnown ? formatDateInTZ(headerDate, undefined, { month: 'long', day: 'numeric', year: 'numeric' }, locale) : '\u00a0';
 
@@ -424,11 +411,7 @@ export default function FullscreenChoreChartModule({
   // If showTimeOfDay is off, merge all groups into a single list
   const mergedGroups = useMemo(() => {
     if (config.showTimeOfDay) return choreGroups;
-    const all: ChoreRow[] = [];
-    for (const tod of TOD_ORDER) {
-      const rows = choreGroups.get(tod);
-      if (rows) all.push(...rows);
-    }
+    const all = mergeChoreRows(choreGroups);
     const merged = new Map<ChoreTimeOfDay, ChoreRow[]>();
     if (all.length > 0) merged.set('anytime', all);
     return merged;
@@ -806,7 +789,7 @@ export default function FullscreenChoreChartModule({
   );
 
   const rewardsButton = config.showRewardsButton && (
-    <button
+    <WallButton
       onClick={() => setShowRewardsOverride(true)}
       style={{
         display: 'inline-flex',
@@ -827,21 +810,25 @@ export default function FullscreenChoreChartModule({
       }}
     >
       <Star size={22 * tc} fill="currentColor" /> {t('fullscreen-chore-chart.rewardsButton')}
-    </button>
+    </WallButton>
   );
 
   // "No chores today" is a day off. A household with no members or no chores
   // at all is a fresh install, and that needs to say where chores come from,
   // at a size that reads across the room.
-  const emptyState = isPending ? (
-    <div
-      data-testid={error ? 'module-not-updating' : 'fcc-loading'}
-      aria-live="polite"
-      style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--fcc-text-2)', fontSize: 40 * tc, textAlign: 'center', padding: pad }}
-    >
-      {t(error ? 'common.notUpdating' : 'chore-chart.loading')}
+  // Not arrived yet, or could not be read: the shared states every card
+  // shows, at the size every full-screen module draws them.
+  const stateStyle = fullscreenStateStyle(style, theme, dims);
+  const pendingState = (failed: boolean) => (
+    <div style={{ flex: 1, minHeight: 0 }}>
+      {failed ? <ModuleNotUpdatingState style={stateStyle} /> : <ModuleLoadingState style={stateStyle} message={t('chore-chart.loading')} />}
     </div>
-  ) : isUnset ? (
+  );
+  // The store and the history are drawn from the rewards read too, so "not
+  // arrived" and "could not be read" must not read as "nothing here yet".
+  const rewardsPending = isPending || rewardsLoading || !!rewardsError;
+  const rewardsPendingState = pendingState(!!error || !!rewardsError);
+  const emptyState = isPending ? pendingState(!!error) : isUnset ? (
     <div style={{ flex: 1, display: 'flex', color: 'var(--fcc-text)' }}>
       <FamilyEmptyState
         icon={<>&#128203;</>}
@@ -895,17 +882,7 @@ export default function FullscreenChoreChartModule({
       `}</style>
 
       {historyVariant ? (
-        // The history is drawn from the rewards fetch alone, so "not arrived"
-        // and "could not be read" must not read as "nothing redeemed yet".
-        isPending || rewardsLoading || rewardsError ? (
-          <div
-            data-testid={error || rewardsError ? 'module-not-updating' : 'fcc-loading'}
-            aria-live="polite"
-            style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--fcc-text-2)', fontSize: 40 * tc, textAlign: 'center', padding: pad }}
-          >
-            {t(error || rewardsError ? 'common.notUpdating' : 'chore-chart.loading')}
-          </div>
-        ) : (
+        rewardsPending ? rewardsPendingState : (
           <RewardHistoryView
             variant={historyVariant}
             members={members}
@@ -916,16 +893,21 @@ export default function FullscreenChoreChartModule({
             isLandscape={isLandscape}
             onBack={showStoreHistory ? closeStoreHistory : undefined}
             backLabel={t('fullscreen-chore-chart.rewardsStore.title')}
-            idleTimeoutMs={showStoreHistory ? 60_000 : undefined}
+            idleTimeoutMs={showStoreHistory ? CHORE_STORE_IDLE_MS : undefined}
             timezone={timezone}
           />
         )
       ) : effectiveView === 'rewards-store' ? (
-        <RewardsStoreView
-          members={members}
+        // The store is drawn from the family and the rewards: before either has
+        // arrived it would say "no family members yet" or "no rewards".
+        rewardsPending ? rewardsPendingState : <RewardsStoreView
+          members={storeShoppers}
           rewards={rewards}
           balances={rewardBalances}
-          goals={config.showPoints ? goals : EMPTY_GOALS}
+          // The store opened from the chart follows the chart's Show tickets
+          // switch. A wall set to the store has no such switch on screen, so
+          // its goal mark always shows, as it does on the card store.
+          goals={!showRewardsOverride || config.showPoints ? goals : EMPTY_GOALS}
           redemptions={allRedemptions}
           k={k}
           typoMul={typoMul}
@@ -934,10 +916,10 @@ export default function FullscreenChoreChartModule({
           allowTouch={allowTouch}
           accentColor={config.accentColor}
           theme={theme}
-          onBack={showRewardsOverride ? () => setShowRewardsOverride(false) : undefined}
+          onBack={showRewardsOverride ? closeRewardsOverride : undefined}
           onRedeemed={applyRedemption}
-          onShowHistory={() => setShowStoreHistory(true)}
-          idleTimeoutMs={showRewardsOverride ? 60_000 : undefined}
+          onShowHistory={openStoreHistory}
+          idleTimeoutMs={showRewardsOverride ? CHORE_STORE_IDLE_MS : undefined}
         />
       ) : isLandscape ? (
         <>
@@ -1055,9 +1037,11 @@ export default function FullscreenChoreChartModule({
         />
       )}
 
-      {/* Touch completion toasts — always rendered */}
-      {/* With a sheet open the toasts go to the top, clear of its Cancel. */}
-      {allowTouch && <ChoreToast toasts={toasts} onDismiss={dismissToast} onUndo={(id) => void handleUndo(id)} notice={overspentMessage} alert={bonusAlert} scale={tc} bottom={footer ? 96 * k : 20 * k} top={bonusSheet ? 20 * k : undefined} />}
+      {/* Always drawn: a look-only wall still says who redeemed what on a phone.
+          Only a tick made here has an Undo, and only a touch wall makes one. */}
+      {/* At the top, over the header: the bottom holds the evening's chore
+          rows (and a sheet's Cancel), which a toast must never cover. */}
+      <ChoreToast toasts={toasts} onDismiss={dismissToast} onUndo={allowTouch ? (id) => void handleUndo(id) : undefined} notice={overspentMessage} alert={bonusAlert} scale={tc} top={20 * k} />
     </div>
   );
 }

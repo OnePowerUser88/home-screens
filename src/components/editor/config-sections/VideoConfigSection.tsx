@@ -1,8 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { editorFetch } from '@/lib/editor-fetch';
-import { invalidateLibraryReads } from '@/lib/library-client';
+import { isSessionExpired } from '@/lib/editor-fetch';
+import { uploadLibraryFiles, uploadFailureText } from '@/lib/library-client';
+import { LIBRARY_PICKER_ACCEPT } from '@/lib/media-formats';
 import { useModuleConfig } from '@/hooks/useModuleConfig';
 import LabeledInput from '@/components/ui/LabeledInput';
 import LabeledSelect from '@/components/ui/LabeledSelect';
@@ -14,6 +15,8 @@ import { parseYouTubeVideoId } from '@/lib/youtube';
 import { detectICloudSource } from '@/lib/icloud-parse';
 import { useTranslate } from '@/i18n';
 import type { ModuleInstance } from '@/types/config';
+import { useObjectFitOptions } from './option-hooks';
+import FieldHint from '@/components/ui/FieldHint';
 
 /** Pull the `file` param back out of a serve URL (upload responses return URLs). */
 function fileParamOf(url: string): string | null {
@@ -26,11 +29,8 @@ function fileParamOf(url: string): string | null {
 
 export function VideoConfigSection({ mod, screenId }: { mod: ModuleInstance; screenId: string }) {
   const t = useTranslate('editor');
-  const OBJECT_FIT_OPTIONS = [
-    { value: 'cover', label: t('common.objectFitCover') },
-    { value: 'contain', label: t('common.objectFitContain') },
-    { value: 'fill', label: t('common.objectFitFill') },
-  ] as const;
+  const tCore = useTranslate('core');
+  const OBJECT_FIT_OPTIONS = useObjectFitOptions();
 
   const { config: c, set } = useModuleConfig<{
     source?: string; file?: string; url?: string; objectFit?: string;
@@ -69,22 +69,22 @@ export function VideoConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
     if (!picked) return;
     setUploading(true);
     setUploadError(null);
-    const formData = new FormData();
-    formData.append('file', picked);
     try {
-      const res = await editorFetch('/api/backgrounds', { method: 'POST', body: formData, timeoutMs: null });
-      const data = await res.json();
-      if (res.ok && data.path) {
-        // The module preview's point lookup for this file may be cached as
-        // missing from before the upload — clear it so the poster shows now.
-        invalidateLibraryReads();
-        const uploaded = fileParamOf(data.path);
-        if (uploaded) set({ file: uploaded });
+      // The shared upload forgets the cached library reads, so the module
+      // preview's lookup for this file (cached as missing) is asked again.
+      const { uploaded, unplayable, errors: [error] } = await uploadLibraryFiles([picked], '');
+      const file = uploaded[0] ? fileParamOf(uploaded[0]) : null;
+      if (file) {
+        set({ file });
+      } else if (unplayable.length > 0) {
+        // It would upload fine and then play as a black box on the wall.
+        setUploadError(t('settings.mediaPage.wontPlay', { name: picked.name }));
       } else {
-        setUploadError(data.error || t('configSections.video.uploadFailed'));
+        setUploadError(error ? uploadFailureText(error, tCore, tCore('errors.uploadFailed')) : tCore('errors.uploadFailed'));
       }
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : t('configSections.video.uploadFailed'));
+      // An expired session is already on its way to the login page.
+      if (!isSessionExpired(err)) setUploadError(tCore('errors.uploadFailed'));
     }
     setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -107,7 +107,7 @@ export function VideoConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
               source === 'file' ? 'bg-hs-hover text-hs-text-primary' : 'text-hs-text-muted hover:text-hs-text-secondary'
             }`}
           >
-            {t('configSections.video.tabLibrary')}
+            {tCore('settingsPages.media')}
           </button>
           <button
             onClick={() => set({ source: 'url' })}
@@ -137,7 +137,7 @@ export function VideoConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
               onSaved={(job) => handleICloudSaved(job.videoFiles ?? [])}
             />
           ) : (
-            <p className="text-[10px] text-hs-text-faint">{t('configSections.video.urlHint')}</p>
+            <FieldHint>{t('configSections.video.urlHint')}</FieldHint>
           )}
         </div>
       ) : (
@@ -155,7 +155,7 @@ export function VideoConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
             <input
               ref={fileInputRef}
               type="file"
-              accept="video/mp4,video/webm,video/quicktime"
+              accept={LIBRARY_PICKER_ACCEPT.video}
               onChange={handleUpload}
               className="hidden"
             />
@@ -168,7 +168,7 @@ export function VideoConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
       )}
 
       {showMovHint && (
-        <p className="text-[10px] text-hs-text-faint">{t('configSections.video.movHint')}</p>
+        <FieldHint>{t('configSections.video.movHint')}</FieldHint>
       )}
 
       <LabeledSelect
@@ -184,7 +184,7 @@ export function VideoConfigSection({ mod, screenId }: { mod: ModuleInstance; scr
         onChange={(v) => set({ muted: !v })}
       />
       {!muted && (
-        <p className="text-[10px] text-hs-text-faint">{t('configSections.video.soundHint')}</p>
+        <FieldHint>{t('configSections.video.soundHint')}</FieldHint>
       )}
 
       <Toggle

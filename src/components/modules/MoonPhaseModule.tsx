@@ -1,9 +1,11 @@
 'use client';
 
+import { useId } from 'react';
 import SunCalc from 'suncalc';
-import { formatTimeInTZ, type ClockFormat } from '@/lib/timezone';
+import { formatTimeOfDay, type TimeOfDayFormat } from '@/lib/timezone';
 import { moonTimesForDay } from '@/lib/moon-times';
 import { moonPhaseKey, type MoonPhaseKey } from '@/lib/weather/moon-phase-name';
+import { moonShadowPath } from '@/lib/weather/moon-shape';
 import { useRealClock } from '@/hooks/useTZClock';
 import type { MoonPhaseConfig, ModuleStyle, TimeFormat } from '@/types/config';
 import ModuleWrapper from './ModuleWrapper';
@@ -52,25 +54,10 @@ function getPhaseName(phase: number, t: TranslateFn): string {
 function MoonVisual({ phase }: { phase: number }) {
   const size = 140;
   const r = size / 2;
-  const isWaxing = phase < 0.5;
-  const illumination = phase <= 0.5 ? phase * 2 : (1 - phase) * 2;
-  const terminatorX = Math.abs(illumination * 2 - 1) * r;
-
-  let shadowPath: string;
-
-  if (isWaxing) {
-    if (illumination <= 0.5) {
-      shadowPath = `M ${r} 0 A ${r} ${r} 0 0 0 ${r} ${size} A ${terminatorX} ${r} 0 0 0 ${r} 0`;
-    } else {
-      shadowPath = `M ${r} 0 A ${r} ${r} 0 0 0 ${r} ${size} A ${terminatorX} ${r} 0 0 1 ${r} 0`;
-    }
-  } else {
-    if (illumination <= 0.5) {
-      shadowPath = `M ${r} 0 A ${r} ${r} 0 0 1 ${r} ${size} A ${terminatorX} ${r} 0 0 1 ${r} 0`;
-    } else {
-      shadowPath = `M ${r} 0 A ${r} ${r} 0 0 1 ${r} ${size} A ${terminatorX} ${r} 0 0 0 ${r} 0`;
-    }
-  }
+  const gradientId = `${useId()}-moon-lit`;
+  // The shared shape: the crescent this draws is the one the weather views
+  // draw, and it matches the lit percentage printed under it.
+  const shadowPath = moonShadowPath(phase, size);
 
   return (
     <svg
@@ -83,13 +70,13 @@ function MoonVisual({ phase }: { phase: number }) {
       }}
     >
       <defs>
-        <radialGradient id="moonLit" cx="40%" cy="35%" r="60%">
+        <radialGradient id={gradientId} cx="40%" cy="35%" r="60%">
           <stop offset="0%" stopColor="#f5f5f0" />
           <stop offset="60%" stopColor="#e5e7eb" />
           <stop offset="100%" stopColor="#c0c4cc" />
         </radialGradient>
       </defs>
-      <circle cx={r} cy={r} r={r} fill="url(#moonLit)" />
+      <circle cx={r} cy={r} r={r} fill={`url(#${gradientId})`} />
       <path d={shadowPath} fill="rgba(0,0,0,0.85)" />
     </svg>
   );
@@ -105,7 +92,7 @@ export default function MoonPhaseModule({ config, style, latitude, longitude, ti
   // The household's 12/24 choice, or its formatting language's own clock.
   // The locale is the real one either way: it used to be pinned to en-US,
   // which printed American times on a German wall.
-  const clock: ClockFormat = { timezone, locale, hour12: householdTimeFormat(timeFormat, locale) === '12h' };
+  const clock: TimeOfDayFormat = { timezone, locale, timeFormat: householdTimeFormat(timeFormat, locale) };
 
   if (latitude == null || longitude == null) {
     return <LocationRequired style={style} locationSettingsHref={locationSettingsHref} />;
@@ -139,7 +126,7 @@ export default function MoonPhaseModule({ config, style, latitude, longitude, ti
             {moonTimes.rise && (
               <MetadataText size="sm">
                 <span style={{ opacity: TEXT_OPACITY.tertiary }}>{t('moon-phase.rise')}</span>{' '}
-                <span className="tabular-nums">{formatTimeInTZ(moonTimes.rise, clock)}</span>
+                <span className="tabular-nums">{formatTimeOfDay(moonTimes.rise, clock)}</span>
               </MetadataText>
             )}
             {moonTimes.rise && moonTimes.set && (
@@ -148,7 +135,7 @@ export default function MoonPhaseModule({ config, style, latitude, longitude, ti
             {moonTimes.set && (
               <MetadataText size="sm">
                 <span style={{ opacity: TEXT_OPACITY.tertiary }}>{t('moon-phase.set')}</span>{' '}
-                <span className="tabular-nums">{formatTimeInTZ(moonTimes.set, clock)}</span>
+                <span className="tabular-nums">{formatTimeOfDay(moonTimes.set, clock)}</span>
               </MetadataText>
             )}
           </div>

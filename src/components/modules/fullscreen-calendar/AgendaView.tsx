@@ -46,6 +46,7 @@ export function AgendaView({ events, timezone, config, scale, today, anchor = to
   const daysAhead = clampAgendaDays(config.agendaDaysAhead);
   const isLandscape = scale.orientation === 'landscape';
   const showDescription = config.agendaShowDescription === true;
+  const showLocation = config.showLocation !== false;
   const { showTodayBg, showTodayMarker } = resolveTodayHighlight(config);
   const weekStartsOn = weekStartsOnFor(config.startDay);
   const emptyDayText = config.emptyDayText?.trim();
@@ -200,7 +201,7 @@ export function AgendaView({ events, timezone, config, scale, today, anchor = to
                   textTransform: 'uppercase',
                   letterSpacing: '0.06em',
                 }}>
-                  {kindLabel ?? t('fullscreen-calendar.allDay')}
+                  {kindLabel ?? t('calendar.allDay')}
                 </div>
                 <div className="flex items-center gap-1.5" style={{
                   fontSize: fontSize * 1.2,
@@ -210,6 +211,20 @@ export function AgendaView({ events, timezone, config, scale, today, anchor = to
                   {glyph ? <span aria-hidden="true"><Glyph value={glyph} /></span> : owner && <EventMarker owner={owner} color={color} size={fontSize * 0.5} tagSize={fontSize * 1.2} />}
                   {ev.title}
                 </div>
+                {/* Where an all-day event is, as the Week list's all-day rows say it. */}
+                {showLocation && ev.location && (
+                  <div style={{
+                    fontSize: fontSize * 0.7,
+                    color: 'var(--cal-text-tertiary)',
+                    marginTop: scale.bu * 0.2,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}>
+                    <MapPin size={fontSize * 0.6} aria-hidden="true" />
+                    {ev.location}
+                  </div>
+                )}
                 {description && (
                   <div style={{
                     fontSize: fontSize * 0.8,
@@ -268,7 +283,7 @@ export function AgendaView({ events, timezone, config, scale, today, anchor = to
                 {glyph ? <span aria-hidden="true" style={{ fontSize: '0.8em' }}><Glyph value={glyph} /></span> : owner && <EventMarker owner={owner} color={color} size={fontSize * 0.55} tagSize={fontSize * 1.35} />}
                 {ev.title}
               </div>
-              {ev.location && (
+              {showLocation && ev.location && (
                 <div style={{
                   fontSize: fontSize * 0.7,
                   color: 'var(--cal-text-tertiary)',
@@ -297,20 +312,24 @@ export function AgendaView({ events, timezone, config, scale, today, anchor = to
                 </div>
               )}
               {ev.sourceName && (
-                <div style={{
-                  fontSize: fontSize * 0.6,
+                // The calendar's name, as large as the time line above so it
+                // reads from across the room, with the calendar's own colour
+                // even on an event that was given another.
+                <div data-agenda-calendar="" style={{
+                  fontSize: fontSize * 0.8,
                   fontWeight: 500,
                   color: 'var(--cal-text-tertiary)',
                   marginTop: scale.bu * 0.3,
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 4,
+                  gap: fontSize * 0.35,
                 }}>
                   <div style={{
-                    width: 6,
-                    height: 6,
+                    width: fontSize * 0.5,
+                    height: fontSize * 0.5,
+                    flexShrink: 0,
                     borderRadius: '50%',
-                    background: color,
+                    background: ev.sourceColor ?? color,
                   }} />
                   {ev.sourceName}
                 </div>

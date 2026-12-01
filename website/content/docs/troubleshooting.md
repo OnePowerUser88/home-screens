@@ -13,19 +13,26 @@ Every answer here starts with what to check in the editor or on the phone, then 
 ## Find your symptom
 
 - [The screen is still black after the first boot](#i-flashed-the-sd-card-but-the-screen-is-still-black-after-5-minutes)
-- [WiFi did not connect on first boot](#wi-fi-did-not-connect-on-first-boot)
+- [Wi-Fi did not connect on first boot](#wi-fi-did-not-connect-on-first-boot)
 - [I cannot find the Pi on my network](#i-cannot-find-my-pi-on-the-network)
 - [The display is blank or shows a faint address](#display-is-blank)
+- [The display says This wall needs to be let in](#the-display-says-this-wall-needs-to-be-let-in)
 - [A module says Needs setup or Location not set](#a-module-says-needs-setup)
-- [Modules are not updating](#modules-not-updating)
+- [Modules are not updating, or a card says Not updating since](#modules-not-updating)
 - [Weather is not loading](#weather-not-loading)
 - [The calendar is not syncing](#calendar-not-syncing)
+- [Settings says Needs attention](#settings-says-needs-attention)
 - [The picture is sideways or upside down](#the-picture-is-sideways-or-upside-down)
 - [The family remote says Waiting for display](#the-remote-says-waiting-for-display)
-- [The display shows a WiFi icon](#display-shows-a-wi-fi-icon-at-the-bottom)
+- [The display shows a Wi-Fi icon](#display-shows-a-wi-fi-icon-at-the-bottom)
+- [The wall says Can't reach Home Screens](#the-wall-says-cant-reach-home-screens)
 - [The mouse cursor is showing on a touchscreen](#cursor-visible-on-touchscreen)
 - [Taps land in the wrong place on a touchscreen](#taps-land-in-the-wrong-place)
+- [A button is missing on a touchscreen](#a-button-is-missing-on-a-touchscreen)
+- [The wall says Too many tries](#the-wall-says-too-many-tries)
 - [An update failed](#upgrade-failed)
+- [The automatic backup did not work](#the-automatic-backup-did-not-work)
+- [A backup won't restore](#a-backup-wont-restore)
 - [I want to add a second display](#i-want-to-add-a-second-display)
 - [How do I update or roll back?](#how-do-i-update-or-roll-back)
 - [Getting a diagnostics bundle](#getting-a-diagnostics-bundle)
@@ -42,13 +49,13 @@ Every answer here starts with what to check in the editor or on the phone, then 
 3. **The card.** Flash it again with a fresh download of the image. A bad write is common with cheap or old cards.
 4. **Wait a little longer.** On a slow card the first boot can take up to 5 minutes. If you saw the rainbow splash and then black, it is probably still working.
 
-### WiFi did not connect on first boot
+### Wi-Fi did not connect on first boot
 
 If you used `wifi.txt` and the Pi never came online:
 
 1. Put the card back in your computer. Is `wifi.txt` still there? Then the Pi could not use it. Check the name first: it must be exactly `wifi.txt`, not `wifi.txt.txt`, which Windows likes to create. Then check the `SSID=` and `PASSWORD=` lines for typos; the password must be at least 8 characters. The Pi tries the file again on every boot, so fix it, put the card back, and boot.
 2. Is `wifi.txt` gone? Then the Pi saved the network and is trying to join it. A wrong password looks like this. Boot with a cable, or write a new `wifi.txt` with the right password; the Pi replaces the saved one.
-3. **Use a cable for now.** Plug in a network cable, boot, and set up WiFi from the editor's **Settings > Network** page.
+3. **Use a cable for now.** Plug in a network cable, boot, and set up Wi-Fi from the editor's **Settings > Network** page.
 
 ### I cannot find my Pi on the network
 
@@ -96,6 +103,18 @@ If a sleeping screen lights up for a moment every few seconds, your monitor is r
 
 ---
 
+## The display says This wall needs to be let in
+
+You have set a password, and Home Screens does not remember this display's browser. Nothing is broken: open the editor, go to **Settings > Displays**, and click **Let in** next to the display that is waiting. It shows its screens within a few seconds.
+
+This happens after a display's browser data is wiped (a re-flashed SD card, a browser reset), when you open the wall in a browser that has never shown it, or when the hub's address changed and the display now reaches it under a different name.
+
+- **Just want to look at the wall on your own computer?** Use **Just looking? Sign in** on that page. Signing in shows the wall without adding a display.
+- **It asks again after every restart.** That browser is not keeping cookies: a private window, a kiosk app set to clear its data, or a Pi with the read-only file system turned on. Either let it keep cookies for the hub's address, or list its network under **Settings > Security > Allowed networks** and turn on **Let displays on these networks in without asking**.
+- **The page says "This browser keeps forgetting it's a wall".** Same cause: turn on cookies for the hub's address and load the page again.
+
+More on who is let in automatically: [Which displays are let in](/docs/networking#which-displays-are-let-in).
+
 ## A module says Needs setup
 
 Some modules cannot show anything until they have one thing from you, and say so in the editor and on the wall.
@@ -103,35 +122,45 @@ Some modules cannot show anything until they have one thing from you, and say so
 - **Location not set** on weather, moon, sunrise, air quality or rain map: open **Settings > Location & language**, type your town or zip code, and click **Look up**. The message links there from the editor. See [Weather](/docs/weather).
 - **Needs setup** on a weather provider card: that provider wants a key. Open the card on **Settings > Weather** and paste one, or leave Open-Meteo as the default; it needs none.
 - **No calendars picked yet** on a calendar module: no calendar is connected. See [Calendars](/docs/calendars).
-- **Add a key** on traffic, Todoist, Immich or OneDrive: the service needs a key on **Settings > API keys**. See [API keys](/docs/calendars#api-keys).
+- **No Todoist key yet** (or the same for another service) on Todoist, Immich or OneDrive, or **Traffic needs a Google Maps or TomTom key** on traffic: the service needs a key on **Settings > API keys**. See [API keys](/docs/calendars#api-keys).
 - **The chore chart or meal planner is empty:** they need people, chores and meals, which are added from the family remote on a phone. See [Chores and rewards](/docs/chores) and [Meals](/docs/meals).
 
 ---
 
 ## Modules not updating
 
+A card that can't get fresh data keeps showing what it last had, so nothing goes blank during an outage, and it says how old that is:
+
+- A weather card that has not updated for an hour says **Not updating since** and the time it last did.
+- A calendar card says **Not updating since** and a time, or names the calendar that stopped, such as "Soccer not updating since 9:14 AM". **Calendar needs to sign in again** means Google wants a new sign-in; see [Google sign-in](#google-sign-in).
+- After a day, the line turns into a brighter tag, so an old outage is hard to miss.
+
+The line goes away by itself as soon as fresh data arrives. If the whole wall says **Can't reach Home Screens**, the hub is the problem, not the card: see [The wall says Can't reach Home Screens](#the-wall-says-cant-reach-home-screens).
+
 **Check in the editor first**
 
 1. **The key.** Modules that pull from a service with a key (Immich, OneDrive, Todoist, traffic) show whether the key is set on **Settings > API keys**. Weather keys are on the provider's card under **Settings > Weather**. Stocks and news need no key.
 2. **The refresh interval.** Every module that fetches data has one in its settings. A long interval means slow updates; that is not a fault.
-3. **Is the Pi online?** **Settings > Status** shows the display's last check-in, and the wall shows a WiFi icon in the corner when it has lost the network.
+3. **Is the Pi online?** **Settings > Status** shows the display's last check-in, and the wall shows a Wi-Fi icon in the corner when it has lost the network. A display the hub has not heard from lately shows **Offline**, with how long ago it was last seen and which screen it was on.
+4. **Needs attention.** **Settings > Status** and **Settings > API keys** mark a service that is set up but not working right now. See [Settings says Needs attention](#settings-says-needs-attention).
 
 **If you are comfortable with a terminal**
 
-4. Test the internet from the Pi (the quotes matter):
+5. Test the internet from the Pi (the quotes matter):
    ```bash
    curl -s "https://api.open-meteo.com/v1/forecast?latitude=0&longitude=0" | head -c 200
    ```
-5. Open the module's own address in a browser where you are signed in to the editor, for example `http://home-screens.local:3000/api/weather`, to see the data or the error. From a shell with a password set, add your display key from **Settings > Security**: `curl -H "Authorization: Bearer <token>" http://localhost:3000/api/weather`.
+6. Open the module's own address in a browser where you are signed in to the editor, for example `http://home-screens.local:3000/api/weather`, to see the data or the error. From a shell with a password set, add your display key from **Settings > Security**: `curl -H "Authorization: Bearer <token>" http://localhost:3000/api/weather`.
 
 ---
 
 ## Weather not loading
 
 1. **Location first.** A new install has no location, and the weather module says **Location not set** until you add one under **Settings > Location & language**. If a module has its own coordinates in its settings, check those too.
-2. **The key.** On **Settings > Weather**, open the card for the provider you use. OpenWeatherMap, WeatherAPI, Pirate Weather and Met Office need a key, pasted on the card; the other five do not. Click **Test** on the card.
+2. **The key.** On **Settings > Weather**, open the card for the provider you use. OpenWeatherMap, WeatherAPI, Pirate Weather and UK Met Office need a key, pasted on the card; the other five do not. Click **Test** on the card.
 3. **Try another provider.** Set Open-Meteo as the default for a moment; it needs no key. If that works, the problem is the other provider's key or an outage on their side.
 4. **The module's source.** Each weather module has a **Weather source** setting; make sure it is **Same as Settings** or a provider that is ready.
+5. **No weather data** (or **No forecast data** on the forecast views) means the service answered but sent nothing for your location. Click **Test** on that provider's card, or set the module's **Weather source** to Open-Meteo to see whether it has data there.
 
 See the [Weather](/docs/weather) page for how the providers compare.
 
@@ -142,6 +171,8 @@ See the [Weather](/docs/weather) page for how the providers compare.
 **Check in the editor first**
 
 Open **Settings > Calendar**. Every connected calendar shows when it last brought in events, and a calendar that is failing says so in plain words. That tells you which one to look at.
+
+The family remote's **Calendar** tab warns too, above the days: **Google Calendar needs a new sign-in**, or that one calendar (or some calendars) isn't updating, so a stopped calendar is not mistaken for a free week. Day notes keep working either way.
 
 ### A pasted calendar link
 
@@ -163,6 +194,19 @@ Open **Settings > Calendar**. Every connected calendar shows when it last brough
 4. Each iCloud calendar is fetched on its own, so one blank calendar does not stop the others. Untick and re-tick it; if it stays blank, check it still exists in the Calendar app.
 
 The [Calendars](/docs/calendars) page walks through all three ways of connecting.
+
+### One calendar is missing on one wall only
+
+Someone may have hidden it there. On that wall, tap the **Calendars** key (a hidden calendar is crossed out in it) and switch **Show** back on. Hiding a calendar only changes the wall it was done on. See [Hide a calendar](/docs/calendars#calendars-sheet).
+
+---
+
+## Settings says Needs attention
+
+**Settings > API keys**, and the **Integrations** list on **Settings > Status**, mark a service with **Needs attention** when it is set up but not working right now, and say what to do:
+
+- **Google Calendar needs to sign in again**: the Google sign-in has lapsed, so its calendars have stopped updating on the wall. Follow the link to **Settings > Calendar** and click **Sign in with Google** again. See [Google sign-in](#google-sign-in).
+- **Can't reach Immich**: the last time the hub asked your Immich server for photos, it got no answer. Check that the server is switched on and that its address on **Settings > API keys** is right. The warning goes away once the hub reaches it again, or when you save a new address or key.
 
 ---
 
@@ -194,15 +238,29 @@ The phone can reach the Pi but the display has not checked in.
 
 ---
 
-## Display shows a WiFi icon at the bottom
+## Display shows a Wi-Fi icon at the bottom
 
-A WiFi-off icon in the lower corner means the display has lost its network. It appears after a few seconds offline and clears as soon as the network is back.
+A Wi-Fi-off icon in the lower corner means the display has lost its network. It appears after a few seconds offline and clears as soon as the network is back.
 
 1. Check the router or access point, and that the Pi is in range. Mesh networks and weak signal cause most drops.
 2. **Settings > Network** in the editor shows the connection and lets you pick another network.
 3. A cable is the most reliable fix for a display that keeps dropping.
 
-**If you are comfortable with a terminal**, see [WiFi keeps disconnecting](#wi-fi-keeps-disconnecting) below.
+**If you are comfortable with a terminal**, see [Wi-Fi keeps disconnecting](#wi-fi-keeps-disconnecting) below.
+
+If the icon comes with the words **Can't reach Home Screens**, the display's network is fine and the hub is the one not answering; see the next section.
+
+---
+
+## The wall says Can't reach Home Screens
+
+**Can't reach Home Screens since** and a time, in the lower corner of the wall, means the display still has its network but the hub has not answered for a minute or more. The time is when it last answered. Until the hub is back the wall keeps what it was showing and nothing on it changes, and a chore tapped meanwhile says **Couldn't reach Home Screens, so that didn't save. Ask a grown-up.** The line goes away by itself as soon as the hub answers again.
+
+1. **Did the hub just update or restart?** That takes a minute or two. Give it a little longer.
+2. **Is the hub running?** Open the editor from a phone or computer. If it does not open either, the hub is switched off, off the network, or stuck: check its power and its network, then unplug it and plug it back in. It comes back by itself within a couple of minutes.
+3. **Is this a separate display Pi?** It looks for the hub at the address it was set up with. If your router has given the hub a new address, set the router to always give the hub the address it had before.
+
+**If you are comfortable with a terminal**, [Is the hub running?](#is-the-hub-running) asks the hub directly.
 
 ---
 
@@ -234,20 +292,37 @@ This setting covers the screen plugged into the device that runs Home Screens. A
 
 ---
 
+## A button is missing on a touchscreen
+
+**No Draw a note, Write a note, Add or Put on the menu button?** These buttons are on for modules added since they arrived. A module you already had keeps its old look until you switch them on in its settings:
+
+- **Draw a note** and **Write a note**: **Draw on the wall** and **Write on the wall** on the Notes module.
+- **Add** under a list: **Add on the wall** on the To-Do List, with **Tap on the wall** on too.
+- **Add** on the grocery list: **Add on the wall** on either Meal Planner.
+- **Put on the menu**, and the plus on an empty meal: **Plan meals on the wall** on either Meal Planner.
+
+Some views have no room for these buttons; [Notes](/docs/notes#5-draw-a-note-on-the-wall) and [Lists](/docs/lists#5-adding-on-the-wall) say which ones do.
+
+## The wall says Too many tries
+
+Someone typed the wrong [grown-up code](/docs/chores#what-kids-can-and-cannot-do) too often. After five wrong tries on one wall or phone, its number pad waits a minute ("Too many tries. Try again in 45 seconds."), then takes the code again. After thirty wrong tries around the house, every wall, the chores page and signed-out phones wait ten minutes. To end that wait early, click **Let them try now** under **Settings > Family** in the editor, or tap it in the family remote's gear sheet.
+
+---
+
 ## Upgrade failed
 
 1. **Roll back.** **Settings > System & updates**, under **If an update caused trouble**, lists earlier versions. Pick the one you were on. Rolling back downloads that release again, so it needs an internet connection and takes about as long as an update. Your settings are saved before every update, so they come through intact.
 2. **Check the space.** **Settings > Status** shows storage. An update needs a little free space to download and unpack.
-3. **Try again.** A dropped connection during the download is the most common cause. **Check for Updates** again.
+3. **Try again.** A dropped connection during the download is the most common cause. **Check for updates** again.
 
 **If you are comfortable with a terminal**
 
-4. **The update stops and asks for the device password.** The account that runs Home Screens has to be able to use `sudo` without a password prompt, and this device is not set up that way. Type the device password into the box (on the pre-built image it is `screens` unless you changed it) and the update carries on. You only do this once, and it also unblocks WiFi and name changes in Settings. Older versions cannot ask, so on those sign in over SSH (user `hs`, password `screens` on the pre-built image) and run:
+4. **The update stops and asks for the device password.** The account that runs Home Screens has to be able to use `sudo` without a password prompt, and this device is not set up that way. Type the device password into the box (on the pre-built image it is `screens` unless you changed it) and the update carries on. You only do this once, and it also unblocks Wi-Fi and name changes in Settings. Older versions cannot ask, so on those sign in over SSH (user `hs`, password `screens` on the pre-built image) and run:
    ```bash
    echo "$USER ALL=(ALL) NOPASSWD: ALL" | sudo tee /etc/sudoers.d/010_$USER-nopasswd
    sudo chmod 0440 /etc/sudoers.d/010_$USER-nopasswd
    ```
-   Type the account password when `sudo` asks, then **Check for Updates** again. Earlier pre-built images did not include this for `hs`.
+   Type the account password when `sudo` asks, then **Check for updates** again. Earlier pre-built images did not include this for `hs`.
 5. Drive the same steps by hand. Home Screens installs to `/opt/home-screens/current` and runs pre-built releases, so there is nothing to compile:
    ```bash
    cd /opt/home-screens/current
@@ -271,13 +346,43 @@ This setting covers the screen plugged into the device that runs Home Screens. A
 
 ---
 
+## The automatic backup did not work
+
+**Settings > Backups & data > Automatic backups** says what went wrong next to **Last backup**, and when it tries again (an hour later, up to three times a day). **Back up now** tries straight away once you have fixed it.
+
+- **There is not enough room on this hub.** The memory card is nearly full. Lower **Keep the last**, set **Pictures** to **Leave them out**, or remove old backups from the list. A backup that only lacked room for its pictures is still saved, without them, and says how much room they needed.
+- **Something went wrong while saving it.** Try **Back up now**. If it keeps happening, attach a [diagnostics bundle](#getting-a-diagnostics-bundle) to an issue: it holds the backup record, never the passwords.
+- **Saved, but without your keys.** Choose a backup password under **Include my keys and connected accounts**, and set an editor password in **Settings > Security** if the page asks for one.
+
+When the backup was saved but **could not be sent** to your storage folder, the backup is safe on the hub and Home Screens sends it again every hour. The reason is on the storage folder card:
+
+- **The name or password was not accepted.** Click **Change** and type them again. If your storage uses two-step sign-in, make an app password there and use that.
+- **That folder was not found.** Make the folder on your storage first, then check the address ends with it. A network share makes its own folder, so for a share this means the folder could not be made there.
+- **There is no share called … on ….** The share name in the address is not one the storage has. **Check it works** lists the ones it does have; click one to use it.
+- **Home Screens cannot save files in the … share.** The user can see the share but may not change files in it (or is not let into it at all). On your storage, let that user change files in the share. On a UniFi Drive or a Synology this is the user's setting on the shared drive or shared folder.
+- **The storage is out of room** or **would not take a file this big.** Free up space there, or leave pictures out of the backups. Some Nextcloud setups limit the size of one upload.
+- **Home Screens could not reach the storage** or **took too long to answer.** Check the storage is switched on and that the address works from a computer at home. If your router keeps the storage on a separate network (a VLAN or guest network) from the hub, let the hub reach it.
+- **This storage only offers an old kind of sharing.** It only speaks SMB 1, which Home Screens does not use. Turn on SMB 2 or newer in the storage's settings (often called the minimum or maximum SMB protocol).
+- **The storage sent Home Screens to a different address.** Open the address in a browser, see where it ends up, and use that address instead.
+- **The security certificate could not be checked.** The storage uses its own certificate. Use its `http` address inside your home, or give it a proper certificate.
+
+**Check it works** on the storage folder card tries the folder without waiting for the next backup.
+
+## A backup won't restore
+
+A restore from **Settings > Backups & data**, or from **Restore a backup** in the family remote's gear, can stop with one of these:
+
+- **That file isn't a Home Screens backup.** Pick a file made with **Save a backup**, with **Back up everything** on the phone, or one from **Backups on this hub**. A file from **Share layout** is not a backup: bring it in with **Import layout** instead.
+- **There isn't enough room on Home Screens for this backup** (or for the pictures in it). The hub's memory card is nearly full. Free some space, for example by removing old backups from **Backups on this hub**, or restore a backup made without pictures.
+- **Couldn't reach Home Screens.** Check that the hub is switched on and connected, then try again.
+
 ## I want to add a second display
 
 One Pi can drive several displays. The extra Pis only run a browser, so a Pi Zero 2 is enough for a clock and calendar. The [Multi-display guide](/docs/multi-display) covers the install, adding the display under **Settings > Displays**, and designing its own screens.
 
 ## How do I update or roll back?
 
-**Settings > System & updates**. **Check for Updates** installs the latest release; the list under **If an update caused trouble** goes back to any earlier one. Both need an internet connection. More in the [FAQ](/docs/faq#how-do-i-update-to-the-latest-version).
+**Settings > System & updates**. **Check for updates** installs the latest release; the list under **If an update caused trouble** goes back to any earlier one. Both need an internet connection. More in the [FAQ](/docs/faq#how-do-i-update-to-the-latest-version).
 
 ---
 
@@ -324,18 +429,18 @@ A running hub answers with its version, for example `{"ok":true,"version":"1.13.
 3. If a password is set and the session seems stuck, clear the browser's cookies for the site.
 4. The server should be listening on all interfaces (`0.0.0.0`), not just `127.0.0.1`.
 
-### WiFi keeps disconnecting
+### Wi-Fi keeps disconnecting
 
 1. The installer sets up a connectivity watchdog that recovers on its own. Check it is active: `systemctl list-timers | grep wifi`.
 2. See whether NetworkManager thinks it is online: `nmcli general status` and `nmcli device wifi list`.
-3. The Broadcom WiFi driver on the Pi can be flaky; look for firmware errors: `dmesg | grep brcmfmac | tail -20`.
+3. The Broadcom Wi-Fi driver on the Pi can be flaky; look for firmware errors: `dmesg | grep brcmfmac | tail -20`.
 4. Restart the connection if it is stuck: `sudo nmcli device disconnect wlan0 && sudo nmcli device connect wlan0`.
 
-The installer applies WiFi hardening (infinite reconnect retries, disabled MAC randomization, disabled IPv6 on WiFi, masked suspend). See [Networking > WiFi reliability](/docs/networking#wi-fi-reliability).
+The installer applies Wi-Fi hardening (infinite reconnect retries, disabled MAC randomization, disabled IPv6 on Wi-Fi, masked suspend). See [Networking > Wi-Fi reliability](/docs/networking#wi-fi-reliability).
 
-### Connecting to WiFi fails with "key-mgmt: property is missing"
+### Connecting to Wi-Fi fails with "key-mgmt: property is missing"
 
-On releases before 1.15, **Connect** under **Settings > Network > WiFi** failed with `802-11-wireless-security.key-mgmt: property is missing` whenever the Pi already had a saved entry for that network: reconnecting to your own network, retyping its password, or joining it from a USB adapter. The cause is a bug in the `nmcli` that ships with Raspberry Pi OS Trixie (NetworkManager 1.50 to 1.54.3), which rebuilds a reused saved entry without its security type. Update Home Screens; 1.15 creates its own saved entry per network and adapter and never reuses one. If you cannot update yet, join from a terminal instead:
+On releases before 1.15, **Connect** under **Settings > Network > Available Wi-Fi networks** failed with `802-11-wireless-security.key-mgmt: property is missing` whenever the Pi already had a saved entry for that network: reconnecting to your own network, retyping its password, or joining it from a USB adapter. The cause is a bug in the `nmcli` that ships with Raspberry Pi OS Trixie (NetworkManager 1.50 to 1.54.3), which rebuilds a reused saved entry without its security type. Update Home Screens; 1.15 creates its own saved entry per network and adapter and never reuses one. If you cannot update yet, join from a terminal instead:
 
 ```bash
 sudo nmcli connection add type wifi ifname wlan0 con-name "HomeNet (wlan0)" ssid "HomeNet" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "your-password"

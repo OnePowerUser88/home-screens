@@ -1,11 +1,16 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useEditorStore } from '@/stores/editor-store';
 import { editorFetch } from '@/lib/editor-fetch';
 import { useTranslate } from '@/i18n';
 import type { ICalSource, ICloudSource } from '@/types/config';
 import type { GoogleCalendar } from '@/hooks/useGoogleCalendars';
+import { calendarLook } from '@/lib/calendar-overrides';
+import { googleAccountName } from '@/lib/calendar-sources';
+import { settingsPath } from '@/lib/settings-route';
+import { CHECKBOX_CLASS } from '@/components/ui/input-classes';
 
 // Stable fallbacks for the store selectors below. A literal `?? []` inside a
 // zustand selector mints a new array per snapshot when the key is absent,
@@ -29,7 +34,14 @@ export interface CalendarSource {
  * `keyPrefix` is the `editor` namespace path to the caller's translations (e.g.
  * `configSections.calendar`) so the two calendar modules keep their own i18n keys.
  */
-export function useCalendarSources(keyPrefix: string): {
+export function useCalendarSources(
+  keyPrefix: string,
+  /**
+   * Google's calendar list when the caller already has it (Settings >
+   * Calendar reads it once for the whole page), so it is not asked for again.
+   */
+  knownGoogleCalendars?: GoogleCalendar[],
+): {
   availableSources: CalendarSource[];
   googleAuthError: boolean;
 } {
@@ -38,10 +50,13 @@ export function useCalendarSources(keyPrefix: string): {
   const icalSources = useEditorStore((s) => s.config?.settings?.calendar?.icalSources ?? EMPTY_ICAL);
   const icloudSources = useEditorStore((s) => s.config?.settings?.calendar?.icloudSources ?? EMPTY_ICLOUD);
   const holidayCountry = useEditorStore((s) => s.config?.settings?.calendar?.holidayCountry);
-  const [googleCalendars, setGoogleCalendars] = useState<GoogleCalendar[]>([]);
+  const calendarOverrides = useEditorStore((s) => s.config?.settings?.calendar?.calendarOverrides);
+  const [fetchedGoogleCalendars, setGoogleCalendars] = useState<GoogleCalendar[]>([]);
   const [googleAuthError, setGoogleAuthError] = useState(false);
+  const fetchesItsOwn = knownGoogleCalendars === undefined;
 
   useEffect(() => {
+    if (!fetchesItsOwn) return;
     async function fetchGoogleCals() {
       try {
         const res = await editorFetch('/api/calendars');
@@ -54,32 +69,28 @@ export function useCalendarSources(keyPrefix: string): {
       } catch { /* ignore */ }
     }
     if (googleCalendarIds.length > 0) fetchGoogleCals();
-  }, [googleCalendarIds.length]);
+  }, [googleCalendarIds.length, fetchesItsOwn]);
+  const googleCalendars = knownGoogleCalendars ?? fetchedGoogleCalendars;
 
   const availableSources: CalendarSource[] = [];
   let unnamedCount = 0;
   for (const gid of googleCalendarIds) {
     const cal = googleCalendars.find((c) => c.id === gid);
-    let name = cal?.summary;
-    if (!name) {
-      // Fallback: email-style IDs show local part, opaque hashes get a generic label
-      const local = gid.split('@')[0];
-      if (/^[a-z0-9]{20,}$/i.test(local)) {
-        unnamedCount++;
-        name = unnamedCount > 1
-          ? t(`${keyPrefix}.googleCalendarNumbered`, { n: unnamedCount })
-          : t(`${keyPrefix}.googleCalendar`);
-      } else {
-        name = local;
-      }
-    }
-    availableSources.push({ id: gid, name, color: cal?.backgroundColor ?? '#3b82f6' });
+    // The household's own name and colour where it gave one, so a picker
+    // names a calendar the way the wall does. It is saved with the settings,
+    // so it holds while Google is signed out; Google's own name does not.
+    const look = calendarLook(gid, { name: cal?.summary || googleAccountName(gid) || '', color: cal?.backgroundColor ?? '#3b82f6' }, calendarOverrides);
+    // No name anywhere: a plain "Google Calendar", numbered, never the calendar's id.
+    const name = look.name || (++unnamedCount > 1
+      ? t(`${keyPrefix}.googleCalendarNumbered`, { n: unnamedCount })
+      : t(`${keyPrefix}.googleCalendar`));
+    availableSources.push({ id: gid, name, color: look.color });
   }
   for (const src of icalSources) {
     if (src.enabled) availableSources.push({ id: src.id, name: src.name, color: src.color });
   }
   for (const src of icloudSources) {
-    if (src.enabled) availableSources.push({ id: src.id, name: src.name, color: src.color });
+    if (src.enabled) availableSources.push({ id: src.id, ...calendarLook(src.id, { name: src.name, color: src.color }, calendarOverrides) });
   }
   if (holidayCountry) {
     availableSources.push({ id: 'holidays', name: t(`${keyPrefix}.publicHolidays`), color: '#10b981' });
@@ -133,7 +144,7 @@ export function CalendarSourceFilter({
             type="radio"
             checked={allSelected}
             onChange={() => onChange(undefined)}
-            className="border-hs-border-strong bg-hs-card text-hs-accent focus:ring-hs-accent focus:ring-offset-0"
+            className={CHECKBOX_CLASS}
           />
           <span className="text-sm text-hs-text-body">{t(`${keyPrefix}.allSources`)}</span>
         </label>
@@ -143,13 +154,21 @@ export function CalendarSourceFilter({
               type="checkbox"
               checked={allSelected || sourceFilter.includes(src.id)}
               onChange={() => toggleSource(src.id)}
-              className="rounded border-hs-border-strong bg-hs-card text-hs-accent focus:ring-hs-accent focus:ring-offset-0"
+              className={CHECKBOX_CLASS}
             />
             <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: src.color }} />
             <span className="text-sm text-hs-text-body truncate">{src.name}</span>
           </label>
         ))}
       </div>
+      {/* The names and colours above are set once for every card, in Settings. */}
+      <Link
+        href={settingsPath({ kind: 'defaults', page: 'calendar' })}
+        data-testid="calendar-sources-settings-link"
+        className="mt-1 self-start text-[11px] text-hs-accent hover:text-hs-accent-hover underline"
+      >
+        {t('settings.calendarPage.appearance.changeInSettings')}
+      </Link>
     </div>
   );
 }

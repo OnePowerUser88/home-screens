@@ -34,8 +34,8 @@ Do not use this skill when:
 Find the last release tag and the current commit. Both are needed: the tag is "what was true when we last published" and HEAD is "what is true now."
 
 ```bash
-# Latest stable release (skip RC/beta/alpha)
-git tag --sort=-v:refname | grep -v -e '-rc' -e '-beta' -e '-alpha' | head -1
+# Latest stable release (skip RC/beta/alpha/dev builds)
+git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1
 
 # Current package.json version (the "claim" the docs should match)
 node -p "require('./package.json').version"
@@ -89,7 +89,7 @@ Every slug the app links to must keep resolving: `grep -rn "homescreens.dev/docs
 
 If `website/src/lib/docs-navigation.ts` has changed since the last release, treat the **navigation file itself** as a doc to audit: a new section there means a new page to verify.
 
-**Generated reference tables.** Three Reference pages render their tables from the code, not from hand-written Markdown: every module's option table on `module-reference.md` (`{% module-reference %}`), every type table on `configuration.md` (`{% type-reference %}`), and the All endpoints table on `api.md` (`{% endpoint-list %}`). `npm run docs:schema` (`scripts/extract-docs-schema.ts`) writes them to `website/content/generated/schema.json` from the module registry, the config types and the route files, and `src/lib/__tests__/docs-schema.test.ts` fails when that file is stale, a field has no description, or a description leaks an em-dash or a plan reference. A field's description is the first paragraph of its JSDoc (in `src/types/config.ts`, or the data-file type's own file); fix wording there, never in the page. What stays hand-written, and in scope for every pass: the prose in each `{% module %}` and `{% category %}` block, the Event and day rules, Module Styling and Settings every module shares sections, the Configuration page's prose (data files, validation rules, migrations, backups), and the API page's Access, Display Control, Chores, Meals, Timers and Backups sections.
+**Generated reference tables.** Three Reference pages render their tables from the code, not from hand-written Markdown: every module's option table on `module-reference.md` (`{% module-reference %}`), every type table on `configuration.md` (`{% type-reference %}`), and the All endpoints table on `api.md` (`{% endpoint-list %}`). `npm run docs:schema` (`scripts/generate/extract-docs-schema.ts`) writes them to `website/content/generated/schema.json` from the module registry, the config types and the route files, and `src/lib/__tests__/docs-schema.test.ts` fails when that file is stale, a field has no description, or a description leaks an em-dash or a plan reference. A field's description is the first paragraph of its JSDoc (in `src/types/config.ts`, or the data-file type's own file); fix wording there, never in the page. What stays hand-written, and in scope for every pass: the prose in each `{% module %}` and `{% category %}` block, the Event and day rules, Module Styling and Settings every module shares sections, the Configuration page's prose (data files, validation rules, migrations, backups), and the API page's Access, Display Control, Chores, Meals, Timers and Backups sections.
 
 Glob the docs first (`ls website/content/docs/*.md`) instead of trusting the list above blindly; pages may have been added or removed.
 
@@ -141,7 +141,7 @@ For each commit, do a quick "doc impact" judgment: most refactors and test commi
 
 **Pass E, settings paths:**
 
-Every `Settings > A` and `Settings > A > B` phrase in `website/content/docs` must name a real page and tab. `node website/scripts/check-settings-paths.mjs` compares them against `settings.sidebar.navLabels` (and the tab labels) in `src/translations/en-US/editor.json` and prints the ones that do not match. `npx tsx website/scripts/check-docs-pages.mts` (after `cd website && npm run build`) then checks every page for sideways scroll on a phone, literal backticks, broken links and anchors, and unsized images.
+Every `Settings > A` and `Settings > A > B` phrase in `website/content/docs` must name a real page and tab. `node website/scripts/check-settings-paths.mjs` compares them against `settingsPages` in `src/translations/en-US/core.json` (and the tab labels listed in the script) and prints the ones that do not match. `npx tsx website/scripts/check-docs-pages.mts` (after `cd website && npm run build`) then checks every page for sideways scroll on a phone, literal backticks, broken links and anchors, and unsized images.
 
 **Pass D, tone and audience placement:**
 

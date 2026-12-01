@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 19,
+  "schemaVersion": 23,
   "categories": [
     "Full Screen",
     "Time & Date",
@@ -209,6 +209,38 @@
             "text": "boolean"
           },
           "description": "On touch displays, tap an event to open a detail panel with its time, location, and description. In the grid views a busy day's \"+N more\" (and the day itself) opens every event that day. Lists that run past the box scroll with a finger and go back to today a minute later",
+          "default": true
+        },
+        {
+          "name": "addEvents",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Show \"Add event\" when a day is tapped, and Change and Remove on an event, once adding events is on in the Calendar settings. Absent means on"
+        },
+        {
+          "name": "wallViews",
+          "optional": true,
+          "type": {
+            "kind": "array",
+            "text": "FullscreenCalendarView[]"
+          },
+          "description": "Other views a family can switch to from buttons on a touch wall, beside this calendar's own view, for a minute at a time. Up to three",
+          "default": [
+            "week-list",
+            "month-grid"
+          ]
+        },
+        {
+          "name": "showOnePerson",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "On a touch wall, a button that shows one person's events (or one family group's) with the family's, then goes back to everyone a minute later. Needs people with their own calendars",
           "default": true
         },
         {
@@ -499,13 +531,33 @@
           "default": true
         },
         {
-          "name": "monthShowWeekNumbers",
+          "name": "showWeekNumbers",
           "optional": false,
           "type": {
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show week numbers in month grid view",
+          "description": "Show the week number: down the side of the Month grid, and in the title of the Week list, the Family grid and a Schedule that starts on the first day of the week (\"Week 25 · June 14 – 20\")",
+          "default": false
+        },
+        {
+          "name": "showLocation",
+          "optional": false,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Show where an event is, in the views that have room for it (Day timeline, Week list, Agenda and Up next)",
+          "default": true
+        },
+        {
+          "name": "gridShowTimes",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Month grid and Rolling weeks: show each event's start time in front of its title",
           "default": false
         },
         {
@@ -537,16 +589,6 @@
           },
           "description": "Day timeline view end hour",
           "default": 22
-        },
-        {
-          "name": "dayShowLocation",
-          "optional": false,
-          "type": {
-            "kind": "boolean",
-            "text": "boolean"
-          },
-          "description": "Show event locations in day timeline view",
-          "default": true
         },
         {
           "name": "dayShowDescription",
@@ -635,7 +677,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Name tags: put the owning family member's initials, in their color, where the calendar dot goes. Who owns which calendar is set in Settings > Calendar > People. Calendars nobody owns keep a plain dot"
+          "description": "Name tags: put the owning family member's initials, in their color, where the calendar dot goes. Who owns which calendar is set under Whose calendars? in Settings > Calendar. Calendars nobody owns keep a plain dot"
         },
         {
           "name": "showDayNotes",
@@ -1005,6 +1047,16 @@
           "default": true
         },
         {
+          "name": "showFamilyRatings",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Show the family's star ratings on meals, and the buttons for rating them",
+          "default": true
+        },
+        {
           "name": "showEmoji",
           "optional": false,
           "type": {
@@ -1056,7 +1108,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show the view title (\"Today's Meals\", \"This Week's Meals\", \"Today's Menu\")",
+          "description": "Show the view title (\"Today's meals\", \"This week's meals\", \"Today's menu\", the grocery list's name, \"Recipe book\")",
           "default": true
         },
         {
@@ -1066,7 +1118,27 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Let people use the wall on a touch screen: tick things off the grocery list, step through a recipe, search and open recipes in the recipe book, and scroll a view that runs past the screen. A tick writes to the family's list, never to the layout",
+          "description": "Let people use the wall on a touch screen: tick things off the grocery list, open and step through recipes, rate dinner, search the recipe book, and scroll a view that runs past the screen. Every view follows it. A tick writes to the family's list, never to the layout",
+          "default": true
+        },
+        {
+          "name": "wallAdd",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "In the grocery view on a touch wall, an Add button by the list's name, so anyone at the wall can put something on the family's shopping list with the wall's keyboard. Needs taps on",
+          "default": true
+        },
+        {
+          "name": "wallPlan",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "On a touch wall, lets anyone put a recipe on the menu: a \"Put on the menu\" button on every recipe card, and a plus on the empty meals of the Week view. Needs taps on",
           "default": true
         }
       ],
@@ -1390,7 +1462,7 @@
             "kind": "string",
             "text": "string"
           },
-          "description": "Path to a single pinned photo. When set, the viewer shows this image statically and ignores `photoSource`/`intervalMs`/`transition`/`shuffle`. Shows a \"No photo selected\" empty state until chosen"
+          "description": "Path to a single pinned photo. When set, the viewer shows this image statically and ignores `photoSource`/`intervalMs`/`transition`/`shuffle`. Until one is chosen, the screen asks for a photo to be picked in the editor."
         },
         {
           "name": "intervalMs",
@@ -1482,6 +1554,15 @@
           "default": false
         },
         {
+          "name": "refreshIntervalMs",
+          "optional": true,
+          "type": {
+            "kind": "number",
+            "text": "number"
+          },
+          "description": "How often to load a fresh set of pictures (10 min)"
+        },
+        {
           "name": "theme",
           "optional": true,
           "type": {
@@ -1506,6 +1587,23 @@
           "default": "photos"
         },
         {
+          "name": "livePhotos",
+          "optional": true,
+          "type": {
+            "kind": "string",
+            "text": "LivePhotoMotion",
+            "values": [
+              "still",
+              "once",
+              "twice",
+              "loop"
+            ]
+          },
+          "description": "What to do with a Live Photo's movement: `still` shows only the photo, `once` plays it as the photo arrives, `twice` plays it again halfway through the slide, `loop` repeats it for the whole slide",
+          "defaultText": "\"once\"",
+          "default": "once"
+        },
+        {
           "name": "maxVideoDurationMs",
           "optional": true,
           "type": {
@@ -1514,6 +1612,16 @@
           },
           "description": "Longest a video slide can play before moving on (60 sec)",
           "default": 60000
+        },
+        {
+          "name": "interactive",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Tap on the wall: on touch displays, a tap on the photo shows back, pause and next, and which album it is from. Unset means on",
+          "default": true
         }
       ]
     },
@@ -1631,6 +1739,35 @@
           },
           "description": "Progress bar and pill colour; empty follows the theme",
           "default": ""
+        },
+        {
+          "name": "title",
+          "optional": true,
+          "type": {
+            "kind": "string",
+            "text": "string"
+          },
+          "description": "Name across the top of the front page; unset shows the feed's name when there is one feed, and \"News\" in the display language when there are several"
+        },
+        {
+          "name": "highlightBreaking",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Mark stories under an hour old with a \"Just in\" pill (on unless switched off)",
+          "default": true
+        },
+        {
+          "name": "showNewMarker",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Dot stories that arrived since the display's last refresh",
+          "default": false
         },
         {
           "name": "theme",
@@ -1906,7 +2043,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Minimal: append AM/PM in 12-hour mode. Absent = off, so a Minimal clock placed before this existed keeps its bare time.",
+          "description": "Minimal, Digital, Flip and Dot matrix: add AM/PM in 12-hour mode. The other views that print the hour always show it",
           "default": false
         },
         {
@@ -2285,6 +2422,38 @@
           "default": true
         },
         {
+          "name": "addEvents",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Show \"Add event\" when a day is tapped, and Change and Remove on an event, once adding events is on in the Calendar settings. Absent means on"
+        },
+        {
+          "name": "wallViews",
+          "optional": true,
+          "type": {
+            "kind": "array",
+            "text": "CalendarViewMode[]"
+          },
+          "description": "Other views a family can switch to from buttons on a touch wall, beside this calendar's own view, for a minute at a time. Up to three. Shown on a card at least 400 pixels tall",
+          "default": [
+            "week",
+            "month"
+          ]
+        },
+        {
+          "name": "showOnePerson",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "On a touch wall, a button that shows one person's events (or one family group's) with the family's, then goes back to everyone a minute later. Needs people with their own calendars",
+          "default": true
+        },
+        {
           "name": "eventTapStyle",
           "optional": true,
           "type": {
@@ -2325,7 +2494,7 @@
             "kind": "string",
             "text": "string"
           },
-          "description": "Daily view: custom wording for days with no events (for example \"Free day!\")",
+          "description": "Daily and agenda views: custom wording for days with no events (for example \"Free day!\")",
           "default": ""
         },
         {
@@ -2375,7 +2544,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Name tags: put the owning family member's initials, in their color, where the calendar dot goes. Who owns which calendar is set in Settings > Calendar > People. Calendars nobody owns keep a plain dot"
+          "description": "Name tags: put the owning family member's initials, in their color, where the calendar dot goes. Who owns which calendar is set under Whose calendars? in Settings > Calendar. Calendars nobody owns keep a plain dot"
         },
         {
           "name": "showDayNotes",
@@ -2884,6 +3053,54 @@
           },
           "description": "Size the calendar to the module instead of to the text size setting.",
           "default": true
+        },
+        {
+          "name": "showEventMarks",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Mark each day that has something on it with up to three dots, one per event, in the colour of its calendar",
+          "default": true
+        },
+        {
+          "name": "eventTapDetails",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "On touch displays, tap a day with something on it to see that day's events, and tap one of them for its details",
+          "default": true
+        },
+        {
+          "name": "addEvents",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Show \"Add event\" when a day is tapped, and Change and Remove on an event, once adding events is on in the Calendar settings. Absent means on"
+        },
+        {
+          "name": "sourceFilter",
+          "optional": true,
+          "type": {
+            "kind": "array",
+            "text": "string[]"
+          },
+          "description": "Which calendars count. Empty or omitted means all of them"
+        },
+        {
+          "name": "showDayNotes",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Count the family's calendar day notes too: a day with only a note gets a mark, and the day's notes show when it is tapped",
+          "default": false
         }
       ],
       "views": [
@@ -3153,7 +3370,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show the \"Forecast\" / \"Hourly Forecast\" heading (hourly, daily, and table views)",
+          "description": "Show the \"Forecast\" / \"Hourly forecast\" heading (hourly, daily, and table views)",
           "default": true
         }
       ],
@@ -3315,7 +3532,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show individual pollutant levels (PM2.5, PM10, O3, NO2)",
+          "description": "Show individual pollutant levels (PM2.5, PM10, O3)",
           "default": false
         },
         {
@@ -3467,14 +3684,25 @@
           "optional": false,
           "type": {
             "kind": "string",
-            "text": "RainMapStyle",
+            "text": "FullscreenWeatherMapStyle",
             "values": [
+              "standard",
               "dark",
-              "standard"
+              "light"
             ]
           },
-          "description": "Base map style: `dark` or `standard`",
+          "description": "Base map style: `dark`, `standard` or `light` (faded, so the radar is the only colour)",
           "default": "dark"
+        },
+        {
+          "name": "animate",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Play the last two hours of radar as a loop",
+          "default": true
         }
       ]
     },
@@ -3554,7 +3782,7 @@
             "kind": "string",
             "text": "string"
           },
-          "description": "List bullet, \"Just in\" pill, and new-story dot colour (optional)"
+          "description": "Colour of the list bullet, the ticker separator, the \"Just in\" pill, the new-story dot and the block that stands in for a missing picture (optional)"
         },
         {
           "name": "title",
@@ -3974,6 +4202,28 @@
           },
           "description": "Draw a small trend line on each card in the cards view",
           "default": true
+        },
+        {
+          "name": "sparklineTheme",
+          "optional": true,
+          "type": {
+            "kind": "string",
+            "text": "\"classic\" | \"shaded\"",
+            "values": [
+              "classic",
+              "shaded"
+            ]
+          },
+          "description": "Chart look: `classic` (plain line) or `shaded` (soft backdrop and tint). The line is always the past seven days, in green when the coin ended the week higher than it began and red when lower"
+        },
+        {
+          "name": "sparklineLabels",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Caption each chart with its range (`7D`), since the number beside it is the last 24 hours"
         }
       ],
       "views": [
@@ -4064,8 +4314,9 @@
             "kind": "number",
             "text": "number"
           },
-          "description": "Scroll speed for ticker view",
-          "defaultText": "5"
+          "description": "Scroll speed for ticker view: seconds per game",
+          "defaultText": "4",
+          "default": 4
         },
         {
           "name": "rotateIntervalMs",
@@ -4388,7 +4639,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show the \"On This Day\" header. Turning it off hides the divider under it too",
+          "description": "Show the \"On this day\" header. Turning it off hides the divider under it too",
           "default": true
         }
       ]
@@ -4469,6 +4720,16 @@
             "text": "boolean"
           },
           "description": "Render items as tap targets so anyone at the kiosk can tick them, and let a finger scroll the List and Compact views past the rows that fit. A tap writes to the shared list, never to the layout",
+          "default": true
+        },
+        {
+          "name": "wallAdd",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "An Add row under the list on a touch wall, so anyone at the wall can put something on it with the wall's keyboard. Changing and removing stay on the phone. Needs taps on",
           "default": true
         },
         {
@@ -4645,6 +4906,26 @@
           },
           "description": "How slowly the ticker scrolls: seconds per note (3 to 30). Omitted = 8",
           "default": 8
+        },
+        {
+          "name": "wallDraw",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Show a \"Draw a note\" button on a touch wall, so anyone can leave a drawing on the board. Omitted = off",
+          "default": true
+        },
+        {
+          "name": "wallWrite",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Show a \"Write a note\" button on a touch wall, so anyone can type a short note onto the board. With drawing on too, one \"Leave a note\" button offers both. Omitted = off",
+          "default": true
         }
       ],
       "views": [
@@ -4725,7 +5006,7 @@
             "kind": "string",
             "text": "string"
           },
-          "description": "Name to greet (e.g. \"Good morning, Bryan\")",
+          "description": "Name to greet (e.g. \"Good morning, Taylor\")",
           "default": "Friend"
         },
         {
@@ -4745,7 +5026,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show a contextual weather subtitle beneath the greeting. Set to `false` to keep the behavior it had before the event bus. Requires latitude/longitude configured in Settings > Weather, the editor surfaces a hint in the Greeting config section if location is missing.",
+          "description": "Show a contextual weather subtitle beneath the greeting. Set to `false` to keep the behavior it had before the event bus. Requires latitude/longitude configured in Settings > Location & language, the editor surfaces a hint in the Greeting config section if location is missing.",
           "defaultText": "true"
         }
       ]
@@ -5112,7 +5393,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show the built-in \"Collection Schedule\" header",
+          "description": "Show the built-in \"Collection schedule\" header",
           "default": true
         }
       ]
@@ -5196,7 +5477,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Give entries tagged with a matching weather condition a +2 score boost. Non-matching entries are never hidden. Only takes effect while **Time-aware** is on, since the weather boost is part of the same scoring pass. Requires latitude/longitude configured in Settings > Weather, the editor surfaces a hint in the Affirmations config section if location is missing.",
+          "description": "Give entries tagged with a matching weather condition a +2 score boost. Non-matching entries are never hidden. Only takes effect while **Time-aware content** is on, since the weather boost is part of the same scoring pass. Requires latitude/longitude configured in Settings > Location & language, the editor surfaces a hint in the Affirmations config section if location is missing.",
           "defaultText": "true"
         },
         {
@@ -5289,6 +5570,16 @@
           "default": true
         },
         {
+          "name": "showFamilyRatings",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Show the family's star ratings on meals, and the buttons for rating them",
+          "default": true
+        },
+        {
           "name": "accentColor",
           "optional": false,
           "type": {
@@ -5321,7 +5612,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show the \"Today's Meals\" label in the today view",
+          "description": "Show the \"Today's meals\" label in the today view and the list's name in the grocery view",
           "default": true
         },
         {
@@ -5331,7 +5622,27 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Let people use the wall on a touch screen: tick things off the grocery list, search and open recipes in the recipe view, and scroll a list or week that runs past the box (it goes back to today a minute later). A tick writes to the family's list, never to the layout",
+          "description": "Let people use the wall on a touch screen: tick things off the grocery list, open recipes, rate dinner, search the recipe view, and scroll a list or week that runs past the box (it goes back to today a minute later). Every view follows it. A tick writes to the family's list, never to the layout",
+          "default": true
+        },
+        {
+          "name": "wallAdd",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "In the grocery view on a touch wall, an Add row under the list, so anyone at the wall can put something on the family's shopping list with the wall's keyboard. Needs taps on",
+          "default": true
+        },
+        {
+          "name": "wallPlan",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "On a touch wall, lets anyone put a recipe on the menu: a \"Put on the menu\" button on every recipe card, and a plus on the empty meals of the Week and List views. Needs taps on",
           "default": true
         }
       ],
@@ -5407,7 +5718,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show completion streaks",
+          "description": "Show completion streaks, on the Progress and Star chart views",
           "default": true
         },
         {
@@ -5417,7 +5728,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show time-of-day labels (morning, afternoon, evening)",
+          "description": "Group the Today view by time of day (morning, afternoon, evening) and put the Board's chores in that order; off, Today is one list with no headings",
           "default": true
         },
         {
@@ -5447,7 +5758,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show the built-in view title (\"Family Chores\", \"Star Chart\", and so on)",
+          "description": "Show the built-in view title (\"Family chores\", \"Star chart\", and so on)",
           "default": true
         },
         {
@@ -5457,7 +5768,7 @@
             "kind": "number",
             "text": "number"
           },
-          "description": "Maximum number of redemptions shown in Reward History. Omitted = 5.",
+          "description": "Maximum number of redemptions shown in Reward history. Omitted = 5.",
           "default": 5
         },
         {
@@ -5472,7 +5783,7 @@
               "price-list"
             ]
           },
-          "description": "Rewards Store layout: `list`, `tiles`, or `price-list`. Omitted = `list`.",
+          "description": "Rewards store layout: `list`, `tiles`, or `price-list`. Omitted = `list`.",
           "default": "list"
         }
       ],
@@ -6329,13 +6640,15 @@
           "optional": false,
           "type": {
             "kind": "string",
-            "text": "\"none\" | \"fade\"",
+            "text": "FullscreenPhotoTransition",
             "values": [
               "fade",
+              "slide",
+              "zoom",
               "none"
             ]
           },
-          "description": "Transition effect: `fade` or `none`",
+          "description": "Transition effect: `fade`, `slide`, `zoom`, or `none`",
           "default": "fade"
         },
         {
@@ -6352,6 +6665,24 @@
           },
           "description": "Image fit mode",
           "default": "cover"
+        },
+        {
+          "name": "shuffle",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Play the pictures in a random order"
+        },
+        {
+          "name": "kenBurns",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Slow pan and zoom on each picture"
         },
         {
           "name": "refreshIntervalMs",
@@ -6379,6 +6710,23 @@
           "default": "photos"
         },
         {
+          "name": "livePhotos",
+          "optional": true,
+          "type": {
+            "kind": "string",
+            "text": "LivePhotoMotion",
+            "values": [
+              "still",
+              "once",
+              "twice",
+              "loop"
+            ]
+          },
+          "description": "What to do with a Live Photo's movement: `still` shows only the photo, `once` plays it as the photo arrives, `twice` plays it again halfway through the slide, `loop` repeats it for the whole slide",
+          "defaultText": "\"once\"",
+          "default": "once"
+        },
+        {
           "name": "maxVideoDurationMs",
           "optional": true,
           "type": {
@@ -6387,6 +6735,16 @@
           },
           "description": "Longest a video slide can play before moving on (60 sec)",
           "default": 60000
+        },
+        {
+          "name": "interactive",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Tap on the wall: on touch displays, a tap on the photo shows back, pause and next, and which album it is from. Unset means on",
+          "default": true
         }
       ]
     },
@@ -6413,7 +6771,7 @@
               "wifi"
             ]
           },
-          "description": "QR code mode: `custom` (arbitrary data) or `wifi` (WiFi network)",
+          "description": "QR code mode: `custom` (arbitrary data) or `wifi` (Wi-Fi network)",
           "default": "custom"
         },
         {
@@ -6443,7 +6801,7 @@
             "kind": "string",
             "text": "string"
           },
-          "description": "WiFi network name (wifi mode)",
+          "description": "Wi-Fi network name (wifi mode)",
           "default": ""
         },
         {
@@ -6453,7 +6811,7 @@
             "kind": "string",
             "text": "string"
           },
-          "description": "WiFi password (wifi mode)",
+          "description": "Wi-Fi password (wifi mode)",
           "default": ""
         },
         {
@@ -6468,7 +6826,7 @@
               "nopass"
             ]
           },
-          "description": "WiFi authentication type: `WPA`, `WEP`, or `nopass` (wifi mode)",
+          "description": "Wi-Fi authentication type: `WPA`, `WEP`, or `nopass` (wifi mode)",
           "default": "WPA"
         },
         {
@@ -6478,7 +6836,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Whether the WiFi network is hidden (wifi mode)",
+          "description": "Whether the Wi-Fi network is hidden (wifi mode)",
           "default": false
         },
         {
@@ -6609,6 +6967,15 @@
       },
       "fillsCanvas": false,
       "fields": [
+        {
+          "name": "icon",
+          "optional": true,
+          "type": {
+            "kind": "string",
+            "text": "string"
+          },
+          "description": "An emoji or one of the family's own icons to show in place of a Font Awesome icon"
+        },
         {
           "name": "iconName",
           "optional": false,
@@ -7172,6 +7539,16 @@
           "defaultText": "false"
         },
         {
+          "name": "showTimers",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "With the `dock` or `panel` layout: also show a Timers button, which opens a sheet that starts one of the family's routines or a quick timer on this display. The dock puts it last, after the divider; the panel puts it in a row under the four buttons",
+          "defaultText": "false"
+        },
+        {
           "name": "dockButtons",
           "optional": true,
           "type": {
@@ -7197,7 +7574,7 @@
             "kind": "boolean",
             "text": "boolean"
           },
-          "description": "Show a \"Controls\" dropdown of display names (with \"All displays\" last) so people can retarget on the wall (hidden in single-display mode)",
+          "description": "Show a \"Controls\" dropdown of display names (with \"Every wall\" last) so people can retarget on the wall (hidden in single-display mode)",
           "default": false
         },
         {
@@ -7209,6 +7586,94 @@
           },
           "description": "Icons only, no words (the buttons keep their spoken labels)",
           "default": false
+        }
+      ]
+    },
+    {
+      "type": "quick-timer",
+      "label": "Quick Timer",
+      "category": "Time & Date",
+      "anchor": "quick-timer",
+      "configInterface": "QuickTimerConfig",
+      "defaultSize": {
+        "w": 340,
+        "h": 200
+      },
+      "fillsCanvas": false,
+      "fields": [
+        {
+          "name": "presetMinutes",
+          "optional": false,
+          "type": {
+            "kind": "array",
+            "text": "number[]"
+          },
+          "description": "Timer lengths the buttons start, in whole minutes",
+          "default": [
+            1,
+            5,
+            10,
+            15
+          ]
+        },
+        {
+          "name": "fullScreen",
+          "optional": false,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Let the running timer cover the whole display",
+          "default": true
+        },
+        {
+          "name": "timerView",
+          "optional": false,
+          "type": {
+            "kind": "string",
+            "text": "\"ring\" | \"face\" | \"cascade\" | \"path\"",
+            "values": [
+              "ring",
+              "face",
+              "cascade",
+              "path"
+            ]
+          },
+          "description": "Which full-screen timer the wall shows while one of these runs",
+          "default": "face"
+        },
+        {
+          "name": "timerSound",
+          "optional": false,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Soft chimes on the display while the timer runs",
+          "default": true
+        },
+        {
+          "name": "timerTarget",
+          "optional": false,
+          "type": {
+            "kind": "string",
+            "text": "\"all\" | \"this\"",
+            "values": [
+              "all",
+              "this"
+            ]
+          },
+          "description": "Which displays show the timer this module starts",
+          "default": "all"
+        },
+        {
+          "name": "showTitle",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Show the built-in \"Quick timer\" heading"
         }
       ]
     },
@@ -7271,7 +7736,7 @@
             "text": "number"
           },
           "description": "Config schema version. The app updates it when it upgrades an older file; never edit it by hand",
-          "default": 19
+          "default": 23
         },
         {
           "name": "settings",
@@ -7350,6 +7815,15 @@
       "kind": "interface",
       "description": "",
       "fields": [
+        {
+          "name": "artHidden",
+          "optional": true,
+          "type": {
+            "kind": "array",
+            "text": "string[]"
+          },
+          "description": "Paintings the household does not want to see again"
+        },
         {
           "name": "rotationIntervalMs",
           "optional": false,
@@ -7675,6 +8149,25 @@
           "defaultText": "false"
         },
         {
+          "name": "calendarWallEntry",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Let the walls add, change and remove calendar events too, once adding events is on in the Calendar settings. Each display can turn this off for itself",
+          "defaultText": "true"
+        },
+        {
+          "name": "newCardsTouchOff",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Modules added from now on start with their touch switches off. Set by \"All off\" under Settings > Screen > Touch and cleared by \"All on\"; never edit it by hand"
+        },
+        {
           "name": "backupReminder",
           "optional": true,
           "type": {
@@ -7702,13 +8195,22 @@
           "description": "Install updates by itself at a set time (see AutoUpdateSettings). Hub only"
         },
         {
+          "name": "autoBackup",
+          "optional": true,
+          "type": {
+            "kind": "object",
+            "text": "AutoBackupSettings"
+          },
+          "description": "Save backups on the hub by itself on a schedule (see AutoBackupSettings). Hub only"
+        },
+        {
           "name": "locale",
           "optional": true,
           "type": {
             "kind": "string",
             "text": "string"
           },
-          "description": "Language for every display, as a BCP-47 tag (e.g. `en-US`, `de-DE`). Also sets date and number formatting unless `formattingLocale` overrides it",
+          "description": "Language for every display, as a BCP-47 tag (e.g. `en-US`, `de-DE`). Also sets how dates, times and numbers are written unless `formattingLocale` overrides it",
           "defaultText": "\"en-US\""
         },
         {
@@ -7718,7 +8220,7 @@
             "kind": "string",
             "text": "string"
           },
-          "description": "A BCP-47 tag that changes only date and number formatting, leaving the language alone. Unset follows `locale`"
+          "description": "A BCP-47 tag that changes only how dates, times and numbers are written, leaving the language alone. Unset follows `locale`"
         },
         {
           "name": "timeFormat",
@@ -7839,11 +8341,10 @@
             "text": "ScreensaverMode",
             "values": [
               "clock",
-              "blank",
-              "off"
+              "blank"
             ]
           },
-          "description": "What a dimmed display shows: `clock`, `blank`, or `off`"
+          "description": "What the display shows while it dims by itself: `clock` or `blank`"
         }
       ]
     },
@@ -8014,6 +8515,33 @@
           "default": []
         },
         {
+          "name": "calendarOrder",
+          "optional": true,
+          "type": {
+            "kind": "array",
+            "text": "string[]"
+          },
+          "description": "Which calendars keep their rows on a day with more events than fit, most wanted first"
+        },
+        {
+          "name": "swatches",
+          "optional": true,
+          "type": {
+            "kind": "array",
+            "text": "string[]"
+          },
+          "description": "The colours offered when a calendar is recoloured with the Color button in the wall's Calendars sheet"
+        },
+        {
+          "name": "calendarOverrides",
+          "optional": true,
+          "type": {
+            "kind": "object",
+            "text": "Record<string, CalendarOverride>"
+          },
+          "description": "Your own name and color for a Google or iCloud calendar, shown instead of the ones it comes with"
+        },
+        {
           "name": "icalSources",
           "optional": false,
           "type": {
@@ -8077,6 +8605,15 @@
             "text": "boolean"
           },
           "description": "Google only: skip events the signed-in account declined"
+        },
+        {
+          "name": "eventEntry",
+          "optional": true,
+          "type": {
+            "kind": "object",
+            "text": "CalendarEventEntry"
+          },
+          "description": "Adding, changing and removing events from the phone and the wall (see CalendarEventEntry). Absent means off"
         }
       ]
     },
@@ -8276,6 +8813,15 @@
           "defaultText": "true"
         },
         {
+          "name": "layoutLocked",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Keep every module on the screen where it is in the editor: none can be moved, resized or deleted, and none added, until unlocked"
+        },
+        {
           "name": "backgroundImage",
           "optional": false,
           "type": {
@@ -8310,6 +8856,24 @@
             "text": "BackgroundEffects"
           },
           "description": "Brightness, contrast, color and warmth adjustments to the background picture (see BackgroundEffects)"
+        },
+        {
+          "name": "eveningLight",
+          "optional": true,
+          "type": {
+            "kind": "object",
+            "text": "EveningLight"
+          },
+          "description": "Warm and dim the background in the evening, so a picture looks like paper and not a lit screen"
+        },
+        {
+          "name": "artMode",
+          "optional": true,
+          "type": {
+            "kind": "object",
+            "text": "ArtMode"
+          },
+          "description": "Art mode: hide this screen's modules and show only its picture and label"
         },
         {
           "name": "modules",
@@ -8399,7 +8963,7 @@
     "PhotoSource": {
       "name": "PhotoSource",
       "kind": "variants",
-      "description": "Where a stream of pictures comes from: a library folder or a few chosen library pictures, an Immich library, an iCloud shared album, a OneDrive folder, an Unsplash search, collection or picked photos, NASA's Astronomy Picture of the Day, or the walls that come with Home Screens. Photo Slideshow, Full-screen Photo and background rotation all use it",
+      "description": "Where a stream of pictures comes from: a library folder or a few chosen library pictures, an Immich library, an iCloud shared album, a OneDrive folder, an Unsplash search, collection or picked photos, NASA's Astronomy Picture of the Day, paintings from open museum collections, or the walls that come with Home Screens. Photo Slideshow, Full-screen Photo and background rotation all use it",
       "discriminant": "kind",
       "variants": [
         {
@@ -8556,6 +9120,172 @@
           "fields": []
         },
         {
+          "value": "art",
+          "description": "Paintings from Home Screens' own collection of landscapes, seascapes, city views and still lifes; no key needed",
+          "fields": [
+            {
+              "name": "artist",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "text": "string"
+              },
+              "description": "Only paintings by this artist (for example `Claude Monet`)"
+            },
+            {
+              "name": "fromYear",
+              "optional": true,
+              "type": {
+                "kind": "number",
+                "text": "number"
+              },
+              "description": "Only paintings made in or after this year"
+            },
+            {
+              "name": "toYear",
+              "optional": true,
+              "type": {
+                "kind": "number",
+                "text": "number"
+              },
+              "description": "Only paintings made in or before this year"
+            },
+            {
+              "name": "genre",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "text": "ArtGenre",
+                "values": [
+                  "famous",
+                  "landscape",
+                  "seascape",
+                  "cityscape",
+                  "still-life"
+                ]
+              },
+              "description": "Only paintings of this kind of subject"
+            },
+            {
+              "name": "orientation",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "text": "ArtOrientation",
+                "values": [
+                  "portrait",
+                  "landscape",
+                  "any"
+                ]
+              },
+              "description": "Only paintings shaped like this"
+            },
+            {
+              "name": "aspectTolerance",
+              "optional": true,
+              "type": {
+                "kind": "number",
+                "text": "number"
+              },
+              "description": "How far a painting's shape may differ from the screen's before it is skipped"
+            },
+            {
+              "name": "fit",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "text": "ArtFit",
+                "values": [
+                  "framed",
+                  "mat",
+                  "matte",
+                  "cover",
+                  "contain"
+                ]
+              },
+              "description": "How a painting sits on the screen"
+            },
+            {
+              "name": "wall",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "text": "ArtWall",
+                "values": [
+                  "charcoal",
+                  "warm-white",
+                  "sage",
+                  "painting"
+                ]
+              },
+              "description": "The colour of the wall a framed painting hangs on"
+            },
+            {
+              "name": "mat",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "text": "ArtMat",
+                "values": [
+                  "cream",
+                  "white",
+                  "charcoal",
+                  "painting",
+                  "none"
+                ]
+              },
+              "description": "The colour of the mat around the painting"
+            },
+            {
+              "name": "frame",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "text": "ArtFrame",
+                "values": [
+                  "black",
+                  "oak",
+                  "gold",
+                  "white"
+                ]
+              },
+              "description": "The frame around a framed painting"
+            },
+            {
+              "name": "label",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "text": "ArtLabel",
+                "values": [
+                  "brief",
+                  "always",
+                  "off"
+                ]
+              },
+              "description": "Whether a museum label with the title, artist, year and museum is shown"
+            },
+            {
+              "name": "texture",
+              "optional": true,
+              "type": {
+                "kind": "boolean",
+                "text": "boolean"
+              },
+              "description": "A faint canvas weave over the painting"
+            },
+            {
+              "name": "drift",
+              "optional": true,
+              "type": {
+                "kind": "boolean",
+                "text": "boolean"
+              },
+              "description": "Let a painting that fills the screen grow and slide very slowly for its first minute"
+            }
+          ]
+        },
+        {
           "value": "wall",
           "description": "Walls that come with Home Screens, for a rotating background only",
           "fields": [
@@ -8700,6 +9430,7 @@
               "affirmations",
               "date",
               "display-control",
+              "quick-timer",
               "meal-planner",
               "iframe",
               "icon",
@@ -8761,6 +9492,15 @@
           "description": "Card styling (see ModuleStyle)"
         },
         {
+          "name": "locked",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Keep the module where it is in the editor: it cannot be moved, resized or deleted until unlocked"
+        },
+        {
           "name": "schedule",
           "optional": true,
           "type": {
@@ -8805,6 +9545,19 @@
             "text": "string"
           },
           "description": "Draw a button under the module that opens this screen (its id) when tapped. The button carries the screen's name. Unset means no button"
+        },
+        {
+          "name": "openWith",
+          "optional": true,
+          "type": {
+            "kind": "string",
+            "text": "\"card\" | \"button\"",
+            "values": [
+              "button",
+              "card"
+            ]
+          },
+          "description": "How a tap opens `openButtonScreen`: `button` draws the button under the module, `card` makes a tap anywhere on the card open it, with a small arrow in the corner instead of a button. Unset means `button`"
         }
       ]
     },
@@ -9332,6 +10085,15 @@
           "description": "Settings this display overrides (see DisplayNodeSettings)"
         },
         {
+          "name": "newCardsTouchOff",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Whether modules added to this display start with their touch switches off, instead of following the shared `newCardsTouchOff`"
+        },
+        {
           "name": "rules",
           "optional": true,
           "type": {
@@ -9524,6 +10286,15 @@
             "text": "AlertSettings"
           },
           "description": "Alert overlay, replacing the shared object as a whole"
+        },
+        {
+          "name": "calendarWallEntry",
+          "optional": true,
+          "type": {
+            "kind": "boolean",
+            "text": "boolean"
+          },
+          "description": "Add, change and remove calendar events on this wall"
         }
       ]
     },
@@ -9567,6 +10338,7 @@
         "affirmations",
         "date",
         "display-control",
+        "quick-timer",
         "meal-planner",
         "iframe",
         "icon",
@@ -9738,6 +10510,15 @@
       "kind": "interface",
       "description": "",
       "fields": [
+        {
+          "name": "familyRatings",
+          "optional": true,
+          "type": {
+            "kind": "array",
+            "text": "FamilyMealRating[]"
+          },
+          "description": "The family's votes: one per person and recipe (see `meal-ratings.ts`)."
+        },
         {
           "name": "savedMeals",
           "optional": false,
@@ -9928,15 +10709,6 @@
           "description": "Notes"
         },
         {
-          "name": "rating",
-          "optional": true,
-          "type": {
-            "kind": "number",
-            "text": "number"
-          },
-          "description": "Rating, 1 to 5"
-        },
-        {
           "name": "isFavorite",
           "optional": true,
           "type": {
@@ -10068,6 +10840,15 @@
             ]
           },
           "description": "Where the meal plan lives: unset for Home Screens, `mealie` for a connected Mealie"
+        },
+        {
+          "name": "groceryExtrasListId",
+          "optional": true,
+          "type": {
+            "kind": "string",
+            "text": "string"
+          },
+          "description": "A to-do list for the other things to buy (paper towels, dog food). Its open items show at the end of the grocery list on the phone and the wall, and the wall's grocery card adds to it. Unset = none"
         }
       ]
     },
@@ -10573,6 +11354,24 @@
       ]
     },
     {
+      "path": "/api/art/hidden",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/art/now",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "session"
+        }
+      ]
+    },
+    {
       "path": "/api/auth/display-token",
       "methods": [
         {
@@ -10608,6 +11407,15 @@
       ]
     },
     {
+      "path": "/api/auth/google/return",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "session"
+        }
+      ]
+    },
+    {
       "path": "/api/auth/google/status",
       "methods": [
         {
@@ -10616,6 +11424,19 @@
         },
         {
           "method": "DELETE",
+          "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/auth/google/web",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "session"
+        },
+        {
+          "method": "POST",
           "access": "session"
         }
       ]
@@ -10735,6 +11556,15 @@
       ]
     },
     {
+      "path": "/api/backgrounds/pair-live",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "session"
+        }
+      ]
+    },
+    {
       "path": "/api/backgrounds/rotate",
       "methods": [
         {
@@ -10775,6 +11605,67 @@
       ]
     },
     {
+      "path": "/api/backup/auto",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "session"
+        },
+        {
+          "method": "POST",
+          "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/backup/auto/files/{name}",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "session"
+        },
+        {
+          "method": "DELETE",
+          "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/backup/auto/link",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "session"
+        },
+        {
+          "method": "POST",
+          "access": "session"
+        },
+        {
+          "method": "DELETE",
+          "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/backup/auto/secrets",
+      "methods": [
+        {
+          "method": "PUT",
+          "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/backup/auto/test",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "session"
+        }
+      ]
+    },
+    {
       "path": "/api/backup/credentials",
       "methods": [
         {
@@ -10789,6 +11680,15 @@
         {
           "method": "GET",
           "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/backup/latest",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "open"
         }
       ]
     },
@@ -10833,11 +11733,55 @@
       ]
     },
     {
+      "path": "/api/calendar/appearance",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "display"
+        }
+      ]
+    },
+    {
       "path": "/api/calendar/check",
       "methods": [
         {
           "method": "POST",
           "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/calendar/entry",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "display"
+        }
+      ]
+    },
+    {
+      "path": "/api/calendar/events",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "display"
+        }
+      ]
+    },
+    {
+      "path": "/api/calendar/events/{id}",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "display"
+        },
+        {
+          "method": "PATCH",
+          "access": "display"
+        },
+        {
+          "method": "DELETE",
+          "access": "display"
         }
       ]
     },
@@ -11027,6 +11971,15 @@
       ]
     },
     {
+      "path": "/api/display/claim",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "open"
+        }
+      ]
+    },
+    {
       "path": "/api/display/console-log",
       "methods": [
         {
@@ -11068,6 +12021,32 @@
         {
           "method": "GET",
           "access": "adopted"
+        }
+      ]
+    },
+    {
+      "path": "/api/display/walls",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "session"
+        },
+        {
+          "method": "POST",
+          "access": "session"
+        },
+        {
+          "method": "DELETE",
+          "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/display/walls/keep",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "session"
         }
       ]
     },
@@ -11168,6 +12147,36 @@
       ]
     },
     {
+      "path": "/api/grown-up-code",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "open"
+        },
+        {
+          "method": "PUT",
+          "access": "session"
+        },
+        {
+          "method": "DELETE",
+          "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/grown-up-code/unlock",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "open"
+        },
+        {
+          "method": "DELETE",
+          "access": "session"
+        }
+      ]
+    },
+    {
       "path": "/api/health",
       "methods": [
         {
@@ -11239,6 +12248,24 @@
         {
           "method": "POST",
           "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/icloud/serve",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "display"
+        }
+      ]
+    },
+    {
+      "path": "/api/icloud/video",
+      "methods": [
+        {
+          "method": "GET",
+          "access": "media"
         }
       ]
     },
@@ -11399,7 +12426,7 @@
       "methods": [
         {
           "method": "POST",
-          "access": "session"
+          "access": "display"
         }
       ]
     },
@@ -11412,7 +12439,16 @@
         },
         {
           "method": "DELETE",
-          "access": "session"
+          "access": "display"
+        }
+      ]
+    },
+    {
+      "path": "/api/mealie/shopping/recipe",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "display"
         }
       ]
     },
@@ -11470,6 +12506,24 @@
       ]
     },
     {
+      "path": "/api/meals/plan/wall",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "display"
+        }
+      ]
+    },
+    {
+      "path": "/api/meals/ratings",
+      "methods": [
+        {
+          "method": "POST",
+          "access": "display"
+        }
+      ]
+    },
+    {
       "path": "/api/news",
       "methods": [
         {
@@ -11487,7 +12541,7 @@
         },
         {
           "method": "POST",
-          "access": "session"
+          "access": "display"
         }
       ]
     },
@@ -11500,7 +12554,7 @@
         },
         {
           "method": "DELETE",
-          "access": "session"
+          "access": "display"
         }
       ]
     },
@@ -11823,6 +12877,15 @@
         },
         {
           "method": "DELETE",
+          "access": "session"
+        }
+      ]
+    },
+    {
+      "path": "/api/secrets/attention",
+      "methods": [
+        {
+          "method": "GET",
           "access": "session"
         }
       ]
@@ -12214,7 +13277,7 @@
       "methods": [
         {
           "method": "POST",
-          "access": "session"
+          "access": "display"
         }
       ]
     },
@@ -12227,7 +13290,7 @@
         },
         {
           "method": "DELETE",
-          "access": "session"
+          "access": "display"
         }
       ]
     },

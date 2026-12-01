@@ -12,9 +12,9 @@ nextjs:
 
 ## How the pieces fit
 
-- **The wall** shows a **Notes** module. Pick one of twenty-two views, from a full board or a single line along the bottom of the screen to a chalkboard or a neon sign. The wall only shows notes; nothing can be changed from it.
+- **The wall** shows a **Notes** module. Pick one of twenty-two views, from a full board or a single line along the bottom of the screen to a chalkboard or a neon sign. On a touchscreen, anyone can [draw a note](#5-draw-a-note-on-the-wall) or [type one](#6-write-a-note-on-the-wall) right there. Changing notes and taking them down stays on the phone and in the editor.
 - **The family remote** at `/remote` has a **Notes** tab. That is where most notes are written, changed, taken down and posted again.
-- **The editor** puts the board on a screen and picks how it looks. Its **Manage notes** button writes and changes notes from the computer too.
+- **The editor** puts the board on a screen and picks how it looks. Its **Edit notes** button writes and changes notes from the computer too.
 
 There is one board for the whole house. Put the Notes module on as many screens and displays as you like, each in its own view, and they all show the same notes.
 
@@ -22,7 +22,7 @@ There is one board for the whole house. Put the Notes module on as many screens 
 
 In the editor, drag **Notes** from the **Personal** group onto a screen, then pick a **View** in its settings. **Board** is the default: one row per note, newest first, with pinned notes on top. The settings below the view change with it, so you only see the ones that view uses. The [views](#the-views) are described further down.
 
-Until someone writes a note, the module says "Nothing on the board. Write a note on your phone and it shows up here."
+Until someone writes a note, the module says "Nothing on the board. Write a note on your phone and it shows up here." With **Draw on the wall** on, it says "Nothing on the board. Draw a note here, or write one on your phone." and shows the **Draw a note** button. With only **Write on the wall** on, it says "Nothing on the board. Write a note here or on your phone." and shows **Write a note**. With both on, it says "Nothing on the board. Draw or write a note here, or write one on your phone." and the one button is **Leave a note**.
 
 ## 2. Write a note on your phone
 
@@ -32,7 +32,7 @@ The **Write a note** bar sits above the tab bar. For a quick one, type it and pr
 
 - **Note**: up to 500 characters of plain text. The counter shows how many you have used.
 - **From**: who wrote it. Pick a person from your family under **Settings > Family**, or **Nobody** for a note from the whole house. Your phone remembers the last pick, so your next note is already from you, and so is a quick note from the bar. A note from nobody shows on the wall as from "Someone".
-- **Show for**: how long it stays on the wall. **12 hours**, **1 day** (the default), **3 days**, **1 week**, or **Keep**, which stays until you take it down. Good for the WiFi password or the babysitter's number.
+- **Show for**: how long it stays on the wall. **12 hours**, **1 day** (the default), **3 days**, **1 week**, or **Keep**, which stays until you take it down. Good for the Wi-Fi password or the babysitter's number.
 - **Pin to top**: keeps the note above all the others, with a pin, in every view that has an order.
 - **Important**: shows the note in red on the wall, for the things nobody can miss.
 
@@ -51,13 +51,51 @@ Notes stay in Gone for a week, then they are cleared away for you.
 
 ## 4. Write notes from the editor
 
-Select the Notes module in the editor and press **Manage notes** at the top of its settings. The **Family notes** window has the same choices as the phone:
+Select the Notes module in the editor and press **Edit notes** at the top of its settings. The **Family notes** window has the same choices as the phone:
 
 - **New note** at the top: type the note, pick **From** and **Show for**, switch on **Pin to top** or **Important** if you want them, and press **Post**. Ctrl+Enter, or Cmd+Enter on a Mac, posts too. The editor remembers who you last posted as.
 - **On the wall** lists every note that is up now. Click into a note's words to change them. Each note also has its own **From** and **Show for**, a pin and an important switch, and **Take down**. Changing **Show for** starts its time over from now.
 - **Gone** lists the notes that came down in the last week, each with **Post again** and **Delete**. Delete asks first.
 
 The canvas shows the change straight away, and the wall a few seconds later.
+
+## 5. Draw a note on the wall
+
+On a touchscreen wall, a Notes module with **Draw on the wall** switched on has a **Draw a note** button at the foot of the card (by the tray on the Whiteboard and the Chalkboard). It is on for a new Notes module, and off for one you already had until you switch it on in the module's settings.
+
+1. Tap **Draw a note**. A page opens with six colours, a thin pen and a thick pen. Draw with a finger. Two people can draw at once, each finger makes its own line.
+2. **Undo** takes back one line at a time. **Start over** empties the page, and **Undo** brings it back if that was a mistake.
+3. Tap **Next**, tap who drew it (or **Nobody**), and pick how long it stays: **12 hours**, **1 day**, **3 days** or **1 week**.
+4. Tap **Put it on the board**. The wall says it is up and offers **Undo** for a few seconds. Undo takes it off the board and hands the page back: the button reads **Finish your drawing**, so you can fix it and put it up again.
+
+If the module has **Write on the wall** on too, the button reads **Leave a note** and the page has a **Draw / Write** switch at the top. See the next section.
+
+Good to know:
+
+- A drawing is a note like any other. It shows in every view, on every screen, and comes down on its own when its time is up. Each view draws it in its own style: chalk on the Chalkboard, marker on the Whiteboard, dark ink on a Sticky paper. The one-line views (Strip, Ticker, Compact) have no room for a picture and say "Drawing".
+- On a card a drawing takes the room of a two-line note. Tap it to see it large. A typed note opens the same way: a card shows two or three lines of a long one, and a tap on it shows every word.
+- When a card has more notes than it has room for, tap **and 3 more** (the number is however many are left) to see every note in one list, scrolled with a finger. Tap a note there to see it large; **Close** goes back to the list.
+- **Close** with something on the page asks before throwing it away. If nobody touches the page for two minutes it closes by itself and keeps the drawing for ten minutes: the button then reads **Finish your drawing**.
+- On the phone and in the editor a drawing shows as a small picture. You can change who it is from, how long it stays, pin it, mark it important, take it down and post it again. The picture itself cannot be changed, and the phone cannot draw.
+- The board keeps at most 12 drawings up at once. One more takes down the oldest drawing that is not pinned, and the wall says so. It goes to **Gone** on the phone, where you can post it again for a week. Undo on the new drawing puts the old one back.
+- The views with no room for the button are Strip, Ticker, Compact, Count, Spotlight, Latest, Neon and Letterboard. Put a second Notes module in another view on the screen if you want to draw from there. A module set to show **Pinned only** or **Important only** has no button either, because a new drawing would never show on it.
+
+
+## 6. Write a note on the wall
+
+On a touchscreen wall, a Notes module with **Write on the wall** switched on has a **Write a note** button in the same place as the drawing one. It is on for a new Notes module, and off for one you already had until you switch it on. When both switches are on there is one button, **Leave a note**, and the page that opens has **Draw** and **Write** at the top.
+
+1. Tap **Write a note** (or **Leave a note**, then **Write**). A box and the wall's keyboard open.
+2. Type the note, up to 200 letters. The first letter of a sentence is a capital by itself, and **123** has numbers and marks. Hold the delete key to take back several letters.
+3. Tap **Next**, tap who it is from (or **Nobody**), and pick how long it stays.
+4. Tap **Put it on the board**. **Undo** takes it off again and keeps the words: the button reads **Finish your note**.
+
+Good to know:
+
+- A note typed on the wall is an ordinary note. On the phone and in the editor you can change its words, pin it, mark it important or take it down.
+- **Draw** and **Write** each keep what is on them while you look at the other. One note goes up, the side you are on. If the other side has something on it, it waits on the button for ten minutes (**Finish your drawing** or **Finish your note**).
+- **Close** with words in the box asks before throwing them away, and a sheet nobody touches for two minutes closes and keeps them for ten minutes, the same as a drawing.
+- Longer notes, and notes that stay up for good, are written on the phone.
 
 ## The views
 
@@ -69,7 +107,7 @@ The layouts sit on the module's own card, which follows the **Style** section li
 
 - **Board**: one row per note with the writer's initial in their colour, their name, how long ago, and up to two lines of the note. The default, and the one most families want.
 - **Cards**: each note on its own card. A wider module gets more columns, up to three, and a pinned note spans the whole row.
-- **Sticky**: paper notes in each person's colour, each leaning a little, like a fridge door. Important notes are on red paper.
+- **Sticky**: paper notes in each person's colour, each leaning a little, like a fridge door. Important notes keep their writer's paper and get a red band across the top with a warning sign and the word Important (the sign alone on a narrow note).
 - **Bubbles**: the family group chat. Newest at the bottom, the name in the writer's colour.
 - **Spotlight**: one note at a time in large type, with "2 of 6" underneath. Moves on every few seconds, and pinned or important notes stay up for two turns.
 - **Compact**: one line per note, cut short if it is long, with the age on the right. Fits a lot in a small box next to a clock.
@@ -84,7 +122,7 @@ The layouts sit on the module's own card, which follows the **Style** section li
 
 ### Materials
 
-A material turns the whole card into something from around the house, with its own colours and lettering. Because it brings its own look, the editor hides the card's **Background**, **Text Color**, **Border Color**, **Border Width**, **Font Family** and **Frosted glass** for it. The rest of the Style section, such as **Text size**, corner rounding, space inside, **Solid** and shadow, still works.
+A material turns the whole card into something from around the house, with its own colours and lettering. Because it brings its own look, the editor hides the card's **Background**, **Text color**, **Border color**, **Border width**, **Font family** and **Frosted glass** for it. The rest of the Style section, such as **Text size**, corner rounding, space inside, **Solid** and shadow, still works.
 
 - **Chalkboard**: a slate in a wooden frame with a chalk tray. Notes in chalk handwriting, names in a lighter version of each person's colour, a star on the pinned note and yellow chalk for an important one.
 - **Letterboard**: black felt in an oak frame with chunky white plastic letters, like a hallway letter board. One note at a time, moving on like Spotlight, with a small letter tag for who wrote it.
@@ -101,10 +139,12 @@ Most views use every setting below. The editor hides the ones a view does not us
 
 - **Heading** and **Show title**: the name at the top of the board. Leave it empty to show "Notes". On Headline it is the newspaper's name. Strip, Ticker, Count, Latest, Letterboard, Fridge, Notebook and Neon have no heading.
 - **Which notes**: **Every note**, **Pinned only** or **Important only**. Handy for a second board that only shows what really matters. Timeline and By person always show every note.
-- **Notes to show**: how many notes fit before the rest become "and 3 more", from 1 to 20. Five unless you change it. Used by Board, Cards, Sticky, Bubbles, Compact, Timeline, Focus, Pinned and new, Chalkboard, Whiteboard, Fridge, Notebook, Receipt and Headline. Spotlight, Strip, Ticker, Letterboard and Neon go through every note in turn.
+- **Notes to show**: how many notes fit before the rest become "and 3 more", from 1 to 20. Five unless you change it. On a touchscreen that line is a button that opens every note. Used by Board, Cards, Sticky, Bubbles, Compact, Timeline, Focus, Pinned and new, Chalkboard, Whiteboard, Fridge, Notebook, Receipt and Headline. Spotlight, Strip, Ticker, Letterboard and Neon go through every note in turn.
 - **Show who** and **Show how long ago**: the writer's initial and name, and the age of each note ("25m ago", "2h ago", then the day of the week, then the date once it is a week old). Both on unless you turn them off. Count and By person do not have these switches, because they are about who wrote what.
 - **Seconds per note**: how long Spotlight, Strip, Letterboard and Neon stay on each note before moving on, from 5 to 60. Ten unless you change it.
 - **Scroll speed (seconds per note)**: how slowly Ticker crawls, from 3 to 30. A higher number is slower.
+- **Draw on the wall**: shows the **Draw a note** button on a touchscreen wall. On for a new module. Switch it off on every Notes module and nobody can draw from the wall.
+- **Write on the wall**: shows a **Write a note** button on a touchscreen wall, for typing a short note on the wall's own keyboard. On for a new module. With **Draw on the wall** on too, one **Leave a note** button offers both. Switch it off on every Notes module and nobody can type a note from the wall.
 
 ## Show the board only when there is something on it
 
@@ -118,7 +158,9 @@ The same values work in [display rules](/docs/profiles#display-rules), for examp
 
 ## Who can post
 
-Notes are written on the family remote or in the editor. Once you [set a password](/docs/remote-control#ask-for-a-password), that means a phone or computer that is signed in. The kids' page at `/chores` cannot post notes, so a kid who wants something on the wall asks a grown-up's phone. The wall itself only shows them.
+Notes with every choice (up to 500 letters, pinned, important, or kept for good) are written on the family remote or in the editor. Once you [set a password](/docs/remote-control#ask-for-a-password), that means a phone or computer that is signed in. The kids' page at `/chores` cannot post notes.
+
+The wall can post two things: a drawing, while some Notes module has **Draw on the wall** on, and a short typed note of up to 200 letters, while some Notes module has **Write on the wall** on. Anyone standing at the wall can use them, and there is no code to type first. The wall cannot pin, mark important, keep a note for good, change a note or take one down, apart from **Undo** right after its own note goes up. To stop either, switch it off on every Notes module.
 
 ## When someone leaves the family
 
@@ -130,7 +172,7 @@ The Notes tab on the phone has two pages, switched at the top: **Board** is this
 
 ## Where the data lives
 
-Notes are kept on the hub in `data/notes.json`, next to lists, chores and meals, and are included in backups. They are not part of the layout, so editing a screen in the editor never touches a note.
+Notes are kept on the hub, next to lists, chores and meals, and are included in backups. They are not part of the layout, so editing a screen in the editor never touches a note.
 
 ## Next steps
 

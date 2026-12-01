@@ -48,7 +48,8 @@ import type {
 } from '@/types/timetables';
 import { DAY_KEYS } from '@/types/timetables';
 import { memberInitials } from '@/lib/family-avatar';
-import { parseTimeToMinutes } from '@/lib/sleep-timeline';
+import { formatClockMinutes, parseTimeToMinutes } from './clock-time';
+import { addIsoDays, isoWeekday, mondayOf } from './iso-date';
 import { isoDateInTZ, toTZWallTime } from '@/lib/timezone';
 
 // ---------------------------------------------------------------------------
@@ -385,6 +386,28 @@ const TIME_WIDTH_EM: Record<TimeFormat, number> = { '24h': 3.3, '12h': 5.3 };
  */
 const TIME_FIT_EM: Record<TimeFormat, number> = { '24h': 3.01, '12h': 4.82 };
 
+/** The widest time each table above was measured on, in characters: "12:45 PM" and "12:45". */
+const MEASURED_TIME_CHARS: Record<TimeFormat, number> = { '24h': 5, '12h': 8 };
+const timeCharsCache = new Map<string, number>();
+
+/**
+ * A width from one of the tables above for a time written in `locale`,
+ * stretched by how much longer that language's widest time is than the one
+ * measured ("12:45 p. m." in Spanish is three characters over "12:45 PM").
+ * The widest face is a mono one, where every character is as wide as the next,
+ * so stretching by characters keeps the estimate an over-estimate. A language
+ * whose time is no longer keeps the table's width.
+ */
+function timeEm(table: Record<TimeFormat, number>, format: TimeFormat, locale = 'en-US'): number {
+  const key = `${format}|${locale}`;
+  let chars = timeCharsCache.get(key);
+  if (chars === undefined) {
+    chars = formatClockMinutes(12 * 60 + 45, format, locale).length;
+    timeCharsCache.set(key, chars);
+  }
+  return table[format] * Math.max(1, chars / MEASURED_TIME_CHARS[format]);
+}
+
 /**
  * How long the words the component wraps a value in are, in characters, and
  * how long the strings it composes come out.
@@ -487,48 +510,15 @@ const FIT_STEPS = 16;
 // Calendar arithmetic
 // ---------------------------------------------------------------------------
 
-/**
- * Dates move around as 'YYYY-MM-DD' strings and the arithmetic runs in UTC, so
- * no clock change in the host or the display zone can ever add or drop a day.
- * The one place a real instant is read is `toTZWallTime`, which shifts it to
- * the display's wall clock first.
- */
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
-function utcOf(isoDate: string): number {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  return Date.UTC(y, m - 1, d);
-}
-
-function isoOf(utcMs: number): string {
-  const d = new Date(utcMs);
-  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
-}
-
-const DAY_MS = 86_400_000;
-
-/** `isoDate` shifted by whole days. Negative counts move backwards. */
-export function addDays(isoDate: string, days: number): string {
-  return isoOf(utcOf(isoDate) + days * DAY_MS);
-}
-
-/** 0 = Sunday through 6 = Saturday. */
-function weekdayOf(isoDate: string): number {
-  return new Date(utcOf(isoDate)).getUTCDay();
-}
+// Dates move around as 'YYYY-MM-DD' strings and the arithmetic runs in UTC
+// (see `iso-date`), so no clock change in the host or the display zone can
+// ever add or drop a day. The one place a real instant is read is
+// `toTZWallTime`, which shifts it to the display's wall clock first.
 
 /** The day column this date belongs in, or null at the weekend. */
 export function dayKeyOf(isoDate: string): DayKey | null {
-  const index = weekdayOf(isoDate);
+  const index = isoWeekday(isoDate);
   return index >= 1 && index <= 5 ? DAY_KEYS[index - 1] : null;
-}
-
-/** The Monday of this date's week. Saturday and Sunday belong to the week that just ended. */
-export function mondayOf(isoDate: string): string {
-  const index = weekdayOf(isoDate);
-  return addDays(isoDate, index === 0 ? -6 : 1 - index);
 }
 
 /**
@@ -1064,12 +1054,12 @@ export function closureOn(date: string, ctx: FocusContext): string | undefined {
 
 /** The first weekday after `date` on which school is actually open. */
 function nextSchoolDay(date: string, ctx: FocusContext): string {
-  let probe = addDays(date, 1);
+  let probe = addIsoDays(date, 1);
   // A year of walking is far past any real holiday; the guard is only here so a
   // household that somehow marks every day off still gets a card.
   for (let i = 0; i < 370; i++) {
     if (dayKeyOf(probe) && !closureOn(probe, ctx)) return probe;
-    probe = addDays(probe, 1);
+    probe = addIsoDays(probe, 1);
   }
   return date;
 }
@@ -1082,7 +1072,7 @@ function lastSchoolDayOfWeek(
 ): { day: DayKey; date: string } | null {
   for (let i = DAY_KEYS.length - 1; i >= 0; i--) {
     const day = DAY_KEYS[i];
-    const date = addDays(weekStart, i);
+    const date = addIsoDays(weekStart, i);
     if (closureOn(date, ctx)) continue;
     const blocks = dayBlocks(ctx.timetable, ctx.school, ctx.subjects, day, week, endsAfterOn(date, ctx), notesOn(ctx.timetable, date).cancelled);
     if (daySpan(blocks)) return { day, date };
@@ -1116,7 +1106,7 @@ export function resolveFocus(now: Date, timeZone: string | undefined, ctx: Focus
     labelKind = 'date';
     holiday = { name: current.name, backOn: focusDate };
   } else if (!todayKey) {
-    focusDate = addDays(mondayOf(today), 7);
+    focusDate = addIsoDays(mondayOf(today), 7);
     labelKind = 'weekday';
   } else {
     const thisMonday = mondayOf(today);
@@ -1143,7 +1133,7 @@ export function resolveFocus(now: Date, timeZone: string | undefined, ctx: Focus
       minutesInZone(now, timeZone) >= overFor;
 
     if (rollOver) {
-      focusDate = addDays(thisMonday, 7);
+      focusDate = addIsoDays(thisMonday, 7);
       labelKind = 'weekday';
     } else {
       focusDate = today;
@@ -1165,7 +1155,7 @@ export function resolveFocus(now: Date, timeZone: string | undefined, ctx: Focus
   const shortDays: Partial<Record<DayKey, { label: string; endsAfterPeriod: number }>> = {};
   const notes: Partial<Record<DayKey, DayNotes>> = {};
   DAY_KEYS.forEach((day, i) => {
-    const date = addDays(weekStart, i);
+    const date = addIsoDays(weekStart, i);
     dayDates[day] = date;
     const closed = closureOn(date, ctx);
     if (closed) closedDays[day] = closed;
@@ -1293,6 +1283,8 @@ export interface CardMetricsInput {
   hasLegend?: boolean;
   /** The household's clock. A 12-hour time is half as wide again. */
   timeFormat: TimeFormat;
+  /** The formatting language the times are written in, which can make them longer. Omitted = en-US. */
+  locale?: string;
   /**
    * What the card has given up to draw at the size it was asked for. Omitted,
    * it has given up nothing, which is the case whenever the card chose its own
@@ -1566,7 +1558,7 @@ function gutterMetrics(input: CardMetricsInput, base: number, times: GutterTimes
   // fallback here that disagreed with the component's was a bug: a household
   // that never touched the clock setting drew "12:45 PM" in a gutter budgeted
   // for "12:45", so every row lost its last characters.
-  const width = TIME_WIDTH_EM[input.timeFormat];
+  const width = timeEm(TIME_WIDTH_EM, input.timeFormat, input.locale);
   let px = Math.max(wanted, timePx * width + GUTTER_PAD_PX);
   const cap = Math.max(wanted, input.cardWidth * GUTTER_MAX_SHARE);
   let bare = false;
@@ -1579,7 +1571,7 @@ function gutterMetrics(input: CardMetricsInput, base: number, times: GutterTimes
       // ("10:35 AI"). A school day does not need the day period to be read,
       // so it goes, and the hour and minutes are drawn whole.
       bare = true;
-      const bareWidth = TIME_WIDTH_EM['24h'];
+      const bareWidth = timeEm(TIME_WIDTH_EM, '24h', input.locale);
       timePx = Math.min(timePx, Math.max(GUTTER_MIN_TIME_PX, (px - GUTTER_PAD_PX) / bareWidth));
       px = Math.min(cap, Math.max(wanted, timePx * bareWidth + GUTTER_PAD_PX));
     } else {
@@ -2578,6 +2570,8 @@ export interface TimetableCardInput {
   showStartTimes?: boolean;
   /** The household's clock, which decides how wide every time on the card is. */
   timeFormat: TimeFormat;
+  /** The formatting language the times are written in, which can make them longer. Omitted = en-US. */
+  locale?: string;
   /**
    * The length of the words the component will put around a time, a room or a
    * date, and of the sentences it composes out of them, in characters.
@@ -2612,6 +2606,7 @@ export function cardModel(input: TimetableCardInput): TimetableCardModel {
   const badgedCourse = usualCourse(timetable);
   const words = input.words ?? DEFAULT_WORDS;
   const format = input.timeFormat;
+  const timeFit = timeEm(TIME_FIT_EM, format, input.locale);
 
   /**
    * How much width a cell in one of the two kinds of column has, in pixels.
@@ -2681,7 +2676,7 @@ export function cardModel(input: TimetableCardInput): TimetableCardModel {
   const endCapForm = (): 'sentence' | 'time' | 'bare' | 'none' => {
     const px = printPx(CARD_TEXT.tail);
     const available = columnRawPx(true);
-    const time = TIME_FIT_EM[format];
+    const time = timeFit;
     if ((END_CAP_FURNITURE_EM + labelWidthEm(words.endCap) + time) * px <= available) return 'sentence';
     if ((END_CAP_FURNITURE_EM + time) * px <= available) return 'time';
     if ((END_CAP_BARE_EM + time) * px <= available) return 'bare';
@@ -2699,7 +2694,7 @@ export function cardModel(input: TimetableCardInput): TimetableCardModel {
   const careForm = (name: string, rich: boolean, withName: boolean): CareCardCell['form'] => {
     const px = printPx(CARD_TEXT.care);
     const available = columnRawPx(rich);
-    const time = TIME_FIT_EM[format];
+    const time = timeFit;
     if (withName && (labelWidthEm(name.length + words.careFull) + time + CARE_NAME_PAD_EM) * px <= available) {
       return 'full';
     }
@@ -2834,7 +2829,7 @@ export function cardModel(input: TimetableCardInput): TimetableCardModel {
 
   /** Whether the words around a late start fit the cell the note is drawn in. */
   const lateStartWordFits = (rich: boolean): boolean =>
-    (labelWidthEm(words.lateStart) + TIME_FIT_EM[format]) * printPx(CARD_TEXT.late) <= columnPx(rich);
+    (labelWidthEm(words.lateStart) + timeFit) * printPx(CARD_TEXT.late) <= columnPx(rich);
 
   /**
    * How much of the day line the header row has the width for.
@@ -2873,11 +2868,11 @@ export function cardModel(input: TimetableCardInput): TimetableCardModel {
     const classPx = classChars ? chip(classChars, HEADER_ROW.classEm) : 0;
     // The week badge is one letter inside a lozenge of its own.
     const badgePx = badge ? chip(1, HEADER_ROW.badgeEm) + HEADER_ROW.badgeEm * base : 0;
-    const times = 2 * TIME_FIT_EM[format] + labelWidthEm(1);
+    const times = 2 * timeFit + labelWidthEm(1);
     const meta = {
       care: (labelWidthEm(focusWordChars + words.timeRange) + times
         + labelWidthEm(careChars + words.careFull + SEPARATOR_CHARS)
-        + TIME_FIT_EM[format]) * metaPx,
+        + timeFit) * metaPx,
       full: (labelWidthEm(focusWordChars + words.timeRange) + times) * metaPx,
       compact: times * metaPx,
       none: 0,
@@ -3111,7 +3106,7 @@ export function cardModel(input: TimetableCardInput): TimetableCardModel {
       // the afternoon to itself, and half of it less the gap between them
       // where two share the row.
       const width = foldEntryWidthPx(metrics, rich, folded.length);
-      const timePx = TIME_FIT_EM[format] * printPx(CARD_TEXT.room);
+      const timePx = timeFit * printPx(CARD_TEXT.room);
       cells.push({
         rowStart: foldRow,
         rowEnd: foldRow + 1,
@@ -3224,7 +3219,7 @@ export function cardModel(input: TimetableCardInput): TimetableCardModel {
       id: input.member.id,
       name: input.member.name,
       color: input.member.color,
-      initials: memberInitials(input.member.name, { max: 2 }),
+      initials: memberInitials(input.member.name),
     },
     className: timetable.className,
     detail,
@@ -3273,7 +3268,7 @@ export function cardModel(input: TimetableCardInput): TimetableCardModel {
     const today = focus.notes[focus.focusDay];
     const tests = today && today.tests.size ? [...today.tests.values()].map((name) => name ?? '') : undefined;
     if (focus.focusLabelKind !== 'today') return tests ? { tests } : {};
-    const next = notesOn(timetable, addDays(focus.focusDate, 1));
+    const next = notesOn(timetable, addIsoDays(focus.focusDate, 1));
     const cancelled = [...next.cancelled].sort((a, b) => a - b);
     const nextTests = [...next.tests.values()].map((name) => name ?? '');
     const tomorrow = nextTests.length || cancelled.length ? { tests: nextTests, cancelled } : undefined;

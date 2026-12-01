@@ -1,11 +1,15 @@
 'use client';
 
 import { editorFetch, isSessionExpired as isSessionExpiredError, sessionExpired } from '@/lib/editor-fetch';
-import { readJson, refusalMessage } from '@/lib/hub-request';
+import { readJson, refusalMessage, refusalSentence } from '@/lib/hub-request';
+import type { TranslateFn } from '@/i18n/types';
 import { refusalFromBody, type RefusalParams } from '@/lib/refusal';
 import type { MediaUse } from '@/lib/media-usage';
 import { displayCache } from '@/lib/display-cache';
 import { PHOTO_SOURCE_MEDIA_PATH } from '@/lib/photo-source';
+import { companionsLast, isVideoUpload, liveUploadPairing } from '@/lib/media-formats';
+import { fileNameOf } from '@/lib/media-paths';
+import { isUnplayableVideo } from '@/lib/video-codec';
 
 /**
  * Client-side counterpart to `library-files.ts` (the server's filesystem
@@ -128,6 +132,19 @@ export function moveLibraryFiles(files: string[], directory: string): Promise<Li
   return libraryAction('/api/backgrounds/move', 'POST', { files, directory });
 }
 
+export interface PairLiveResult {
+  /** Each video renamed to its picture's Live Photo clip. */
+  paired: { from: string; to: string }[];
+  rewritten: number;
+  revision: string;
+  previousRevision: string;
+}
+
+/** Pair a folder's iPhone exports ('' for the top level): each `IMG_1.MOV` beside `IMG_1.JPG` becomes its clip. */
+export function pairLiveClips(directory: string): Promise<LibraryActionResult<PairLiveResult>> {
+  return libraryAction('/api/backgrounds/pair-live', 'POST', { directory });
+}
+
 export function createLibraryFolder(name: string, parent?: string): Promise<LibraryActionResult<{ path: string }>> {
   return libraryAction('/api/backgrounds/directories', 'POST', parent ? { name, parent } : { name });
 }
@@ -219,43 +236,123 @@ export function invalidateLibraryReads(): void {
 export interface UploadOutcome {
   /** Serve URLs of the files the hub took, in order. */
   uploaded: string[];
-  /** The last failure: the hub's own sentence, or null when the request never got an answer. */
-  error: { message: string | null; file: string } | null;
+  /** Videos held back because the wall cannot play them (see `isUnplayableVideo`), by name. */
+  unplayable: string[];
+  /**
+   * Every file that did not land, in order: the hub's answer (a refusal code
+   * a surface phrases with `uploadFailureText`, which names the file) and
+   * status, or nulls when the request never got an answer.
+   */
+  errors: UploadFailure[];
+}
+
+export interface UploadFailure {
+  body: unknown;
+  status: number | null;
+  file: string;
+}
+
+interface UploadOptions {
+  onProgress?: (index: number, total: number) => void;
+  /** Put the one file in place of this library file, keeping its name, instead of adding it. */
+  replacePath?: string;
 }
 
 /**
  * Upload files into one library folder, one request per file so a big video
- * never holds up the rest and each failure names its file. The one upload
- * path the editor's library grid and the Image module's Upload button share.
+ * never holds up the rest and each failure names its file. A video the wall
+ * cannot play would upload fine and then show as a black slide, so it stays
+ * behind and is named in `unplayable` while the rest go. The one upload path
+ * of the editor: Settings > Pictures & videos (adding and replacing), the
+ * picture picker, and the Image and Video modules' Upload buttons. An
+ * expired session rejects with the error `editorFetch` throws.
  */
 export async function uploadLibraryFiles(
   files: ArrayLike<File>,
   folder: string,
-  onProgress?: (index: number, total: number) => void,
+  { onProgress, replacePath }: UploadOptions = {},
 ): Promise<UploadOutcome> {
-  const outcome: UploadOutcome = { uploaded: [], error: null };
-  for (let i = 0; i < files.length; i++) {
-    onProgress?.(i, files.length);
+  const outcome: UploadOutcome = { uploaded: [], unplayable: [], errors: [] };
+  const ordered = replacePath ? Array.from(files) : companionsLast(Array.from(files));
+  const pairing = liveUploadPairing();
+  for (let i = 0; i < ordered.length; i++) {
+    const sent = ordered[i];
+    // A Live Photo clip follows its picture to the name it was saved under.
+    const pairedName = replacePath ? sent.name : pairing.nameFor(sent.name);
+    const file = pairedName === sent.name ? sent : new File([sent], pairedName, { type: sent.type, lastModified: sent.lastModified });
+    onProgress?.(i, ordered.length);
+    if (isVideoUpload(file) && await isUnplayableVideo(file)) {
+      outcome.unplayable.push(sent.name);
+      continue;
+    }
     const formData = new FormData();
-    formData.append('file', files[i]);
-    if (folder) formData.append('directory', folder);
+    if (replacePath) formData.append('replace', replacePath);
+    formData.append('file', file);
+    if (folder && !replacePath) formData.append('directory', folder);
     try {
       // A video can take longer than the usual limit to send.
       const res = await editorFetch('/api/backgrounds', { method: 'POST', body: formData, timeoutMs: null });
       const data = (await res.json().catch(() => null)) as { path?: string; paths?: string[]; error?: string } | null;
       if (!res.ok) {
-        outcome.error = { message: data?.error ?? null, file: files[i].name };
+        outcome.errors.push({ body: data, status: res.status, file: sent.name });
       } else if (data?.path) {
         outcome.uploaded.push(data.path);
+        const saved = libraryFileFromServeUrl(data.path);
+        if (saved) pairing.landed(sent.name, fileNameOf(saved));
       } else if (data?.paths) {
         outcome.uploaded.push(...data.paths);
       }
     } catch (err) {
       if (isSessionExpiredError(err)) throw err;
-      outcome.error = { message: null, file: files[i].name };
+      outcome.errors.push({ body: null, status: null, file: sent.name });
     }
   }
   if (outcome.uploaded.length > 0) invalidateLibraryReads();
   return outcome;
 }
 
+/**
+ * Why an upload did not land, in the household's language: the hub's refusal
+ * (a file too big, a kind the library does not take) when it named one, else
+ * `fallback`. `tCore` reads `core`, which holds `refusals.library.*`.
+ */
+export function uploadFailureText(error: UploadFailure, tCore: TranslateFn, fallback: string): string {
+  return refusalSentence(error.body, tCore) ?? fallback;
+}
+
+/** What deleting a batch of library files came to. */
+export interface DeleteLibraryFilesResult {
+  deleted: string[];
+  /** Refused: a screen depends on it, or it is the last picture a slideshow still has. */
+  kept: { path: string; usage: MediaUse[] }[];
+  /** How many could not be deleted for any other reason. */
+  failed: number;
+}
+
+/**
+ * Delete library files one by one, so each refusal names its file. Cached
+ * reads of the library are forgotten when anything went. An expired session
+ * rejects with the error `editorFetch` throws.
+ */
+export async function deleteLibraryFiles(paths: string[]): Promise<DeleteLibraryFilesResult> {
+  const result: DeleteLibraryFilesResult = { deleted: [], kept: [], failed: 0 };
+  try {
+    for (const path of paths) {
+      let answer: DeleteLibraryResult;
+      try {
+        answer = await deleteLibraryFile(path);
+      } catch (err) {
+        if (isSessionExpiredError(err)) throw err;
+        result.failed += 1;
+        continue;
+      }
+      // 409: once the ones before it in this batch are gone, it may be the last one left.
+      if (answer.ok) result.deleted.push(path);
+      else if (answer.status === 409) result.kept.push({ path, usage: answer.usage });
+      else result.failed += 1;
+    }
+  } finally {
+    if (result.deleted.length > 0) invalidateLibraryReads();
+  }
+  return result;
+}

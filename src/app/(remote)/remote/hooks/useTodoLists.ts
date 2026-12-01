@@ -2,13 +2,25 @@
 
 import { useCallback, useMemo } from 'react';
 import { editorFetch } from '@/lib/editor-fetch';
-import { HubUnreachableError, refusalText } from '@/lib/hub-request';
+import { refusalText } from '@/lib/hub-request';
 import { todoListsUrl } from '@/lib/fetch-keys';
 import { useTranslate } from '@/i18n';
 import { useWriteSession } from '@/hooks/useWriteSession';
 import { sameId, tempId, type ResolveId } from '@/lib/write-session';
 import type { TodoList, TodoListItem } from '@/types/todos';
-import type { TodoListAction } from '@/lib/todo-data';
+import {
+  TodoError,
+  addItem as addItemTo,
+  addItemIfNew,
+  orderWithItemAt,
+  createList as createListIn,
+  deleteItem as deleteItemFrom,
+  deleteList as deleteListFrom,
+  sameItemText,
+  updateItem as updateItemIn,
+  updateList as updateListIn,
+  type TodoListAction,
+} from '@/lib/todo-actions';
 import {
   addItemRequest,
   createListRequest,
@@ -38,22 +50,8 @@ interface Options {
   onSelectList: (id: string | null) => void;
 }
 
-function patchList(lists: TodoList[], listId: string, resolveId: ResolveId, fn: (list: TodoList) => TodoList): TodoList[] {
-  return lists.map((l) => (sameId(l.id, listId, resolveId) ? fn(l) : l));
-}
-
-function patchItem(
-  lists: TodoList[],
-  listId: string,
-  itemId: string,
-  resolveId: ResolveId,
-  fn: (item: TodoListItem) => TodoListItem,
-): TodoList[] {
-  return patchList(lists, listId, resolveId, (l) => ({
-    ...l,
-    items: l.items.map((it) => (sameId(it.id, itemId, resolveId) ? fn(it) : it)),
-  }));
-}
+/** The hub's own refusal, raised by the list rules on what the phone shows now. */
+const tolerated = (e: unknown) => e instanceof TodoError;
 
 async function loadLists(): Promise<TodoList[] | null> {
   const res = await editorFetch(todoListsUrl());
@@ -65,25 +63,30 @@ async function loadLists(): Promise<TodoList[] | null> {
 /**
  * Data + actions behind the /remote Lists tab: every list, polled while the
  * tab is in view, with each write's local change shown at once and replayed
- * over newer answers until its request lands (`useWriteSession`). A failed
- * write drops its change and shows the hub's refusal in the family's
- * language (`refusals.lists` in the `core` dictionary, shared with the
- * editor's list window).
+ * over newer answers until its request lands (`useWriteSession`).
+ *
+ * Each local change is the store's own action from `lib/todo-actions.ts`, so
+ * what the phone shows before the answer is what the store will hold after
+ * it. A change the rules refuse on what the phone shows now (a full list, a
+ * blank name) is not sent: its code goes straight to the toast. A failed
+ * write drops its change and shows the hub's refusal the same way, in the
+ * family's language (`refusals.lists` in the `core` dictionary, shared with
+ * the editor's list window).
  */
 export function useTodoLists({ selectedListId, onSelectList }: Options) {
-  const t = useTranslate('remote');
   const tCore = useTranslate('core');
 
-  const { data: lists, loaded, loadError, retry, write, mapId, resolveId } = useWriteSession<TodoList[], TodoWriteRequest, { id: string }>({
+  const { data: lists, loaded, loadError, retry, write, mapId, resolveId, session } = useWriteSession<TodoList[], TodoWriteRequest, { id: string }>({
     initial: [],
     load: loadLists,
     send: async (request) => {
-      const { lists, created } = await sendTodoWrite(editorFetch, request, t('lists.errors.generic'));
+      const { lists, created } = await sendTodoWrite(editorFetch, request, tCore('refusals.failed'));
       return { data: lists, created };
     },
     pollMs: LISTS_POLL_MS,
+    tolerates: tolerated,
     onRefused: (e) => showToast(
-      e instanceof HubUnreachableError ? t('hubRequest.saveFailed') : refusalText(e, tCore, 'refusals.lists.failed'),
+      refusalText(e, tCore, 'refusals.failed', 'refusals.hubUnreachable'),
       'error',
     ),
   });
@@ -96,48 +99,61 @@ export function useTodoLists({ selectedListId, onSelectList }: Options) {
       const item = list?.items.find((it) => sameId(it.id, itemId, resolveId));
       if (!item) return;
       const completed = !item.completed;
+      const at = new Date();
       void write(
-        (ls, r) => patchItem(ls, listId, itemId, r, (it) => ({
-          ...it,
-          completed,
-          completedAt: completed ? new Date().toISOString() : undefined,
-        })),
+        (ls, r) => updateItemIn({ lists: ls }, r(listId), r(itemId), { completed }, at).lists,
         (r) => updateItemRequest(r(listId), r(itemId), { completed }),
       );
     },
     [lists, resolveId, write],
   );
 
-  /** Resolves to whether the item was saved, so the add bar can hand back text that was not. */
+  /**
+   * Resolves to whether the item was saved, so the add bar can hand back text
+   * that was not. A list keeps one of each thing, as on the wall
+   * (`addItemIfNew`): the same words as an item still to do add nothing and
+   * say so, and the same words as a ticked one put it back. The optimistic
+   * row is the store's own result, a new item under a temp id, pointed at the
+   * hub's id when the answer names it.
+   */
   const addItem = useCallback(
     (listId: string, text: string): Promise<boolean> => {
       const clean = text.trim();
       if (!clean) return Promise.resolve(true);
+      const items = lists.find((l) => sameId(l.id, listId, resolveId))?.items ?? [];
+      const open = items.find((it) => !it.completed && sameItemText(it.text, clean));
+      if (open) {
+        showToast(tCore('lists.alreadyOnList', { item: open.text }), 'info');
+        return Promise.resolve(true);
+      }
+      const ticked = items.find((it) => it.completed && sameItemText(it.text, clean));
       const temp = tempId();
-      const item: TodoListItem = { id: temp, text: clean, completed: false, createdAt: new Date().toISOString() };
+      const at = new Date();
       return write(
-        (ls, r) => patchList(ls, listId, r, (l) => ({ ...l, items: [...l.items, item] })),
+        (ls, r) => {
+          const { data, item, outcome } = addItemIfNew({ lists: ls }, r(listId), { text: clean }, at);
+          if (outcome !== 'added') return data.lists;
+          return data.lists.map((l) => (l.items.includes(item) ? { ...l, items: l.items.map((it) => (it === item ? { ...item, id: temp } : it)) } : l));
+        },
         (r) => addItemRequest(r(listId), clean),
         (created) => {
           // The route names the item it made, so the optimistic row's temp
           // id can be pointed at the real one before anything taps it.
-          if (created) mapId(temp, created.id);
+          if (created && !ticked) mapId(temp, created.id);
         },
-      ).then((saved) => saved !== null);
+      ).then((saved) => {
+        if (saved !== null && ticked) showToast(tCore('lists.putBack', { item: ticked.text }), 'info');
+        return saved !== null;
+      });
     },
-    [write, mapId],
+    [lists, resolveId, write, mapId, tCore],
   );
 
   const updateItem = useCallback(
     (listId: string, itemId: string, patch: ItemPatch) => {
+      const at = new Date();
       void write(
-        (ls, r) => patchItem(ls, listId, itemId, r, (it) => ({
-          ...it,
-          ...(patch.text !== undefined ? { text: patch.text.trim() || it.text } : {}),
-          ...(patch.completed !== undefined ? { completed: patch.completed } : {}),
-          ...(patch.dueDate !== undefined ? { dueDate: patch.dueDate || undefined } : {}),
-          ...(patch.assigneeIds !== undefined ? { assigneeIds: patch.assigneeIds.length > 0 ? patch.assigneeIds : undefined } : {}),
-        })),
+        (ls, r) => updateItemIn({ lists: ls }, r(listId), r(itemId), patch, at).lists,
         (r) => updateItemRequest(r(listId), r(itemId), patch),
       );
     },
@@ -146,26 +162,74 @@ export function useTodoLists({ selectedListId, onSelectList }: Options) {
 
   const deleteItem = useCallback(
     (listId: string, itemId: string) => {
+      const at = new Date();
       void write(
-        (ls, r) => patchList(ls, listId, r, (l) => ({ ...l, items: l.items.filter((it) => !sameId(it.id, itemId, r)) })),
+        (ls, r) => deleteItemFrom({ lists: ls }, r(listId), r(itemId), at).lists,
         (r) => deleteItemRequest(r(listId), r(itemId)),
       );
     },
     [write],
   );
 
+  /**
+   * Puts back an item that was just deleted, for the toast's Undo: the same
+   * words, due day and people, at the place it was, and ticked if it was. The
+   * hub makes it a new item; the add, the move back into place and the tick
+   * are queued one after another, each naming it by the same stand-in id
+   * until the hub's answer names it.
+   *
+   * The toast's Undo holds this from the render before the delete, so the
+   * list it sees may still hold the item, and another phone may have changed
+   * the list since. The move is worked out from the copy at hand when it
+   * runs, never from that list.
+   */
+  const restoreItem = useCallback(
+    (listId: string, item: TodoListItem, index: number) => {
+      const list = lists.find((l) => sameId(l.id, listId, resolveId));
+      if (!list) return;
+      const temp = tempId();
+      const at = new Date();
+      const fields = { dueDate: item.dueDate, assigneeIds: item.assigneeIds };
+      const others = list.items.filter((it) => !sameId(it.id, item.id, resolveId)).length;
+      /** Every item id on the list in `ls`, with the put-back one moved to `index`. */
+      const backInPlace = (ls: TodoList[], r: ResolveId): string[] => {
+        const ids = ls.find((l) => sameId(l.id, listId, r))?.items.map((it) => it.id) ?? [];
+        const restored = ids.find((id) => sameId(id, temp, r));
+        return restored === undefined ? ids : orderWithItemAt(ids, restored, index);
+      };
+      void write(
+        (ls, r) => {
+          const { data, item: added } = addItemTo({ lists: ls }, r(listId), { text: item.text, ...fields }, at);
+          return data.lists.map((l) => (l.items.includes(added) ? { ...l, items: l.items.map((it) => (it === added ? { ...added, id: temp } : it)) } : l));
+        },
+        (r) => addItemRequest(r(listId), item.text, { restore: true, ...fields }),
+        (created) => {
+          if (created) mapId(temp, created.id);
+        },
+      );
+      if (index < others) {
+        void write(
+          (ls, r) => updateListIn({ lists: ls }, r(listId), { itemOrder: backInPlace(ls, r) }, at).lists,
+          // Sent once the add has landed, so the hub's copy names the new item.
+          (r) => reorderItemsRequest(r(listId), backInPlace(session.current, r)),
+        );
+      }
+      if (item.completed) {
+        void write(
+          (ls, r) => updateItemIn({ lists: ls }, r(listId), r(temp), { completed: true }, at).lists,
+          (r) => updateItemRequest(r(listId), r(temp), { completed: true }),
+        );
+      }
+    },
+    [lists, resolveId, write, mapId, session],
+  );
+
   /** `itemOrder` is the full new order of every item id on the list. */
   const reorderItems = useCallback(
     (listId: string, itemOrder: string[]) => {
+      const at = new Date();
       void write(
-        (ls, r) => patchList(ls, listId, r, (l) => {
-          const byId = new Map(l.items.map((it) => [it.id, it]));
-          const items = itemOrder.flatMap((id) => {
-            const it = byId.get(id) ?? byId.get(r(id));
-            return it ? [it] : [];
-          });
-          return items.length === l.items.length ? { ...l, items } : l;
-        }),
+        (ls, r) => updateListIn({ lists: ls }, r(listId), { itemOrder: itemOrder.map(r) }, at).lists,
         (r) => reorderItemsRequest(r(listId), itemOrder.map(r)),
       );
     },
@@ -179,20 +243,13 @@ export function useTodoLists({ selectedListId, onSelectList }: Options) {
       const clean = name.trim();
       if (!clean) return false;
       const temp = tempId();
-      const now = new Date().toISOString();
-      const list: TodoList = {
-        id: temp,
-        name: clean,
-        slug: clean.toLowerCase(),
-        color,
-        items: [],
-        repeat: 'never',
-        createdAt: now,
-        updatedAt: now,
-      };
+      const at = new Date();
       onSelectList(temp);
       const result = await write(
-        (ls) => [...ls, list],
+        (ls) => {
+          const { data, list } = createListIn({ lists: ls }, { name: clean, color }, at);
+          return data.lists.map((l) => (l === list ? { ...list, id: temp } : l));
+        },
         () => createListRequest(clean, color),
         (created) => {
           // The route names the list it made. Diffing the lists instead
@@ -209,41 +266,33 @@ export function useTodoLists({ selectedListId, onSelectList }: Options) {
   );
 
   const updateList = useCallback(
-    (listId: string, patch: ListPatch): Promise<TodoList[] | null> =>
-      write(
-        (ls, r) => patchList(ls, listId, r, (l) => ({
-          ...l,
-          ...(patch.name !== undefined ? { name: patch.name.trim() || l.name } : {}),
-          ...(patch.color !== undefined ? { color: patch.color } : {}),
-          ...(patch.repeat !== undefined ? { repeat: patch.repeat } : {}),
-          ...(patch.repeatDay !== undefined ? { repeatDay: patch.repeatDay } : {}),
-        })),
+    (listId: string, patch: ListPatch): Promise<TodoList[] | null> => {
+      const at = new Date();
+      return write(
+        (ls, r) => updateListIn({ lists: ls }, r(listId), patch, at).lists,
         (r) => updateListRequest(r(listId), patch),
-      ),
+      );
+    },
     [write],
   );
 
   const deleteList = useCallback(
     (listId: string): Promise<TodoList[] | null> =>
       write(
-        (ls, r) => ls.filter((l) => !sameId(l.id, listId, r)),
+        (ls, r) => deleteListFrom({ lists: ls }, r(listId)).lists,
         (r) => deleteListRequest(r(listId)),
       ),
     [write],
   );
 
   const listAction = useCallback(
-    (listId: string, action: TodoListAction): Promise<TodoList[] | null> =>
-      write(
-        (ls, r) => patchList(ls, listId, r, (l) => ({
-          ...l,
-          items:
-            action === 'uncheck-all'
-              ? l.items.map((it) => (it.completed ? { ...it, completed: false, completedAt: undefined } : it))
-              : l.items.filter((it) => !it.completed),
-        })),
+    (listId: string, action: TodoListAction): Promise<TodoList[] | null> => {
+      const at = new Date();
+      return write(
+        (ls, r) => updateListIn({ lists: ls }, r(listId), { action }, at).lists,
         (r) => listActionRequest(r(listId), action),
-      ),
+      );
+    },
     [write],
   );
 
@@ -265,6 +314,7 @@ export function useTodoLists({ selectedListId, onSelectList }: Options) {
     addItem,
     updateItem,
     deleteItem,
+    restoreItem,
     reorderItems,
     createList,
     updateList,

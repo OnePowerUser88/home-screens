@@ -8,6 +8,7 @@ import { listLibraryFolder, safeLibraryPath, writeLibraryFile } from '@/lib/libr
 import {
   IMAGE_FILE_RE,
   IMAGE_MIME_TYPES,
+  LIVE_COMPANION_RE,
   MAX_IMAGE_BYTES,
   MAX_VIDEO_BYTES,
   VIDEO_FILE_RE,
@@ -24,6 +25,7 @@ import { listLibraryMedia } from '@/lib/photo-sources/library';
 import { isMediaTypes } from '@/lib/photo-source';
 import { enqueueCommand } from '@/lib/display-commands';
 import { svgDeclaresSize } from '@/lib/svg-intrinsic-size';
+import { clipIndex } from '@/lib/media-formats';
 import type { MediaListItem } from '@/types/config';
 
 export const dynamic = 'force-dynamic';
@@ -75,7 +77,9 @@ export const GET = withDisplayAuth(async (request: NextRequest) => {
   // read so the list is at least that new.
   const listHeaders = { [LIBRARY_REVISION_HEADER]: libraryRevision() };
   // The same listing a library slideshow plays (photo-sources/library), so
-  // the editor's grid and the wall can never disagree about a folder.
+  // the editor's grid and the wall can never disagree about a folder. Live
+  // Photos stay unpaired here: the library shows every file it holds, the
+  // moving half of a Live Photo included, so it can be seen and deleted.
   const items = await listLibraryMedia(directory, isMediaTypes(media) ? media : 'photos');
   if (!items) return NextResponse.json({ error: 'Invalid directory' }, { status: 400 });
   return NextResponse.json(items, { headers: listHeaders });
@@ -91,10 +95,31 @@ function sanitizeName(name: string): string {
  * cell at "Picture size 40", a screen background). Refuse it with a plain
  * explanation rather than store a picture that only looks right by accident.
  */
-async function svgSizeProblem(file: File): Promise<string | null> {
+async function svgSizeProblem(file: File): Promise<NextResponse | null> {
   if (file.type !== 'image/svg+xml') return null;
   if (svgDeclaresSize(await file.text())) return null;
-  return `${file.name} has no size information. Add a viewBox to the SVG and try again.`;
+  return NextResponse.json(
+    { error: `${file.name} has no size information. Add a viewBox to the SVG and try again.`, code: 'library.svgNoSize', params: { name: file.name } },
+    { status: 400 },
+  );
+}
+
+/** A file the library does not take, with the refusal code the editor phrases. */
+function refuseFile(file: File, isVideo: boolean): NextResponse | null {
+  // The name's ending decides how the file is later handed out, so it has to
+  // be a picture or video ending too. The type alone is only what the
+  // sender says it is: `page.html` sent as a PNG would be kept as a web page.
+  const knownEnding = (isVideo ? VIDEO_FILE_RE : IMAGE_FILE_RE).test(file.name);
+  if ((!isVideo && !IMAGE_MIME_TYPES.includes(file.type)) || !knownEnding) {
+    return NextResponse.json({ error: `Invalid file type: ${file.name}`, code: 'library.badType', params: { name: file.name } }, { status: 400 });
+  }
+  if (file.size > (isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES)) {
+    return NextResponse.json(
+      { error: `File too large: ${file.name} (max ${isVideo ? '200 MB' : '10 MB'})`, code: 'library.tooBig', params: { name: file.name } },
+      { status: 413 },
+    );
+  }
+  return null;
 }
 
 /**
@@ -122,23 +147,14 @@ async function replaceLibraryFile(target: string, files: File[]): Promise<NextRe
   const ext = extensionOf(relativePath);
   if (extensionOf(file.name) !== ext) {
     return NextResponse.json(
-      { error: `The new file needs to end in ${ext} like the one it replaces` },
+      { error: `The new file needs to end in ${ext} like the one it replaces`, code: 'library.replaceKind', params: { ext } },
       { status: 400 },
     );
   }
   const isVideo = VIDEO_MIME_TYPES.includes(file.type);
-  if (!isVideo && !IMAGE_MIME_TYPES.includes(file.type)) {
-    return NextResponse.json({ error: `Invalid file type: ${file.name}` }, { status: 400 });
-  }
+  const refused = refuseFile(file, isVideo) ?? await svgSizeProblem(file);
+  if (refused) return refused;
   const maxSize = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
-  if (file.size > maxSize) {
-    return NextResponse.json(
-      { error: `File too large: ${file.name} (max ${isVideo ? '200 MB' : '10 MB'})` },
-      { status: 413 },
-    );
-  }
-  const svgProblem = await svgSizeProblem(file);
-  if (svgProblem) return NextResponse.json({ error: svgProblem }, { status: 400 });
   // Lands under the final name only once whole, so a replaced picture
   // stays whole until the new one is complete.
   await writeLibraryFile(filePath, file.stream(), maxSize);
@@ -159,7 +175,7 @@ export const POST = withAuth(async (request: NextRequest) => {
   // only shave a byte-exact 200 MB file, which the friendly message still covers.
   const declared = Number(request.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > MAX_VIDEO_BYTES) {
-    return NextResponse.json({ error: 'File too large (max 200 MB)' }, { status: 413 });
+    return NextResponse.json({ error: 'File too large (max 200 MB)', code: 'library.tooBigAll' }, { status: 413 });
   }
 
   const formData = await request.formData();
@@ -191,17 +207,8 @@ export const POST = withAuth(async (request: NextRequest) => {
 
   // Validate all files first
   for (const file of files) {
-    const isVideo = VIDEO_MIME_TYPES.includes(file.type);
-    if (!isVideo && !IMAGE_MIME_TYPES.includes(file.type)) {
-      return NextResponse.json({ error: `Invalid file type: ${file.name}` }, { status: 400 });
-    }
-    const maxSize = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
-    const maxLabel = isVideo ? '200 MB' : '10 MB';
-    if (file.size > maxSize) {
-      return NextResponse.json({ error: `File too large: ${file.name} (max ${maxLabel})` }, { status: 413 });
-    }
-    const svgProblem = await svgSizeProblem(file);
-    if (svgProblem) return NextResponse.json({ error: svgProblem }, { status: 400 });
+    const refused = refuseFile(file, VIDEO_MIME_TYPES.includes(file.type)) ?? await svgSizeProblem(file);
+    if (refused) return refused;
   }
 
   // The top-level `rotation-` names belong to the background rotation, which
@@ -211,7 +218,7 @@ export const POST = withAuth(async (request: NextRequest) => {
     const reserved = files.find((file) => ROTATION_FILE_RE.test(sanitizeName(file.name)));
     if (reserved) {
       return NextResponse.json(
-        { error: `Names starting with "rotation-" are kept for rotating backgrounds. Please rename ${reserved.name} and try again.` },
+        { error: `Names starting with "rotation-" are kept for rotating backgrounds. Please rename ${reserved.name} and try again.`, code: 'library.reservedName', params: { name: reserved.name } },
         { status: 400 },
       );
     }
@@ -243,9 +250,14 @@ export const POST = withAuth(async (request: NextRequest) => {
   return NextResponse.json({ paths: uploadedPaths }, { status: 201 });
 }, 'Failed to upload background');
 
-/** `name`, or `name-2`, `name-3`... before the extension, whichever is not taken in `dir`. */
+/**
+ * `name`, or `name-2`, `name-3`... before the extension, whichever is not
+ * taken in `dir`. A Live Photo clip counts `.live.mov` as its extension, so
+ * it becomes `IMG_1234-2.live.mov` and still pairs with `IMG_1234-2.jpg`;
+ * `IMG_1234.live-2.mov` would pair with nothing.
+ */
 async function freeName(dir: string, name: string): Promise<string> {
-  const ext = path.extname(name);
+  const ext = LIVE_COMPANION_RE.exec(name)?.[0] ?? path.extname(name);
   const stem = name.slice(0, name.length - ext.length);
   for (let n = 1; ; n++) {
     const candidate = n === 1 ? name : `${stem}-${n}${ext}`;
@@ -303,7 +315,7 @@ export const DELETE = withAuth(async (request: NextRequest) => {
   // The check and the unlink run inside the queued config update, so an
   // editor save adding a reference, or a second delete emptying the same
   // slideshow, cannot land between them.
-  const outcome: { refusal?: MediaUse[] } = {};
+  const outcome: { refusal?: MediaUse[]; clip?: string } = {};
   await updateConfigAtomic(async (config) => {
     // The whole folder, not just this file: a slideshow's last picture is
     // only "last" relative to the others still in it.
@@ -325,6 +337,17 @@ export const DELETE = withAuth(async (request: NextRequest) => {
       }
     }
     await fs.unlink(filePath);
+    // A Live Photo's clip is its picture's movement: left behind, it played
+    // as a three-second video slide. It goes too, unless a screen uses it
+    // as a video of its own.
+    const folder = folderOf(relativePath);
+    const clipName = clipIndex([...known].map(fileNameOf))(path.basename(relativePath));
+    const clip = clipName ? (folder ? `${folder}/${clipName}` : clipName) : null;
+    const clipPath = clip ? safeLibraryPath(clip) : null;
+    if (clip && clipPath && !blockedRemovals(usage, [clip], 'delete').has(clip)) {
+      await fs.unlink(clipPath).catch(() => { /* already gone */ });
+      outcome.clip = clip;
+    }
     return config;
   });
   if (outcome.refusal) {
@@ -332,6 +355,7 @@ export const DELETE = withAuth(async (request: NextRequest) => {
   }
 
   await removeThumbnails(relativePath);
+  if (outcome.clip) await removeThumbnails(outcome.clip);
   bumpLibraryRevision();
-  return NextResponse.json({ deleted: path.basename(relativePath) });
+  return NextResponse.json({ deleted: path.basename(relativePath), ...(outcome.clip ? { clip: path.basename(outcome.clip) } : {}) });
 }, 'Failed to delete background');

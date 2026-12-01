@@ -1,13 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import type { ConfigVariant } from './types';
 import { has } from './shared';
-
-/** Local YYYY-MM-DD (matches how the meal planner keys plan entries). */
-const mealISO = (offsetDays = 0): string => {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+import { localDate } from '../dates';
 
 /**
  * A tagged meal with difficulty, planned into every default slot today and
@@ -18,7 +12,7 @@ const mealISO = (offsetDays = 0): string => {
  */
 const TAGGED_MEALS = {
   savedMeals: [{ id: 'meal-t', name: 'Tagged Feast', emoji: '🍲', prepTime: 15, tags: ['E2E-TAG'], difficulty: 'easy' }],
-  plan: [0, 1].flatMap((day) => (['breakfast', 'lunch', 'dinner'] as const).map((slot) => ({ slot, mealId: 'meal-t', date: mealISO(day) }))),
+  plan: [0, 1].flatMap((day) => (['breakfast', 'lunch', 'dinner'] as const).map((slot) => ({ slot, mealId: 'meal-t', date: localDate(day) }))),
 };
 
 /**
@@ -85,7 +79,7 @@ export const FULLSCREEN_FAMILY_VARIANTS: ConfigVariant[] = [
     config: { view: 'chores', weekProgress: 'off' },
     expect: async (mod) => {
       await has('Feed the dog')(mod);
-      await expect(mod).not.toContainText('This Week');
+      await expect(mod).not.toContainText('This week');
       await expect(mod.locator('[data-testid="fcc-chip-stars"]')).toHaveCount(0);
     },
   },
@@ -249,4 +243,13 @@ export const FULLSCREEN_FAMILY_VARIANTS: ConfigVariant[] = [
       expect(colors.some((c) => /^rgba?\(255,0,0/.test(c.replace(/\s/g, '')))).toBe(true);
     },
   },
+  ...(['fullscreen-meal-planner', 'meal-planner'] as const).flatMap((type): ConfigVariant[] =>
+    [true, false].map((showFamilyRatings) => ({
+      type, name: `family-ratings-${showFamilyRatings ? 'on' : 'off'}`, kind: 'local-data', seed: 'meals', seedData: TAGGED_MEALS,
+      config: { view: 'today', showFamilyRatings },
+      expect: async (mod) => {
+        await has('Tagged Feast')(mod);
+        await expect(mod.getByRole('button', { name: 'Rate dinner', exact: true })).toHaveCount(showFamilyRatings ? 1 : 0);
+      },
+    }))),
 ];

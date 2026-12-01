@@ -3,24 +3,18 @@
 import { useState } from 'react';
 import { useTranslate } from '@/i18n';
 import type { LayoutProps } from './types';
-import { TargetPicker } from './TargetPicker';
-import { HoldConfirmButton } from './HoldConfirmButton';
 import { BrightnessPopover } from './BrightnessPopover';
-import { controlMetrics } from './metrics';
-import { useElementBox } from '@/hooks/useElementBox';
-import { BUTTON_CLASS, ButtonWords, ControlButton, ControlIcon, buttonStyle } from './controls';
+import { useControlFrame } from './useControlFrame';
+import { ControlButton, SleepButton } from './controls';
+import { NO_VALUE } from '@/lib/constants';
 
 /** One row of word-and-icon buttons; Brightness opens a popover above the row. */
 export function BarLayout(props: LayoutProps) {
   const t = useTranslate('modules');
-  const {
-    allowRetargeting, compact, isLegacyMode, availableDisplays, currentTarget, setCurrentTarget, selfId,
-    brightness, onPrev, onNext, onSleep, onWake, onBrightness,
-  } = props;
+  const { brightness, onPrev, onNext, onSleep, onWake, onBrightness } = props;
   const [brightnessOpen, setBrightnessOpen] = useState(false);
-  const showPicker = allowRetargeting && !isLegacyMode;
-  const [boxRef, box] = useElementBox('padding');
-  const m = controlMetrics({ w: box.width, h: box.height, layout: 'bar', compact, showPicker });
+  // The picker's list opens beside the row, not over it, so nothing fades.
+  const { boxRef, m, showPicker, picker } = useControlFrame(props, 'bar', { fadeWhilePicking: false });
 
   return (
     <div
@@ -29,34 +23,13 @@ export function BarLayout(props: LayoutProps) {
       style={{ paddingInline: m.pad, paddingBlock: m.pad * 0.75, gap: m.gap }}
       data-layout="bar"
     >
-      {showPicker && (
-        <div className="flex items-center">
-          <TargetPicker
-            value={currentTarget}
-            onChange={(v) => setCurrentTarget(v)}
-            options={availableDisplays}
-            selfId={selfId}
-            m={m}
-          />
-        </div>
-      )}
+      {showPicker && <div className="flex items-center">{picker}</div>}
       {showPicker && <div className="w-px self-center bg-hs-border-strong" style={{ height: '60%' }} />}
 
       <ControlButton m={m} row className="flex-1" label={t('display-control.prev')} ariaLabel={t('display-control.ariaPrev')} icon="prev" onClick={onPrev} />
       <ControlButton m={m} row className="flex-1" label={t('display-control.next')} ariaLabel={t('display-control.ariaNext')} icon="next" onClick={onNext} />
 
-      <HoldConfirmButton
-        ariaLabel={t('display-control.sleepHoldHint')}
-        hint={t('display-control.keepHolding')}
-        hintFontSize={Math.max(11, m.label || 13)}
-        onConfirm={onSleep}
-        className={`${BUTTON_CLASS} flex-1`}
-        style={buttonStyle(m)}
-        contentClassName="flex h-full w-full items-center justify-center"
-      >
-        <ControlIcon name="sleep" m={m} />
-        <ButtonWords row m={m} label={t('display-control.sleep')} sub={t('display-control.holdShort')} />
-      </HoldConfirmButton>
+      <SleepButton m={m} row className="flex-1" onConfirm={onSleep} />
 
       <ControlButton m={m} row className="flex-1" label={t('display-control.wake')} icon="wake" onClick={onWake} />
 
@@ -66,7 +39,7 @@ export function BarLayout(props: LayoutProps) {
           row
           className="flex-1"
           label={t('display-control.brightness')}
-          sub={brightness === null ? '–' : `${brightness}%`}
+          sub={brightness === null ? NO_VALUE : `${brightness}%`}
           icon="brightness"
           onClick={() => setBrightnessOpen((v) => !v)}
         />

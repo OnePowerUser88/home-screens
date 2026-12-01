@@ -8,16 +8,22 @@ import {
   DISPLAY_OVERRIDE_FIELDS,
   SLEEP_OVERRIDE_FIELDS,
   ALERT_OVERRIDE_FIELDS,
+  CALENDAR_OVERRIDE_FIELDS,
+  resolveDisplayDefault,
+  transitionSecondsText,
 } from '@/lib/display-override-fields';
 import { declaredCanvasDimensions } from '@/lib/display-filter';
 import { resolvePanelPowerEnabled } from '@/lib/panel-power';
 import { FULLSCREEN_THEMES } from '@/lib/fullscreen-themes';
-import { showsPaginationDots } from '@/lib/pagination-dots';
-import { useTranslate, tOrFallback, type TranslateFn } from '@/i18n';
+import { useFormattingLocale, useTranslate, tOrFallback, type TranslateFn } from '@/i18n';
 import { settingsHref } from '@/lib/settings-route';
 import ProfileSubtab from './ProfileSubtab';
 import IdentitySubtab from './IdentitySubtab';
 import DisplaySoftwareCard from './DisplaySoftwareCard';
+import { WallsBlock } from './WallsPanels';
+import { useWalls } from '@/hooks/useWalls';
+import { SettingsSectionHeading } from '@/components/editor/settings/shared/SettingsPanel';
+import { NO_VALUE } from '@/lib/constants';
 
 interface OverviewSubtabProps {
   config: ScreenConfiguration;
@@ -65,6 +71,7 @@ export default function OverviewSubtab({
   reporterIp,
 }: OverviewSubtabProps) {
   const t = useTranslate('editor');
+  const { data: walls, remove: removeWall } = useWalls();
   const dims = display.displayWidth && display.displayHeight
     ? declaredCanvasDimensions(display.displayWidth, display.displayHeight, display.displayTransform)
     : null;
@@ -86,6 +93,7 @@ export default function OverviewSubtab({
     ...DISPLAY_OVERRIDE_FIELDS,
     ...SLEEP_OVERRIDE_FIELDS,
     ...ALERT_OVERRIDE_FIELDS,
+    ...CALENDAR_OVERRIDE_FIELDS,
   ];
   const overrideSummaries = findDisplaysOverridingFields(config, allOverrideFields);
   const myOverrides = overrideSummaries.find((s) => s.displayId === display.id);
@@ -107,7 +115,7 @@ export default function OverviewSubtab({
               {dims.width} × {dims.height}
             </span>
           ) : (
-            <span className="text-hs-text-faint">—</span>
+            <span className="text-hs-text-faint">{NO_VALUE}</span>
           )}
         </KvCard>
         <KvCard label={t('settings.perDisplayPage.overview.activeProfileLabel')}>
@@ -119,6 +127,9 @@ export default function OverviewSubtab({
         </KvCard>
         <KvCard label={t('settings.perDisplayPage.overview.screensLabel')}>{screenCount}</KvCard>
       </div>
+
+      {/* Hidden on a hub with no password, where every browser is let in. */}
+      <WallsBlock walls={walls?.walls ?? []} displayId={display.id} onRemove={removeWall} className="mb-5" />
 
       {panelPowerEnabled && (
         <div
@@ -141,9 +152,9 @@ export default function OverviewSubtab({
       )}
 
       <div className="rounded-lg border border-hs-border bg-hs-panel/40 p-4">
-        <div className="text-xs font-semibold text-hs-text-secondary uppercase tracking-wider mb-3">
+        <SettingsSectionHeading>
           {t('settings.perDisplayPage.overview.overridesHeading', { name: display.name })}
-        </div>
+        </SettingsSectionHeading>
         {myOverrides && myOverrides.overriddenFields.length > 0 ? (
           <>
             <div className="text-sm text-hs-text-muted mb-3">
@@ -237,7 +248,8 @@ function OverrideChip({
   t: TranslateFn;
 }) {
   const overrides = display.settings ?? {};
-  const formatted = formatOverrideComparison(field, overrides, settings, t);
+  const locale = useFormattingLocale();
+  const formatted = formatOverrideComparison(field, overrides, settings, t, locale);
 
   return (
     <span className="text-[11px] text-hs-accent-hover bg-hs-accent-soft border border-hs-accent/30 px-2.5 py-1 rounded-full">
@@ -255,9 +267,15 @@ function OverrideChip({
  * can be unit-tested as a whole when the test infra grows beyond node.
  */
 
-function formatRotationInterval(ms: number, t: TranslateFn): string {
+/** "60s" in English, "60 s" in German: the editor's own seconds words, in the household's numbers. */
+function secondsText(seconds: string | number, t: TranslateFn, locale: string): string {
+  const value = typeof seconds === 'number' ? new Intl.NumberFormat(locale).format(seconds) : seconds;
+  return t('screenTabs.secondsSuffix', { seconds: value });
+}
+
+function formatRotationInterval(ms: number, t: TranslateFn, locale: string): string {
   if (ms <= 0) return t('settings.perDisplayPage.display.fields.rotationOff');
-  return `${Math.round(ms / 1000)}s`;
+  return secondsText(Math.round(ms / 1000), t, locale);
 }
 
 // Shortened labels — the chip has no room for the parenthetical clarifiers
@@ -269,8 +287,8 @@ function formatTransitionEffect(effect: string, t: TranslateFn): string {
   return tOrFallback(t, `settings.perDisplayPage.overview.transitionLabels.${effect}`, effect);
 }
 
-function formatTransitionDuration(seconds: number): string {
-  return `${seconds.toFixed(1)}s`;
+function formatTransitionDuration(seconds: number, t: TranslateFn, locale: string): string {
+  return secondsText(transitionSecondsText(seconds, locale), t, locale);
 }
 
 function formatPauseEnabled(enabled: boolean, t: TranslateFn): string {
@@ -279,12 +297,8 @@ function formatPauseEnabled(enabled: boolean, t: TranslateFn): string {
     : t('settings.perDisplayPage.overview.chipValues.pauseOff');
 }
 
-function formatPauseTimeout(seconds: number, t: TranslateFn): string {
-  return seconds === 0 ? t('settings.perDisplayPage.overview.chipValues.pauseNever') : `${seconds}s`;
-}
-
-function formatCursorHide(seconds: number): string {
-  return `${seconds}s`;
+function formatPauseTimeout(seconds: number, t: TranslateFn, locale: string): string {
+  return seconds === 0 ? t('settings.perDisplayPage.overview.chipValues.pauseNever') : secondsText(seconds, t, locale);
 }
 
 function formatFullscreenTheme(themeId: string): string {
@@ -311,24 +325,18 @@ function fieldLabel(field: string, t: TranslateFn): string {
  * overrides (sleep/screensaver/alerts) skip the comparison and return
  * just the label.
  *
- * The default-side read is guarded against `undefined` because almost
- * every override-able field is *optional* on `GlobalSettings` —
- * `transitionEffect`, `transitionDuration`, `pauseEnabled`,
- * `pauseTimeoutSeconds`, `swipeEnabled`, `setupHintEnabled`, `cursorHideSeconds`, and
- * `fullscreenTheme` are
- * all `T | undefined` per the type. Without the guard the chip would
- * render `"Theme: Charcoal (default: undefined)"` for any install whose
- * config never explicitly set a default. Only `rotationIntervalMs` is
- * required and therefore safe to read unguarded. The override side is
- * always present because `findDisplaysOverridingFields` uses an `in`
- * check to decide a field is overridden — if it's in the result set,
- * the key exists on `overrides`.
+ * The default side always has something to name: a field nobody saved a
+ * shared value for falls back as the wall does (`resolveDisplayDefault`).
+ * The override side is always present because
+ * `findDisplaysOverridingFields` uses an `in` check to decide a field is
+ * overridden.
  */
-function formatOverrideComparison(
+export function formatOverrideComparison(
   field: string,
   overrides: NonNullable<DisplayNode['settings']>,
   settings: GlobalSettings,
   t: TranslateFn,
+  locale: string,
 ): string {
   const label = fieldLabel(field, t);
 
@@ -341,91 +349,69 @@ function formatOverrideComparison(
   // `field: string` parameter type narrow at the boundary instead of
   // threading a key-of through three layers, since the override
   // discovery helper deliberately returns a flat string set.
-  const oRec = overrides as unknown as Record<string, unknown>;
-  const sRec = settings as unknown as Record<string, unknown>;
-  const overrideValue = oRec[field];
-  const defaultValue = sRec[field];
+  const overrideValue = (overrides as unknown as Record<string, unknown>)[field];
 
-  /**
-   * Wrap the comparison string in `Label: <override> (default: <default>)`
-   * format, dropping the parenthetical entirely when the default-side
-   * value is missing rather than rendering the literal `"undefined"`.
-   */
-  const compare = (overrideText: string, defaultText: string | null): string =>
-    defaultText != null
-      ? t('settings.perDisplayPage.overview.chipFieldWithDefault', {
-          label,
-          value: overrideText,
-          defaultValue: defaultText,
-        })
-      : t('settings.perDisplayPage.overview.chipFieldNoDefault', { label, value: overrideText });
+  const compare = (overrideText: string, defaultText: string): string =>
+    t('settings.perDisplayPage.overview.chipFieldWithDefault', {
+      label,
+      value: overrideText,
+      defaultValue: defaultText,
+    });
+
+  // The default side is what the wall would use: the shared value, or the
+  // field's own fallback when none was ever saved. Reading the saved value
+  // raw left the "(default: ...)" part off the chip for a hub that never
+  // saved its Screen page, while the override row beside it named one.
+  const defaultOf = <K extends (typeof DISPLAY_OVERRIDE_FIELDS)[number]>(key: K) =>
+    resolveDisplayDefault(settings, key);
 
   switch (field) {
     case 'rotationIntervalMs':
-      // The only required-on-GlobalSettings field, so the default is
-      // safe to read unguarded.
       return compare(
-        formatRotationInterval(overrideValue as number, t),
-        formatRotationInterval(defaultValue as number, t),
+        formatRotationInterval(overrideValue as number, t, locale),
+        formatRotationInterval(defaultOf('rotationIntervalMs'), t, locale),
       );
     case 'transitionEffect':
       return compare(
         formatTransitionEffect(overrideValue as string, t),
-        defaultValue != null ? formatTransitionEffect(defaultValue as string, t) : null,
+        formatTransitionEffect(defaultOf('transitionEffect'), t),
       );
     case 'transitionDuration':
       return compare(
-        formatTransitionDuration(overrideValue as number),
-        defaultValue != null ? formatTransitionDuration(defaultValue as number) : null,
-      );
-    case 'pauseEnabled':
-      return compare(
-        formatPauseEnabled(overrideValue as boolean, t),
-        defaultValue != null ? formatPauseEnabled(defaultValue as boolean, t) : null,
+        formatTransitionDuration(overrideValue as number, t, locale),
+        formatTransitionDuration(defaultOf('transitionDuration'), t, locale),
       );
     case 'pauseTimeoutSeconds':
       return compare(
-        formatPauseTimeout(overrideValue as number, t),
-        defaultValue != null ? formatPauseTimeout(defaultValue as number, t) : null,
+        formatPauseTimeout(overrideValue as number, t, locale),
+        formatPauseTimeout(defaultOf('pauseTimeoutSeconds'), t, locale),
       );
+    case 'pauseEnabled':
     case 'swipeEnabled':
-      // Same generic On/Off chip values as pauseEnabled.
-      return compare(
-        formatPauseEnabled(overrideValue as boolean, t),
-        defaultValue != null ? formatPauseEnabled(defaultValue as boolean, t) : null,
-      );
     case 'showPaginationDots':
-      // Unset resolves to shown, so there is always a default to name.
-      return compare(
-        formatPauseEnabled(overrideValue as boolean, t),
-        formatPauseEnabled(showsPaginationDots(settings), t),
-      );
     case 'showRotationProgress':
-      // Unset resolves to shown, as on the display.
-      return compare(
-        formatPauseEnabled(overrideValue as boolean, t),
-        formatPauseEnabled(settings.showRotationProgress ?? true, t),
-      );
     case 'setupHintEnabled':
+    case 'pixelShift':
+      // One generic On/Off pair serves every switch.
       return compare(
         formatPauseEnabled(overrideValue as boolean, t),
-        defaultValue != null ? formatPauseEnabled(defaultValue as boolean, t) : null,
+        formatPauseEnabled(defaultOf(field), t),
+      );
+    case 'calendarWallEntry':
+      // Not a screen field, so it has no `resolveDisplayDefault`: unset is on.
+      return compare(
+        formatPauseEnabled(overrideValue as boolean, t),
+        formatPauseEnabled(settings.calendarWallEntry !== false, t),
       );
     case 'cursorHideSeconds':
       return compare(
-        formatCursorHide(overrideValue as number),
-        defaultValue != null ? formatCursorHide(defaultValue as number) : null,
-      );
-    case 'pixelShift':
-      // Unset resolves to off, so there is always a default to name.
-      return compare(
-        formatPauseEnabled(overrideValue as boolean, t),
-        formatPauseEnabled(settings.pixelShift ?? false, t),
+        secondsText(overrideValue as number, t, locale),
+        secondsText(defaultOf('cursorHideSeconds'), t, locale),
       );
     case 'fullscreenTheme':
       return compare(
         formatFullscreenTheme(overrideValue as string),
-        defaultValue != null ? formatFullscreenTheme(defaultValue as string) : null,
+        formatFullscreenTheme(defaultOf('fullscreenTheme')),
       );
     default:
       return label;

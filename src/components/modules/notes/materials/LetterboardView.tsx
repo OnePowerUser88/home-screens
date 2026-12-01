@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFitFontSize } from '@/hooks/useFitFontSize';
 import { useStepper } from '../useStepper';
-import { PinGlyph, ageOf, authorOf } from '../shared';
+import { PinGlyph, ageOf, authorOf, NoteDrawingBody } from '../shared';
 import type { MaterialViewProps } from './types';
-import { memberInitials } from '@/lib/family-avatar';
 
 const FELT = '#171717';
 const GROOVE = '#262626';
@@ -40,7 +39,7 @@ export function LetterboardView({ ctx, all, stepSeconds, padding, width, height 
   const minLetter = ctx.fontPx * LETTER_MIN_EM;
   const { boxRef, contentRef, fontSize } = useFitFontSize(
     ctx.fontPx * LETTER_EM,
-    note ? `${note.id}:${note.text}` : '',
+    note ? `${note.id}:${note.text}:${note.drawing ? 'd' : ''}` : '',
     minLetter,
   );
   // Whole pixels, so the grooves repeat evenly and land on every line.
@@ -87,6 +86,7 @@ export function LetterboardView({ ctx, all, stepSeconds, padding, width, height 
   return (
     <div
       data-testid="notes-note"
+      data-note={note.id}
       data-important={note.important ? '' : undefined}
       data-pinned={note.pinned ? '' : undefined}
       className="relative flex flex-col h-full min-h-0 overflow-hidden"
@@ -127,7 +127,7 @@ export function LetterboardView({ ctx, all, stepSeconds, padding, width, height 
           }}
         >
           <span ref={probeRef} aria-hidden="true" className="inline-block" style={{ width: 0, height: 0 }} />
-          {note.text}
+          {note.drawing ? <NoteDrawingBody note={note} ctx={ctx} height="3.4em" style={{ margin: '0 auto' }} /> : note.text}
         </div>
       </div>
       <div
@@ -140,6 +140,8 @@ export function LetterboardView({ ctx, all, stepSeconds, padding, width, height 
             data-author={author.id ?? 'someone'}
             title={author.name}
             className="shrink-0"
+            // A letterboard's own cream tile, not the person's colour, so its
+            // ink is the board's dark letter rather than `memberInk`.
             style={{
               background: '#f4f1ea',
               color: '#111',
@@ -148,7 +150,7 @@ export function LetterboardView({ ctx, all, stepSeconds, padding, width, height 
               boxShadow: '0 0.09em 0.09em rgba(0, 0, 0, 0.6)',
             }}
           >
-            {author.color ? memberInitials(author.name) : '?'}
+            {author.initials}
           </span>
         )}
         {credit && <span className="truncate">{credit}</span>}

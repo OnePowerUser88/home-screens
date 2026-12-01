@@ -87,15 +87,16 @@ describe('two day rules with picture backgrounds', () => {
     expect(name(cards[0])).toMatch(/halloween/i);
     expect(name(card2)).not.toMatch(/halloween/i);
 
-    // Pick birthday on card 2, in the Image Library its field opens.
+    // Pick birthday on card 2, in the Pictures & videos window its field opens.
     await act(async () => {
       fireEvent.click(picker!.querySelector('[data-testid="day-art-choose"]')!);
     });
     await act(async () => {
-      fireEvent.click(card2.querySelector('[data-testid="starter-picture-birthday"]')!);
+      // The Pictures & videos window opens over the page, not inside the card.
+      fireEvent.click(document.querySelector('[data-testid="starter-picture-birthday"]')!);
     });
     await act(async () => {
-      fireEvent.click(card2.querySelector('[data-testid="picker-confirm"]')!);
+      fireEvent.click(document.querySelector('[data-testid="picker-confirm"]')!);
     });
 
     // Card 2 now holds birthday; card 1 is unchanged.

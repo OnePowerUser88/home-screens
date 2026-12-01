@@ -1,4 +1,5 @@
-import type { CalendarSettings, Screen, ScreenConfiguration } from '@/types/config';
+import type { CalendarSettings, ScreenConfiguration } from '@/types/config';
+import { rewriteConfigModules } from '@/lib/config-modules';
 import { googleCalendarIdList } from '@/lib/calendar-sources';
 
 /**
@@ -18,7 +19,7 @@ type SourceSettings = Partial<Pick<
 >>;
 
 /** Modules whose `sourceFilter` lists the calendar sources they show. */
-const SOURCE_FILTER_MODULE_TYPES = new Set(['calendar', 'fullscreen-calendar']);
+const SOURCE_FILTER_MODULE_TYPES = new Set(['calendar', 'fullscreen-calendar', 'multi-month']);
 
 /**
  * Every calendar source id the settings still have: the picked Google
@@ -64,6 +65,23 @@ export function prunePersonSources<T extends Record<string, string[]> | undefine
 }
 
 /**
+ * Whose calendars are whose after an edit in Settings > Calendar. A calendar
+ * that can be ticked again (Google, iCloud and the holidays keep their ids)
+ * keeps its owners, as it keeps its name and colour; a removed calendar link
+ * never comes back under its id, so its owners let go. The same object comes
+ * back when nothing goes.
+ */
+export function ownersAfterEdit<T extends Record<string, string[]> | undefined>(
+  personSources: T,
+  feedsBefore: readonly { id: string }[] | undefined,
+  feedsAfter: readonly { id: string }[] | undefined,
+): T {
+  const left = new Set((feedsAfter ?? []).map((feed) => feed.id));
+  const gone = new Set((feedsBefore ?? []).map((feed) => feed.id).filter((id) => !left.has(id)));
+  return gone.size === 0 ? personSources : prunePersonSources(personSources, (id) => !gone.has(id));
+}
+
+/**
  * The person-to-calendar mapping as it stands today: owners of sources that
  * are gone count for nothing. Readers of `personSources` go through this, so
  * an install that saved a dangling id before removals pruned it heals on read.
@@ -80,55 +98,41 @@ export function hasCalendarOwners(calendar: SourceSettings | undefined): boolean
 }
 
 /**
- * The config once the calendar sources in `removed` are gone: they come out
- * of whose-calendars-are-whose and out of every calendar module's own source
- * list. A module whose list named only removed calendars goes back to showing
- * every calendar, the same as unticking its last one in the editor.
+ * The config once the calendar sources `before` had and `config` no longer
+ * does are gone: they come out of every calendar module's own source list. A
+ * module whose list named only removed calendars goes back to showing every
+ * calendar, the same as unticking its last one in the editor.
+ *
+ * Whose calendars are whose follows `ownersAfterEdit`, as the open Settings
+ * page does: a removed calendar link lets its owners go, while an unticked
+ * Google or iCloud calendar keeps them for when it is ticked again (readers
+ * meanwhile go through `livePersonSources`, which leaves them out). Saving
+ * the untick used to drop them, so leaving Settings and coming back lost them.
  *
  * Event and day rules are left alone: a removed id there can no longer match
  * anything, while taking it out of a rule that named only that calendar would
- * widen the rule to every event on the wall. Returns `config` itself when
- * nothing named a removed source.
+ * widen the rule to every event on the wall. So are the household's names and
+ * colours (`calendarOverrides`): ticking the calendar again brings them back.
+ * Returns `config` itself when nothing named a removed source.
  */
-export function pruneCalendarSourceRefs(config: ScreenConfiguration, removed: ReadonlySet<string>): ScreenConfiguration {
+export function pruneCalendarSourceRefs(config: ScreenConfiguration, before: SourceSettings | undefined): ScreenConfiguration {
+  const calendar = config.settings.calendar;
+  const removed = removedCalendarSourceIds(before, calendar);
   if (removed.size === 0) return config;
   const keep = (id: string) => !removed.has(id);
   let next = config;
 
-  const calendar = config.settings.calendar;
-  const personSources = prunePersonSources(calendar?.personSources, keep);
+  const personSources = ownersAfterEdit(calendar?.personSources, before?.icalSources, calendar?.icalSources);
   if (calendar && personSources !== calendar.personSources) {
     next = { ...next, settings: { ...next.settings, calendar: { ...calendar, personSources } } };
   }
 
-  const pruneScreens = (screens: Screen[]): Screen[] => {
-    let touched = false;
-    const out = screens.map((screen) => {
-      let screenTouched = false;
-      const modules = screen.modules.map((m) => {
-        const filter = m.config.sourceFilter;
-        if (!SOURCE_FILTER_MODULE_TYPES.has(m.type) || !Array.isArray(filter)) return m;
-        const kept = (filter as string[]).filter(keep);
-        if (kept.length === filter.length) return m;
-        screenTouched = true;
-        const { sourceFilter: _dropped, ...rest } = m.config;
-        return { ...m, config: kept.length > 0 ? { ...rest, sourceFilter: kept } : rest };
-      });
-      if (!screenTouched) return screen;
-      touched = true;
-      return { ...screen, modules };
-    });
-    return touched ? out : screens;
-  };
-
-  const screens = pruneScreens(next.screens);
-  if (screens !== next.screens) next = { ...next, screens };
-  if (next.displays) {
-    const displays = next.displays.map((d) => {
-      const pruned = pruneScreens(d.screens);
-      return pruned === d.screens ? d : { ...d, screens: pruned };
-    });
-    if (displays.some((d, i) => d !== next.displays![i])) next = { ...next, displays };
-  }
-  return next;
+  return rewriteConfigModules(next, (m) => {
+    const filter = m.config.sourceFilter;
+    if (!SOURCE_FILTER_MODULE_TYPES.has(m.type) || !Array.isArray(filter)) return m;
+    const kept = (filter as string[]).filter(keep);
+    if (kept.length === filter.length) return m;
+    const { sourceFilter: _dropped, ...rest } = m.config;
+    return { ...m, config: kept.length > 0 ? { ...rest, sourceFilter: kept } : rest };
+  });
 }
