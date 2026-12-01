@@ -1,45 +1,45 @@
 {
   "refusals": {
-    "hubUnreachable": "Home Screens kunne ikke nås, så det ble ikke lagret. Sjekk forbindelsen, og prøv igjen.",
+    "hubUnreachable": "Kunne ikke koble til Home Screens. Endringen ble ikke lagret. Sjekk tilkoblingen og prøv igjen.",
     "lists": {
       "failed": "Noe gikk galt. Prøv igjen.",
-      "nameRequired": "Giv listen et navn",
-      "nameTooLong": "Et listenavn må høyst være {max} tegn",
+      "nameRequired": "Gi listen et navn",
+      "nameTooLong": "Listenavnet kan ha maks {max} tegn",
       "textRequired": "Skriv noe først",
-      "textTooLong": "Et punkt må høyst være {max} tegn",
-      "badDate": "Den dag kender vi ikke",
+      "textTooLong": "Et punkt kan ha maks {max} tegn",
+      "badDate": "Datoen er ugyldig",
       "badColor": "Velg en farge fra listen",
-      "listGone": "Den liste finnes ikke lenger",
-      "itemGone": "Det punkt finnes ikke lenger",
-      "tooManyLists": "Du kan ha opp til {max} lister",
-      "tooManyItems": "En liste kan rumme opp til {max} punkter",
-      "orderChanged": "Listen endrede seg, mens du flyttede rundt på ting. Prøv igjen.",
-      "badRequest": "Den endring kunne ikke forstås. Last på nytt siden, og prøv igjen."
+      "listGone": "Listen finnes ikke lenger",
+      "itemGone": "Punktet finnes ikke lenger",
+      "tooManyLists": "Du kan ha opptil {max} lister",
+      "tooManyItems": "En liste kan ha opptil {max} punkter",
+      "orderChanged": "Listen ble endret mens du flyttet på punktene. Prøv igjen.",
+      "badRequest": "Kunne ikke lese endringen. Last inn siden på nytt og prøv igjen."
     },
     "notes": {
       "failed": "Det ble ikke lagret. Prøv igjen.",
       "textRequired": "Skriv noe først.",
-      "textTooLong": "En seddel må høyst være {max} tegn.",
-      "badAuthor": "Avsenderen skal være en fra familien.",
-      "badLife": "Velg, hvor lenge sedlen skal bli hengende.",
-      "badRequest": "Den endring kunne ikke forstås. Last på nytt siden, og prøv igjen.",
-      "noteGone": "Den seddel er her ikke lenger.",
-      "boardFull": "Tavlen er full: {max} sedler. Tag noen ned først."
+      "textTooLong": "En lapp kan ha maks {max} tegn.",
+      "badAuthor": "Velg et familiemedlem som avsender.",
+      "badLife": "Velg hvor lenge lappen skal henge.",
+      "badRequest": "Kunne ikke lese endringen. Last inn siden på nytt og prøv igjen.",
+      "noteGone": "Lappen finnes ikke lenger.",
+      "boardFull": "Tavlen er full med {max} lapper. Ta ned en lapp før du legger til en ny."
     },
     "family": {
-      "revision": "Noen endrede familien, mens du redigerede. Den aktuelle liste vises. Foretag din endring igjen.",
-      "badRequest": "Den endring kunne ikke forstås. Last på nytt siden, og prøv igjen.",
-      "nameTooLong": "Navne må høyst være {max} tegn.",
-      "tooManyMembers": "Du kan legge til personer, så lenge familien har færre end {max} medlemmer.",
-      "tooManyGroups": "Du kan ha opp til {max} grupper.",
-      "groupNameTooLong": "Gruppenavne må høyst være {max} tegn.",
-      "groupNameTaken": "Du har allerede en gruppe, der heter {name}.",
-      "groupMemberRemoved": "En gruppe nevner en, der ikke står på familielisten. Oppdater, og prøv igjen.",
-      "memberRemoved": "En i dette valg er blitt fjernet. Oppdater, og velg igjen.",
-      "groupRemoved": "En gruppe i dette valg er blitt fjernet. Oppdater, og velg igjen.",
+      "revision": "Noen endret familielisten mens du redigerte. Du ser nå den oppdaterte listen. Gjør endringen på nytt.",
+      "badRequest": "Kunne ikke lese endringen. Last inn siden på nytt og prøv igjen.",
+      "nameTooLong": "Navn kan ha maks {max} tegn.",
+      "tooManyMembers": "Du kan legge til personer så lenge familien har færre enn {max} medlemmer.",
+      "tooManyGroups": "Du kan ha opptil {max} grupper.",
+      "groupNameTooLong": "Gruppenavn kan ha maks {max} tegn.",
+      "groupNameTaken": "Du har allerede en gruppe som heter {name}.",
+      "groupMemberRemoved": "En gruppe inneholder en person som ikke står på familielisten. Oppdater og prøv igjen.",
+      "memberRemoved": "En av personene du valgte, er fjernet. Oppdater og velg på nytt.",
+      "groupRemoved": "En av gruppene du valgte, er fjernet. Oppdater og velg på nytt.",
       "dataInvalid": "Familiens data krever oppmerksomhet. Åpne innstillingene for å gå gjennom dem, eller gjenopprett en sikkerhetskopi.",
-      "dataWaiting": "Familiens data er ved å bli gendannet. Prøv igjen om et minut.",
-      "restoreMissing": "Den sikkerhetskopi nevner personer eller grupper, der ikke står på dens familieliste, så den ble ikke gendannet. Gjenopprett en sikkerhetskopi, der har dem med."
+      "dataWaiting": "Familiedataene gjenopprettes. Prøv igjen om ett minutt.",
+      "restoreMissing": "Sikkerhetskopien ble ikke gjenopprettet fordi den viser til personer eller grupper som mangler i familielisten. Gjenopprett en sikkerhetskopi som har dem med."
     }
   },
   "today": "I dag",
@@ -47,117 +47,117 @@
   "yesterday": "I går",
   "loading": "Henter…",
   "actions": {
-    "cancel": "Annullér",
+    "cancel": "Avbryt",
     "delete": "Slett",
     "remove": "Fjern",
     "add": "Legg til",
-    "close": "Luk",
+    "close": "Lukk",
     "back": "Tilbake",
     "confirm": "Bekreft",
     "save": "Lagre",
-    "done": "Afslut",
+    "done": "Ferdig",
     "edit": "Rediger",
     "clear": "Nullstill",
     "settings": "Innstillinger",
     "name": "Navn",
     "color": "Farge",
     "icon": "Ikon",
-    "label": "Etiket"
+    "label": "Etikett"
   },
   "status": {
-    "saving": "Gemmer…",
-    "uploadingCount": "Uploader {current} av {total}...",
+    "saving": "Lagrer…",
+    "uploadingCount": "Laster opp {current} av {total}…",
     "connected": "Tilkoblet",
-    "disabled": "Deaktiveret",
+    "disabled": "Deaktivert",
     "never": "Aldri",
     "none": "Ingen"
   },
   "relativeTime": {
-    "justNow": "like nå",
-    "secondsAgo": "{n}s siden",
-    "minutesAgo": "{n}m siden",
-    "hoursAgo": "{n}t siden",
-    "daysAgo": "{n}d siden",
-    "weeksAgo": "{n}u siden"
+    "justNow": "akkurat nå",
+    "secondsAgo": "{n} s siden",
+    "minutesAgo": "{n} min siden",
+    "hoursAgo": "{n} t siden",
+    "daysAgo": "{n} d siden",
+    "weeksAgo": "{n} u siden"
   },
   "emptyDisplay": {
     "eyebrow": "Home Screens",
-    "headline": "Der er ikke noe på denne skjerm ennå",
-    "body": "Åpne på en telefon eller datamaskin på ditt hjemme-wi-fi",
-    "hideHint": "Vil du hellere ha en tom skjerm? Innstillinger › Skjerm › Vis dette tip"
+    "headline": "Det er ingenting på denne skjermen ennå",
+    "body": "Åpne Home Screens på en telefon eller datamaskin som er koblet til hjemmenettverket ditt",
+    "hideHint": "Vil du heller ha en tom skjerm? Innstillinger › Skjerm › Vis dette tipset"
   },
   "openedScreen": {
     "backTo": "Tilbake til {name}",
     "back": "Tilbake"
   },
   "pagination": {
-    "paused": "Sat på pause",
+    "paused": "Satt på pause",
     "previousScreen": "Forrige skjerm",
     "nextScreen": "Neste skjerm",
-    "resumesIn": "Fortsetter om {time} · tryk for å fortsette nå",
-    "tapToResume": "tryk for å fortsette",
+    "resumesIn": "Fortsetter om {time} · trykk for å fortsette nå",
+    "tapToResume": "trykk for å fortsette",
     "minutes": "{count} min",
-    "seconds": "{count} sek.",
-    "heldInPreview": "Rotationen står stille i forhåndsvisningen"
+    "seconds": "{count} sek",
+    "heldInPreview": "Skjermbytte er satt på pause i forhåndsvisningen"
   },
   "displayNotFound": {
     "notRegistered": "Skjerm ikke lagt til ennå",
-    "adoptionLine1": "Denne skjerm er tilkoblet til Home Screens, men er ikke lagt til ennå.",
+    "adoptionLine1": "Denne skjermen er koblet til Home Screens, men er ikke lagt til ennå.",
     "adoptionLine2": "Åpne redigeringsverktøyet på hubben, gå til",
     "settingsLink": "Innstillinger → Skjermer",
     "andClick": "og klikk",
     "adoptLabel": "Legg til",
     "nextTo": "ved siden av",
     "waitingForAdoption": "Venter på å bli lagt til…",
-    "recoveryNotice": "Denne skjerm er ikke sat opp ennå, men det er dine andre skjermer. Skifter til hovedskjermen om {seconds}s.",
+    "recoveryNotice": "Denne skjermen er ikke satt opp ennå, men de andre skjermene er klare. Bytter til hovedskjermen om {seconds} sek.",
     "goToDefault": "Gå til hovedskjermen nå"
   },
   "login": {
-    "checkingAuth": "Kontrollerer godkendelse…",
-    "ipBlocked": "Denne enhet må ikke logge inn",
-    "enterPasswordToContinue": "Skriv inn ditt kodeord for å fortsette",
-    "accessRestricted": "Begrenset adgang",
-    "accessRestrictedDescription": "Home Screens tager kun mot forbindelser fra bestemte enheter, og denne er ikke på listen. Det hjelper ikke å logge inn. Bed den, der satte Home Screens opp, om å legge til denne enhet, eller prøv fra en enhet, der allerede har lov.",
-    "passwordPlaceholder": "Kodeord",
+    "checkingAuth": "Sjekker tilgang…",
+    "ipBlocked": "Denne enheten har ikke tillatelse til å logge inn",
+    "enterPasswordToContinue": "Skriv inn passordet ditt for å fortsette",
+    "accessRestricted": "Begrenset tilgang",
+    "accessRestrictedDescription": "Home Screens tillater bare tilkobling fra bestemte enheter. Denne enheten står ikke på listen, så det hjelper ikke å logge inn. Be den som satte opp Home Screens, om å legge til enheten, eller bruk en enhet som allerede har tilgang.",
+    "passwordPlaceholder": "Passord",
     "rememberMe": "Husk meg i 90 dager",
     "signingIn": "Logger inn…",
     "unlock": "Lås opp",
     "loading": "Henter…",
-    "backToDisplay": "Tilbake til skjerm",
-    "loginFailed": "Logind feilede",
+    "backToDisplay": "Tilbake til skjermen",
+    "loginFailed": "Innloggingen mislyktes",
     "unreachable": "Kan ikke nå Home Screens",
     "errors": {
-      "wrongPassword": "Det kodeord passer ikke.",
+      "wrongPassword": "Passordet er feil.",
       "tooManyTries": {
-        "one": "For mange forsøg. Vent {count} minut, og prøv så igjen.",
-        "other": "For mange forsøg. Vent {count} minutter, og prøv så igjen."
+        "one": "For mange forsøk. Vent {count} minutt før du prøver igjen.",
+        "other": "For mange forsøk. Vent {count} minutter før du prøver igjen."
       }
     },
     "forgotPassword": {
-      "link": "Glemt kodeordet?",
-      "title": "Nullstill kodeordet",
-      "body": "Den, der satte enheten opp, kan slette kodeordet. Kjør det på selve enheten (med et tastatur i) eller fra en annen datamaskin i en terminal:",
-      "fallback": "Findes den kommando ikke, gjør det det samme å slette filen {file} i Home Screens-mappen.",
-      "after": "Derefter åpner Home Screens uten kodeord, og du kan velge et nyt under innstillinger."
+      "link": "Glemt passordet?",
+      "title": "Nullstill passordet",
+      "body": "Den som satte opp enheten, kan slette passordet. Kjør kommandoen i en terminal på selve enheten med et tilkoblet tastatur, eller fra en annen datamaskin:",
+      "fallback": "Hvis kommandoen mangler, kan du slette filen {file} i Home Screens-mappen for å nullstille passordet.",
+      "after": "Deretter kan du åpne Home Screens uten passord og velge et nytt passord under Innstillinger."
     }
   },
   "errors": {
-    "fetchFailed": "Kunne ikke oprette forbindelse for å hente disse data",
-    "loadImagesFailed": "Lasting av bildene feilede",
-    "uploadFailed": "Upload feilede",
-    "uploadFailedFor": "Upload av {name} mislykkedes",
-    "createFolderFailed": "Oprettelse av mappen feilede",
-    "deleteFolderFailed": "Sletning av mappen feilede",
-    "deleteImageFailed": "Sletning av bildet feilede",
-    "googleExpired": "Din Google-forbindelse er udløbet. Log inn igjen.",
-    "googleDisconnectFailed": "Google kunne ikke kobles fra. Sjekk din internettforbindelse, og prøv igjen.",
-    "googleStatusFailed": "Din Google-forbindelse kunne ikke tjekkes. Last på nytt siden, og prøv igjen.",
-    "deviceFlowFailed": "Kunne ikke starte enhetslogin",
-    "codeExpired": "Koden er udløbet. Prøv igjen.",
-    "authorizationFailed": "Godkendelse feilede",
-    "startSignInFailed": "Start av logind feilede",
-    "deleteImageInUse": "Dette bilde vises fortsatt på en skjerm, så det kan ikke slettes",
-    "deleteImageInUseOn": "Dette bilde brukes fortsatt på {where}, så det kan ikke slettes"
+    "fetchFailed": "Kunne ikke koble til for å hente dataene",
+    "loadImagesFailed": "Kunne ikke laste inn bildene",
+    "uploadFailed": "Opplastingen mislyktes",
+    "uploadFailedFor": "Kunne ikke laste opp {name}",
+    "createFolderFailed": "Kunne ikke opprette mappen",
+    "deleteFolderFailed": "Kunne ikke slette mappen",
+    "deleteImageFailed": "Kunne ikke slette bildet",
+    "googleExpired": "Tilkoblingen til Google har utløpt. Logg inn på nytt.",
+    "googleDisconnectFailed": "Kunne ikke koble fra Google. Sjekk internettforbindelsen og prøv igjen.",
+    "googleStatusFailed": "Kunne ikke sjekke tilkoblingen til Google. Last inn siden på nytt og prøv igjen.",
+    "deviceFlowFailed": "Kunne ikke starte enhetsinnloggingen",
+    "codeExpired": "Koden har utløpt. Prøv igjen.",
+    "authorizationFailed": "Godkjenningen mislyktes",
+    "startSignInFailed": "Kunne ikke starte innloggingen",
+    "deleteImageInUse": "Bildet kan ikke slettes fordi det fortsatt vises på en skjerm",
+    "deleteImageInUseOn": "Bildet kan ikke slettes fordi det fortsatt brukes på {where}"
   },
   "days": {
     "sunday": "søndag",
@@ -170,102 +170,102 @@
   },
   "meal": {
     "difficulty": {
-      "easy": "Let",
-      "medium": "Middel",
+      "easy": "Lett",
+      "medium": "Middels",
       "hard": "Vanskelig"
     },
     "tags": {
       "breakfast": "Frokost",
       "lunch": "Lunsj",
       "dinner": "Middag",
-      "snack": "Snack",
-      "quick": "Hurtig",
-      "healthy": "Sund",
+      "snack": "Mellommåltid",
+      "quick": "Rask",
+      "healthy": "Sunn",
       "vegetarian": "Vegetarisk",
       "vegan": "Vegansk",
-      "comfort": "Trøstemad",
+      "comfort": "Trøstemat",
       "spicy": "Krydret",
-      "kid-friendly": "Barnevenlig",
-      "meal-prep": "Forberedelse",
+      "kid-friendly": "Barnevennlig",
+      "meal-prep": "Kan forberedes på forhånd",
       "gluten-free": "Glutenfri",
       "dairy-free": "Melkefri",
-      "batch-cook": "Store portioner"
+      "batch-cook": "Store porsjoner"
     },
     "ingredientCategories": {
-      "produce": "Frugt og grønt",
+      "produce": "Frukt og grønt",
       "dairy": "Meieriprodukter",
-      "meat": "Kød",
-      "seafood": "Fisk og skaldyr",
+      "meat": "Kjøtt",
+      "seafood": "Fisk og skalldyr",
       "bakery": "Bakverk",
       "pantry": "Spisekammer",
-      "frozen": "Frossen",
+      "frozen": "Frysevarer",
       "beverages": "Drikkevarer",
       "other": "Annet"
     },
     "grocery": {
       "categoryLabels": {
-        "produce": "Frugt og grønt",
+        "produce": "Frukt og grønt",
         "dairy": "Meieriprodukter og egg",
-        "meat": "Kød og Fisk og skaldyr",
-        "seafood": "Kød og Fisk og skaldyr",
+        "meat": "Kjøtt, fisk og skalldyr",
+        "seafood": "Kjøtt, fisk og skalldyr",
         "bakery": "Bakverk",
         "pantry": "Spisekammer",
-        "frozen": "Frossen",
+        "frozen": "Frysevarer",
         "beverages": "Drikkevarer",
         "other": "Annet"
       }
     },
     "kind": {
-      "main": "Hovedret",
+      "main": "Hovedrett",
       "side": "Tilbehør",
       "dessert": "Dessert",
       "drink": "Drikke"
     }
   },
   "timer": {
-    "stepCount": "Trin {current} av {total}",
-    "quickName": "{minutes} minutters timer",
+    "stepCount": "Trinn {current} av {total}",
+    "quickName": "Nedtelling på {minutes} min",
     "almostDone": "Nesten ferdig!",
     "done": "Ferdig!",
     "paused": "På pause",
-    "allDone": "Alt er klaret!",
-    "timesUp": "Tiden er gået!",
+    "allDone": "Alt er ferdig!",
+    "timesUp": "Tiden er ute!",
     "finished": "{name} er ferdig",
-    "stepsDone": "trin klaret",
-    "totalTime": "samlet tid",
+    "stepsDone": "trinn fullført",
+    "totalTime": "total tid",
     "nextUp": "Neste:",
-    "minutesShort": "{minutes} min.",
-    "moreSteps": "+{count} mer",
-    "progressWords": "{done} klaret · {left} tilbake",
-    "quickNameSeconds": "{seconds} sekunders timer",
-    "quickNameClock": "{time}-timer"
+    "minutesShort": "{minutes} min",
+    "moreSteps": "+{count} til",
+    "progressWords": "{done} fullført · {left} igjen",
+    "quickNameSeconds": "Nedtelling på {seconds} sek",
+    "quickNameClock": "Nedtelling ({time})"
   },
   "launcher": {
-    "heading": "Hvor vil du hen?",
+    "heading": "Hvor vil du gå?",
     "remote": {
-      "title": "Familiefjernbetjening",
-      "body": "Oppgaver, måltider, timere og skjermene"
+      "title": "Familiens fjernkontroll",
+      "body": "Oppgaver, måltider, nedtellinger og skjermer"
     },
     "chores": {
       "title": "Barnas oppgaver",
-      "body": "Sett kryds ved dagens oppgaver"
+      "body": "Kryss av dagens oppgaver"
     },
     "display": {
       "title": "Skjerm",
-      "body": "Se hva veggen viser"
+      "body": "Se hva som vises på veggskjermen"
     },
     "editor": {
-      "title": "Editor",
-      "body": "Byg dine skjermer. Fungerer bedst på en bærbar eller stasjonær datamaskin."
+      "title": "Redigeringsverktøy",
+      "body": "Sett opp skjermene dine. Fungerer best på en bærbar eller stasjonær datamaskin."
     },
-    "editorAddressHint": "Åpne denne adresse på en datamaskin for å bygge dine skjermer:",
-    "editorAddressLabel": "Editorens adresse",
-    "copy": "Kopiér",
+    "editorAddressHint": "Åpne denne adressen på en datamaskin for å sette opp skjermene dine:",
+    "editorAddressLabel": "Adresse til redigeringsverktøyet",
+    "copy": "Kopier",
     "copied": "Kopiert",
-    "openEditor": "Åpne editoren"
+    "openEditor": "Åpne redigeringsverktøyet"
   },
   "alerts": {
-    "dismiss": "Afvis"
+    "dismiss": "Avvis"
   },
   "family": {
     "title": "Familie",
@@ -274,23 +274,23 @@
     "emoji": "Emoji (valgfri)",
     "color": "Farge",
     "emptyTitle": "Ingen ennå",
-    "emptyDescription": "Legg til personene i din husstand. De blir tilgjengelige i oppgaver, belønninger, kalendere og skjemaer.",
-    "loadFailed": "Din familie kunne ikke lastes.",
-    "saveFailed": "Din familie kunne ikke lagres.",
+    "emptyDescription": "Legg til personene i husstanden din. Da kan du velge dem i oppgaver, belønninger, kalendere og timeplaner.",
+    "loadFailed": "Kunne ikke laste inn familien.",
+    "saveFailed": "Kunne ikke lagre familien.",
     "retry": "Prøv igjen",
     "saved": "Familie lagret.",
-    "saving": "Gemmer…",
+    "saving": "Lagrer…",
     "removeTitle": "Fjern {name}?",
-    "removeDescription": "Når du fjerner {name}, slettes personens oppgaver, planer, historik, billetter og adgang til belønninger. Valget av personens kalendere glemmes også. Oppgaver uten noen tilbake til å udføre dem slettes. Dette kan ikke angres.",
+    "removeDescription": "Når du fjerner {name}, slettes personens oppgaver, planer, historikk, billetter og tilgang til belønninger. Personens kalendervalg fjernes også. Oppgaver slettes hvis ingen andre er tildelt dem. Dette kan ikke angres.",
     "remove": "Fjern person",
     "editName": "Rediger {name}",
-    "moveUp": "Flyt {name} opp",
-    "moveDown": "Flyt {name} ned",
+    "moveUp": "Flytt {name} opp",
+    "moveDown": "Flytt {name} ned",
     "pagination": "Familiesider",
     "previous": "Forrige",
     "next": "Neste",
     "page": "Side {page} av {total}",
-    "limit": "Du kan legge til opp til {count} personer. Alle, der allerede er her, bevares og kan fortsatt redigeres eller fjernes.",
+    "limit": "Du kan legge til opptil {count} personer. Du kan fortsatt redigere eller fjerne dem du allerede har lagt til.",
     "choreCount": {
       "one": "{count} oppgave",
       "other": "{count} oppgaver"
@@ -299,93 +299,93 @@
       "one": "{name} har {count} oppgave.",
       "other": "{name} har {count} oppgaver."
     },
-    "hasTimetable": "Har et skjema",
-    "removeTimetable": "{name} har et skjema, og det blir også fjernet.",
+    "hasTimetable": "Har en timeplan",
+    "removeTimetable": "Timeplanen til {name} blir også fjernet.",
     "groups": {
       "title": "Grupper",
-      "description": "Sett folk sammen, så en kalender kan vise \"Barn\" i stedet for fem navne, og en oppgave kan gå til dem alle på én gang. En person kan være i mer end én gruppe.",
+      "description": "Samle personer i grupper. Da kan en kalender vise «Barn» i stedet for fem navn, og du kan tildele en oppgave til hele gruppen samtidig. En person kan være med i flere grupper.",
       "add": "Legg til gruppe",
       "edit": "Rediger gruppe",
       "name": "Gruppenavn",
-      "members": "Hvem er med",
+      "members": "Medlemmer",
       "noMembers": "Ingen ennå",
       "editName": "Rediger {name}",
       "remove": "Fjern gruppe",
-      "duplicateName": "Du har allerede en gruppe, der heter {name}.",
+      "duplicateName": "Du har allerede en gruppe som heter {name}.",
       "removeTitle": "Fjern {name}?",
-      "removeDescription": "Skjermer, der kun viser {name}, viser alle igjen. Ingen fjernes fra familien.",
+      "removeDescription": "Skjermer som bare viser {name}, vil vise alle igjen. Ingen personer fjernes fra familien.",
       "removeChoreCount": {
-        "one": "{count} oppgave går til {name}. Den blir på din liste og venter på, at du velger noen, hvis der ikke er andre på den.",
-        "other": "{count} oppgaver går til {name}. De blir på din liste, og dem, som ingen andre er på, venter, til du velger noen."
+        "one": "{count} oppgave er tildelt {name}. Den blir værende på listen din. Hvis ingen andre er tildelt oppgaven, må du velge hvem som skal gjøre den.",
+        "other": "{count} oppgaver er tildelt {name}. De blir værende på listen din. Hvis en oppgave står uten ansvarlig, må du velge hvem som skal gjøre den."
       },
       "saved": "Grupper lagret.",
       "saveFailed": "Gruppene kunne ikke lagres.",
-      "limit": "Du kan ha opp til {count} grupper.",
-      "hint": "Grupper brukes av kalenderens fargenøgle og dens filter \"Vis kun\". En oppgave kan også gives til en gruppe. Belønninger tildeles fortsatt personer."
+      "limit": "Du kan ha opptil {count} grupper.",
+      "hint": "Du kan bruke grupper i fargeoversikten og filteret «Vis bare» i kalenderen. Du kan også tildele oppgaver til en gruppe. Belønninger tildeles fortsatt enkeltpersoner."
     }
   },
   "customIcons": {
     "yourIcons": "Dine ikoner",
-    "everydayEmoji": "Almindelige emojis",
-    "builtInIcons": "Indbyggede ikoner",
+    "everydayEmoji": "Vanlige emojier",
+    "builtInIcons": "Innebygde ikoner",
     "add": "Legg til ditt eget",
     "addShort": "Legg til",
     "addYourOwnLink": "Legg til ditt eget bilde",
     "addPictures": "Legg til bilder",
-    "emptyHint": "Legg til ditt eget bilde, fx et foto av farmors frikadeller.",
-    "manage": "Administrér",
-    "moving": "Levende bilde",
+    "emptyHint": "Legg til et eget bilde, for eksempel et bilde av farmors kjøttkaker.",
+    "manage": "Administrer",
+    "moving": "Animert bilde",
     "review": {
       "title": "Legg til ditt eget ikon",
       "preview": "Slik kommer det til å se ut på skjermen.",
       "nameLabel": "Navn",
-      "use": "Bruk dette ikon",
+      "use": "Bruk dette ikonet",
       "pickAnother": "Velg et annet bilde",
-      "working": "Gjør ditt bilde klar…",
-      "existing": "Du har allerede dette bilde: {name}.",
-      "wide": "Bildet er veldig bredt, så det kommer til å se lille ut. Et firkantet bilde virker bedst.",
-      "tall": "Bildet er veldig høyt, så det kommer til å se lille ut. Et firkantet bilde virker bedst.",
-      "tiny": "Bildet er veldig lille og kan se sløret ut.",
-      "crop": "Beskjær til en firkant"
+      "working": "Klargjør bildet…",
+      "existing": "Du har allerede lagt til dette bildet som «{name}».",
+      "wide": "Bildet er veldig bredt og vil se lite ut. Et kvadratisk bilde fungerer best.",
+      "tall": "Bildet er veldig høyt og vil se lite ut. Et kvadratisk bilde fungerer best.",
+      "tiny": "Bildet er veldig lite og kan se uskarpt ut.",
+      "crop": "Beskjær til et kvadrat"
     },
     "errors": {
-      "too-big": "Det bilde er for stort. Velg et under 5 MB.",
-      "not-a-picture": "Kun bilder virker her (PNG, JPG, WebP eller GIF).",
-      "picture-too-large": "Det bilde er for stort til å bruke. Velg et mindre.",
-      "animation-too-big": "Det levende bilde er for stort. Prøv et kortere.",
-      "library-full": "Du har 300 ikoner, og det er det høyeste antal, du kan ha. Fjern et, du ikke bruker, for å gjøre plass.",
-      "budget-full": "Dine ikoner har brukt al deres plass. Fjern et, du ikke bruker, for å gjøre plass.",
-      "bad-name": "Giv ikonet et navn.",
-      "not-found": "Det ikon finnes ikke lenger.",
+      "too-big": "Bildet er for stort. Velg et bilde under 5 MB.",
+      "not-a-picture": "Velg et bilde i PNG-, JPG-, WebP- eller GIF-format.",
+      "picture-too-large": "Bildet er for stort til å brukes. Velg et mindre bilde.",
+      "animation-too-big": "Det animerte bildet er for stort. Prøv en kortere animasjon.",
+      "library-full": "Du har nådd grensen på 300 ikoner. Fjern et ikon du ikke bruker for å få plass.",
+      "budget-full": "Du har brukt opp lagringsplassen for egne ikoner. Fjern et ikon du ikke bruker for å få plass.",
+      "bad-name": "Gi ikonet et navn.",
+      "not-found": "Ikonet finnes ikke lenger.",
       "failed": "Det virket ikke. Prøv igjen.",
-      "svg-drawing": "Tegninger lagret som SVG kan ikke brukes. Lagre den som PNG først."
+      "svg-drawing": "Tegninger i SVG-format må lagres som PNG før de kan brukes."
     },
-    "formats": "PNG, JPG, WebP eller GIF, opp til 5 MB.",
+    "formats": "PNG, JPG, WebP eller GIF, opptil 5 MB.",
     "page": {
       "title": "Dine ikoner",
-      "description": "Bilder, som familien har lagt til. Bruk dem til måltider, oppgaver, belønninger, personer og rutiner.",
+      "description": "Bilder familien har lagt til. Bruk dem til måltider, oppgaver, belønninger, personer og rutiner.",
       "count": {
         "one": "{count} ikon",
         "other": "{count} ikoner"
       },
       "used": "{used} av {max} brukt",
-      "inUseLegend": "Brukes et sted",
+      "inUseLegend": "I bruk",
       "notUsed": "Brukes ikke",
       "usedIn": {
-        "one": "Brukes {count} sted",
-        "other": "Brukes {count} steder"
+        "one": "Brukes på {count} sted",
+        "other": "Brukes på {count} steder"
       },
-      "dropHint": "Slip bilder her",
-      "tapHint": "Tryk på et bilde for å omdøbe eller fjerne det.",
+      "dropHint": "Slipp bilder her",
+      "tapHint": "Trykk på et bilde for å gi det nytt navn eller fjerne det.",
       "usedByList": "Brukes av: {list}.",
-      "empty": "Ingen ikoner ennå. Legg til et bilde, og bruk det til måltider, oppgaver og veldig mer."
+      "empty": "Ingen ikoner ennå. Legg til et bilde og bruk det til måltider, oppgaver og mer."
     },
     "detail": {
       "added": "Lagt til {date} · {size}",
       "usedBy": "Brukes av",
       "save": "Lagre",
       "remove": "Fjern ikon",
-      "rename": "Omdøb"
+      "rename": "Gi nytt navn"
     },
     "kinds": {
       "meal": "Måltid",
@@ -398,78 +398,78 @@
     "remove": {
       "title": "Fjern {name}?",
       "inUse": {
-        "one": "Det brukes {count} sted. Der vises et standardikon i stedet.",
-        "other": "Det brukes {count} steder. Der vises et standardikon i stedet."
+        "one": "Ikonet brukes på {count} sted. Et standardikon vises i stedet.",
+        "other": "Ikonet brukes på {count} steder. Et standardikon vises i stedet."
       },
-      "notUsed": "Det brukes ikke noen steder.",
+      "notUsed": "Ikonet er ikke i bruk.",
       "confirm": "Fjern",
       "keep": "Behold det"
     },
     "settingsRow": {
       "description": {
         "zero": "Legg til dine egne bilder",
-        "one": "{count} bilde, du har lagt til",
-        "other": "{count} bilder, du har lagt til"
+        "one": "{count} bilde du har lagt til",
+        "other": "{count} bilder du har lagt til"
       }
     },
     "backup": {
-      "include": "Tag dine ikoner med",
-      "includeWithSize": "Tag dine ikoner med ({size})",
+      "include": "Ta med dine egne ikoner",
+      "includeWithSize": "Ta med dine egne ikoner ({size})",
       "adds": "Gjør filen {size} større",
-      "help": "De bilder, du har lagt til til måltider, oppgaver, belønninger, personer og rutiner. La den være slått fra for å holde filen lille.",
+      "help": "Dette er bildene du har lagt til for måltider, oppgaver, belønninger, personer og rutiner. La valget være av for å holde filen liten.",
       "leftOutWhenOff": "Dine bilder kommer ikke med",
-      "missing": "Noen måltider og oppgaver brukte dine egne ikoner, som ikke var med i denne sikkerhetskopi. Der vises det vanlige bilde i stedet.",
-      "restoreNoIcons": "Denne sikkerhetskopi har ikke dine bilder med. Måltider og oppgaver, der brukte dem, får et standardbilde i stedet.",
-      "leftOut": "Lagret, men dine ikoner kunne ikke komme med. Prøv igjen for å tage dem med."
+      "missing": "Noen måltider og oppgaver brukte egne ikoner som manglet i sikkerhetskopien. Standardbildene vises i stedet.",
+      "restoreNoIcons": "Sikkerhetskopien inneholder ikke de egendefinerte bildene dine. Måltider og oppgaver som brukte dem, får et standardbilde i stedet.",
+      "leftOut": "Sikkerhetskopien ble lagret uten de egendefinerte ikonene dine. Prøv igjen for å ta dem med."
     },
     "photosPrompt": "Vil du ha dine egne bilder til måltider og oppgaver?",
-    "photosButton": "Legg til dem her"
+    "photosButton": "Legg dem til her"
   },
   "pictureBackup": {
     "heading": "Bilder",
     "off": "Ikke med",
-    "used": "Kun dem, dine skjermer bruker",
-    "all": "Hele ditt billedbibliotek",
-    "help": "Bakgrunner, diasshow-mapper og videoer på dine skjermer. En sikkerhetskopi med bilder lagres som en zip-fil.",
+    "used": "Bare bilder og videoer skjermene bruker",
+    "all": "Hele bildebiblioteket ditt",
+    "help": "Dette omfatter bakgrunner, mapper for lysbildefremvisning og videoer på skjermene dine. En sikkerhetskopi med bilder lagres som en ZIP-fil.",
     "files": {
       "one": "{count} fil",
       "other": "{count} filer"
     },
     "missingNow": {
-      "one": "{count} bilde, som dine skjermer bruker, mangler allerede og kan ikke komme med.",
-      "other": "{count} bilder, som dine skjermer bruker, mangler allerede og kan ikke komme med."
+      "one": "{count} bilde som skjermene dine bruker, mangler og kan ikke tas med.",
+      "other": "{count} bilder som skjermene dine bruker, mangler og kan ikke tas med."
     },
-    "openLibrary": "Åpne Bilder & videoer",
-    "leftOut": "Lagret, men dine bilder kunne ikke komme med. Prøv igjen for å tage dem med.",
+    "openLibrary": "Åpne Bilder og videoer",
+    "leftOut": "Sikkerhetskopien ble lagret uten bildene dine. Prøv igjen for å ta dem med.",
     "restoreConfirm": {
-      "one": "Denne sikkerhetskopi har {count} bilde ({size}). Et bilde med samme navn på denne hub blir erstattet; ingenting blir fjernet.",
-      "other": "Denne sikkerhetskopi har {count} bilder og videoer ({size}). Et bilde med samme navn på denne hub blir erstattet; ingenting blir fjernet."
+      "one": "Sikkerhetskopien inneholder {count} bilde ({size}). Et bilde med samme navn på hubben blir erstattet. Ingenting blir fjernet.",
+      "other": "Sikkerhetskopien inneholder {count} bilder og videoer ({size}). Et bilde med samme navn på hubben blir erstattet. Ingenting blir fjernet."
     },
     "restoreConfirmButton": "Gjenopprett",
-    "restoreMissing": "Noen skjermer bruker bilder, der ikke var med i denne sikkerhetskopi. Åpne Bilder & videoer for å se hvilke.",
-    "phoneRow": "Bilder i sikkerhedskopien",
-    "phoneUsed": "Kun dem på skjermen",
-    "phoneAll": "Hele ditt bibliotek",
+    "restoreMissing": "Noen skjermer bruker bilder som mangler i sikkerhetskopien. Åpne Bilder og videoer for å se hvilke.",
+    "phoneRow": "Bilder i sikkerhetskopien",
+    "phoneUsed": "Bare det som brukes på skjermen",
+    "phoneAll": "Hele biblioteket ditt",
     "phoneOff": "Ikke med"
   },
   "noTimezone": {
-    "title": "Ingen tidssone ennå.",
-    "body": "Dine skjermer bruker hubbens ur ({zone}), så tidene kan være feil.",
+    "title": "Tidssone er ikke valgt.",
+    "body": "Skjermene bruker klokken på hubben ({zone}), så klokkeslettene kan være feil.",
     "action": "Velg tidssone"
   },
   "routeError": {
-    "title": "Siden kan ikke lastes like nå",
-    "body": "Home Screens har problemer med å lese sine lagret data. Den prøver selv igjen om lidt.",
-    "help": "Hvis det ikke går vekk, kan en voksen åpne Home Screens på en datamaskin og legge en sikkerhetskopi tilbake under Innstillinger.",
+    "title": "Kan ikke laste inn siden akkurat nå",
+    "body": "Home Screens har problemer med å lese lagrede data og prøver igjen om litt.",
+    "help": "Hvis problemet vedvarer, kan en voksen åpne Home Screens på en datamaskin og gjenopprette en sikkerhetskopi under Innstillinger.",
     "retry": "Prøv igjen"
   },
   "mealTimeChip": {
-    "servingTimeAria": "Serveringstide {time}, klikk for å endre",
+    "servingTimeAria": "Serveringstid {time}. Trykk for å endre.",
     "servingTimeTitle": "Serveringstid: {time}",
-    "setServingTime": "Indstil serveringstid",
-    "setTime": "+ Indstil tid",
-    "setMealTime": "Indstil tid for måltid",
-    "servingTime": "Indstil tid for servering",
-    "clearTime": "Nullstill tid"
+    "setServingTime": "Velg serveringstid",
+    "setTime": "+ Velg tid",
+    "setMealTime": "Velg tid for måltidet",
+    "servingTime": "Velg tid for servering",
+    "clearTime": "Fjern klokkeslett"
   }
 }
