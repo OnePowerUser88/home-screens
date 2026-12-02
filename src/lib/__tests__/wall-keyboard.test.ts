@@ -53,6 +53,7 @@ describe('the accent row', () => {
     'pt-BR': ['pão', 'feijão', 'açúcar', 'maçã', 'limão', 'café', 'você', 'avô', 'à noite', 'pêssego', 'salsão', 'aniversários', 'baú', 'botões', 'família', 'Água', 'Óleo'],
     'nl-NL': ['één', 'crème', 'reëel', 'patiënt', 'paté', 'coördinatie', 'ruïne', 'reünie', 'Eén', 'crème fraîche', 'crêpes'],
     'da-DK': ['rødkål', 'æg', 'smør', 'Øl', 'Æbler', 'Århus'],
+    'nb-NO': ['rødkål', 'smør', 'Øl', 'blåbær', 'kjøtt', 'brød', 'såpe', 'Ålesund'],
   };
 
   it('has words to spell for every shipped locale', () => {

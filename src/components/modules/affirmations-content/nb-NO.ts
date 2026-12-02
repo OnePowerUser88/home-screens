@@ -1,7 +1,7 @@
 import type { AffirmationEntry } from './types';
 
 // ---------------------------------------------------------------------------
-// Built-in content library — nb-NO (198 entries)
+// Built-in content library: nb-NO (198 entries)
 // ---------------------------------------------------------------------------
 
 export const NB_NO_AFFIRMATIONS: AffirmationEntry[] = [
