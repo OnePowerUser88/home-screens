@@ -5,19 +5,6 @@
       "corrupt": "Kunne ikke lese de lagrede timeplanene. Gjenopprett eller reparer filen før du gjør endringer.",
       "reopen": "Åpne timeplansiden igjen og prøv å lagre på nytt.",
       "invalid": "Kunne ikke lagre deler av timeplanene. Last inn siden på nytt og gjør endringen igjen."
-    },
-    "library": {
-      "badFolder": "Denne mappen kan ikke brukes.",
-      "folderGone": "Denne mappen finnes ikke lenger.",
-      "badPath": "Denne filen kan ikke brukes.",
-      "fileGone": "{name} finnes ikke lenger.",
-      "fileExists": "{name} ligger allerede i denne mappen.",
-      "nameClash": "To av filene heter {name}. Bare én kan beholdes.",
-      "reservedName": "Navn som begynner med \"rotation-\", er reservert til skiftende bakgrunner på øverste nivå. Gi {name} et nytt navn først.",
-      "badName": "Dette mappenavnet kan ikke brukes. Prøv et med bokstaver og tall.",
-      "tooDeep": "Mapper kan bare gå {max} nivåer ned.",
-      "folderExists": "Det finnes allerede en mappe som heter {name} her.",
-      "folderNotEmpty": "Det er fortsatt filer i denne mappen. Flytt eller slett dem først."
     }
   },
   "languageAndRegion": {
@@ -41,6 +28,10 @@
     "refresh": "Oppdater",
     "theme": "Tema",
     "density": "Avstand",
+    "densityOptions": {
+      "cozy": "Luftig (enklere å lese på avstand)",
+      "snug": "Kompakt (det er plass til mer)"
+    },
     "objectFit": "Tilpasning",
     "objectFitCover": "Fyll",
     "objectFitContain": "Tilpass",
@@ -50,11 +41,6 @@
     "apiKey": "API-nøkkel",
     "resolution": "Oppløsning",
     "orientation": "Retning",
-    "saveFailed": "Kunne ikke lagre",
-    "saveError": "Kunne ikke lagre",
-    "networkError": "Nettverksfeil",
-    "serverUnreachable": "Kunne ikke få kontakt med serveren",
-    "hubUnreachable": "Kunne ikke nå Home Screens, så det ble ikke lagret. Sjekk tilkoblingen, og prøv igjen.",
     "typographySizes": {
       "small": "Liten",
       "medium": "Middels",
@@ -69,16 +55,20 @@
     "mediaTypesVideos": "Bare video",
     "mediaTypesBoth": "Bilder + video",
     "maxVideoDurationSeconds": "Maksimal avspillingstid per video (sekunder)",
-    "resetToDefault": "Nullstill til standard"
+    "livePhotos": "Live Photos",
+    "livePhotosStill": "Ikke spill av",
+    "livePhotosOnce": "Spill av én gang",
+    "livePhotosTwice": "Spill av to ganger",
+    "livePhotosLoop": "Spill av i sløyfe",
+    "livePhotosHint": "Spiller av den korte videoen som følger med et Live Photo fra en iPhone. Legg den i samme mappe som bildet, med samme navn som bildet pluss .live, for eksempel IMG_1234.live.mov for IMG_1234.jpg.",
+    "resetToDefault": "Nullstill til standard",
+    "signInWithGoogle": "Logg inn med Google"
   },
   "fields": {
     "rotation": "Rotasjon",
     "color": "Farge",
     "icon": "Ikon",
     "days": "Dager"
-  },
-  "modal": {
-    "closeAriaLabel": "Lukk dialog"
   },
   "page": {
     "loading": "Laster…",
@@ -144,6 +134,25 @@
       "hide": "Skjul på skjermenheten",
       "show": "Vis på skjermenheten"
     },
+    "lock": {
+      "lockModule": "Lås på plass",
+      "unlockModule": "Lås opp",
+      "moduleHintOff": "Hindrer at den flyttes, endres i størrelse eller slettes ved et uhell.",
+      "moduleHintOn": "Den kan ikke flyttes, endres i størrelse eller slettes før du låser den opp.",
+      "locked": "Låst",
+      "lockedTitle": "Låst på plass. Den kan ikke flyttes, endres i størrelse eller slettes før du låser den opp.",
+      "lockLayout": "Lås layout",
+      "unlockLayout": "Lås opp layout",
+      "layoutLocked": "Layout låst",
+      "lockLayoutTitle": "Lås layouten til denne skjermen",
+      "unlockLayoutTitle": "Lås opp layouten til denne skjermen",
+      "screenNoticeTitle": "Layouten til denne skjermen er låst",
+      "screenNoticeBody": "Ingenting på den kan flyttes, endres i størrelse eller slettes før du låser opp layouten.",
+      "moduleToast": "Denne modulen er låst.",
+      "screenToast": "Layouten til denne skjermen er låst.",
+      "unlockToDelete": "Lås opp for å slette.",
+      "dismissToast": "Lukk"
+    },
     "emptyDisplay": {
       "title": "Skjermenheten {name} har ennå ingen skjermer",
       "body": "En skjerm er én side i rotasjonen. Start med en tom, eller kopier det som allerede er på en annen skjermenhet.",
@@ -188,7 +197,7 @@
     "lookWaitingTitle": "Et utseende venter på en verdi som ikke er utgitt ennå."
   },
   "displaySwitcher": {
-    "title": "Hvilken skjermenhet redigerer du? Du finner overstyringer under Innstillinger → Per skjermenhet.",
+    "title": "Hvilken skjermenhet redigerer du? (Overstyrte innstillinger finnes under {place}.)",
     "label": "Hvilken skjermenhet redigerer du?",
     "onNow": "påslått nå",
     "lastSeen": "sist sett {time}",
@@ -206,7 +215,6 @@
     "screenOptionsTitle": "Innstillinger for skjerm",
     "screenOptionsAriaLabel": "Innstillinger for {name}",
     "deleteTabAriaLabel": "Slett {name}",
-    "deleteConfirmTitle": "Slett “{name}”?",
     "deleteConfirmDetail": {
       "zero": "Denne skjermen er tom. Du kan angre det.",
       "one": "{count} modul(er) og deres innstillinger slettes. Du kan angre det.",
@@ -237,9 +245,8 @@
     "opensOnlyBadge": "Når den åpnes",
     "opensOnlyTooltip": "Vises bare når den åpnes",
     "deleteConfirmOpeners": {
-      "zero": "{names} har en knapp som åpner denne skjermen. Knappen forsvinner også, og denne skjermen er tom. Du kan angre.",
       "one": "{names} har en knapp, som åpner denne skjermen. Knappen, skjermens modul og innstillingene for den forsvinner. Du kan angre.",
-      "other": "{names} har en knapp, som åpner denne skjermen. Knappen, skjermens {count} moduler og deres innstillinger forsvinner. Du kan angre."
+      "other": "{names} har knapper som åpner denne skjermen. De knappene forsvinner sammen med den."
     },
     "orphanedBadge": "Ingenting åpner denne",
     "orphanedTooltip": "Vises bare når den åpnes, og ingenting åpner denne",
@@ -300,7 +307,17 @@
     "goBackAfterWillBeClamped": "Lagres som {to} minutter, et helt døgn.",
     "goBackAfterChangedRounded": "{from} endret til {to}: hele eller halve minutter.",
     "goBackAfterChangedClamped": "{from} endret til {to} minutter, et helt døgn.",
-    "goBackAfterKept": "Det er ikke et antall minutter, så det blir ved {to}."
+    "goBackAfterKept": "Det er ikke et antall minutter, så det blir ved {to}.",
+    "artModeGroup": "Kunstmodus",
+    "artModeToggle": "Kunstmodus",
+    "artModeHint": "Skjuler modulene på denne skjermen og viser bare bildet og skiltet.",
+    "artModeHideDots": "Skjul skjermprikker",
+    "artModeHideDotsHint": "Prikkene nederst på skjermen forsvinner også. Du kan fortsatt sveipe eller bruke fjernkontrollen for å bytte skjerm.",
+    "artModeWhen": "Når",
+    "artModeAlways": "Alltid",
+    "artModeBetween": "Mellom to klokkeslett",
+    "artModeFrom": "Av",
+    "artModeUntil": "Til"
   },
   "scheduleEditor": {
     "statusTitle": "Status",
@@ -326,6 +343,7 @@
       "weekdays": "man. til fre.",
       "weekends": "lør. og søn.",
       "allDay": "hele dagen",
+      "allDaysFor": "hele dagen i {count} dager",
       "fromOnly": "fra {start}",
       "untilOnly": "til {end}",
       "window": "{start} til {end}",
@@ -399,7 +417,8 @@
       "shape": "Figur og skillelinje",
       "display-control": "Skjermstyring",
       "traffic": "Trafikk / pendling",
-      "notes": "Oppslagstavle"
+      "notes": "Oppslagstavle",
+      "quick-timer": "Hurtigtimer"
     },
     "descriptions": {
       "fullscreen-calendar": "Hele uken eller måneden, så den fyller skjermen",
@@ -447,7 +466,8 @@
       "shape": "Streker og felt til å dele tingene opp med",
       "display-control": "Knapper til å vekke, slå av eller skifte skjerm med et trykk",
       "traffic": "Hvor lang tid turen til arbeid eller skole tar",
-      "notes": "Notater, som familien skriver på telefonen, og som henger på veggen, til tiden er gått ut"
+      "notes": "Notater, som familien skriver på telefonen, og som henger på veggen, til tiden er gått ut",
+      "quick-timer": "Trykk på en tid for å starte en kjøkkentimer på veggen"
     },
     "keywords": {
       "fullscreen-calendar": "kalender avtaler hendelser uke måned familie",
@@ -495,7 +515,8 @@
       "shape": "strek skillelinje boks kant ramme figur",
       "display-control": "trykk knapper slå på slå av vekke lysstyrke skjerm",
       "traffic": "pendling kjøretur rute trafikk arbeid skole",
-      "notes": "notater oppslagstavle beskjeder familie kjøleskap notat notater liste huskeliste"
+      "notes": "notater oppslagstavle beskjeder familie kjøleskap notat notater liste huskeliste",
+      "quick-timer": "timer nedtelling minutter kjøkken matlaging rask start"
     },
     "viewDescriptions": {
       "fullscreen-meal-planner": {
@@ -514,25 +535,6 @@
       "searchPlaceholder": "Søk i innstillinger…",
       "noResults": "Ingen innstillinger funnet",
       "matchingFields": "Matchende innstillinger",
-      "navLabels": {
-        "calendar": "Kalender",
-        "weather": "Vær",
-        "location": "Plassering og språk",
-        "data": "Sikkerhetskopier",
-        "integrations": "API-nøkler",
-        "media": "Bilder & videoer",
-        "icons": "Dine ikoner",
-        "meals": "Måltider",
-        "network": "Nettverk",
-        "security": "Sikkerhet",
-        "stats": "Status",
-        "system": "System og oppdateringer",
-        "displays": "Skjermenheter",
-        "screen": "Skjerm",
-        "automation": "Automatisering",
-        "phone": "På telefonen din",
-        "family": "Familie"
-      },
       "groups": {
         "screen": "Skjerm",
         "content": "Innhold",
@@ -606,7 +608,6 @@
       "status": {
         "lookingUp": "Slår opp…",
         "found": "Fant {name}.",
-        "error": "Feil: {message}",
         "lookupFailed": "Kunne ikke slå plasseringen opp",
         "detecting": "Finner…",
         "detected": "Fant {name}.",
@@ -643,12 +644,12 @@
         "connected": "Koblet til Google",
         "disconnect": "Avbryt",
         "noCalendars": "Ingen kalendere funnet.",
+        "notAnswering": "Google svarer ikke akkurat nå, så kalenderne dine kan ikke vises. De du har valgt, forblir valgt.",
         "primaryBadge": "(primær)",
         "hideDeclinedLabel": "Skjul hendelser du har avvist",
         "credentialsRequired": "For å koble til kalenderen din må du opprette en egen Google-innlogging. Legg den til under API-nøkler.",
         "deviceCodeIntro": "Åpne lenken nedenfor på telefonen din eller datamaskin, og skriv inn koden:",
         "waitingForAuthorization": "Venter på godkjenning…",
-        "signIn": "Logg inn med Google",
         "usingClientIdLabel": "Bruker klient-id:",
         "verifyCredentialsPart1": "Sjekk opplysningene dine i ",
         "verifyCredentialsPart2": ", eller sjekk din ",
@@ -656,23 +657,34 @@
         "verifyCredentialsPart3": ".",
         "signInHelp": "Logg inn for automatisk å se kalenderne dine. Krever en Google OAuth-klient av typen \"TVs and Limited Input devices\" i Cloud Console.",
         "copyCode": "Kopier kode",
-        "codeCopied": "Kopiert!",
         "googleOnly": "Bare Google",
         "pausedExplanation": "Google er ikke tilkoblet akkurat nå, så disse kalenderne oppdateres ikke lenger. Logg inn igjen ovenfor for å få dem tilbake.",
+        "goneExplanation": "Google viser ikke disse kalenderne lenger. De kan ha blitt slettet, eller de deles ikke lenger med deg. Fjern dem nedenfor.",
+        "stillUsedByPhotos": "Koblet fra på denne hubben. Import fra Google Foto bruker fortsatt den samme Google-innloggingen, så Google-kontoen din fortsetter å vise Home Screens til du kobler fra Google Foto også.",
         "pausedBadge": "Satt på pause",
+        "goneBadge": "Ikke funnet",
         "removeTitle": "Fjern {name}",
         "credentialsSetupPrefix": "Legg til ditt Google-innlogging på siden ",
         "credentialsSetupSuffix": " først.",
-        "settingsIntegrationsLink": "Innstillinger → API-nøkler",
         "hosted": {
           "codeIntroPart1": "Åpne ",
           "codeIntroPart2": " på telefonen din eller datamaskin, og skriv denne kode:",
           "waiting": "Venter på, at du blir ferdig hos Google…",
           "cancel": "Avbryt",
-          "help": "Viser Google-kalenderne dine på skjermene. Fullfør innloggingen med en kort kode på telefon eller datamaskin.",
-          "signIn": "Logg inn med Google"
-        },
-        "selectCalendars": "Velg kalendere, som skal vises"
+          "help": "Viser Google-kalenderne dine på skjermene. Fullfør innloggingen med en kort kode på telefon eller datamaskin."
+        }
+      },
+      "appearance": {
+        "colorFor": "Farge for {name}",
+        "reset": "Nullstill",
+        "edit": "Endre navn eller farge på {name}",
+        "done": "Ferdig",
+        "nameFor": "Navn for {name}",
+        "searchLabel": "Kalendernavn og farger",
+        "ownColor": "Fargen den kommer med",
+        "customColor": "Velg en annen farge",
+        "changeInSettings": "Endre kalendernavn og farger i Innstillinger",
+        "reorder": "Flytt {name}"
       },
       "icloud": {
         "heading": "iCloud-kalender",
@@ -689,6 +701,10 @@
         "connecting": "Kobler til…",
         "connectFailed": "Kunne ikke koble til iCloud. Sjekk internettforbindelsen din, og prøv igjen.",
         "addAccount": "Legg til iCloud-konto",
+        "orphanedHeading": "Kontoen til disse kalenderne er ikke koblet til lenger",
+        "orphanedHint": "De kan ikke vises før iCloud-kontoen deres er lagt til igjen. Legg den til nedenfor for å få dem tilbake, eller fjern de du ikke trenger.",
+        "orphanedRemove": "Fjern",
+        "orphanedRemoveLabel": "Fjern {name}",
         "helpText": "Logg inn med et appspesifikt passord, ikke det vanlige Apple-passordet ditt. Opprett en på account.apple.com under Logg inn og sikkerhet → Appspesifikke passord."
       },
       "holidays": {
@@ -720,8 +736,7 @@
           "linkInvalid": "Lenken er ikke en gyldig webadresse",
           "linkUnreachable": "Lenken kan ikke nås",
           "linkUnreadable": "Lenken returnerte ikke en lesbar kalender"
-        },
-        "holidays": "Helligdager"
+        }
       },
       "people": {
         "heading": "Hvis kalendere?",
@@ -736,9 +751,75 @@
         "show": "Hva som vises",
         "showDescription": "Grenser som alle kalendermoduler starter fra. En modul kan begrense mer med egne filtre."
       },
-      "description": "Koble til kalenderne dine, oppgi hvem de tilhører, og still inn hvor veldig hvert kalendermodul viser."
+      "description": "Koble til kalenderne dine, oppgi hvem de tilhører, og still inn hvor veldig hvert kalendermodul viser.",
+      "adding": {
+        "heading": "Legge til hendelser",
+        "description": "Legg til, endre og fjern hendelser fra telefonen og fra veggen.",
+        "switch": "La Home Screens legge til og endre hendelser",
+        "switchHelpBoth": "For Google-kalendere ber Google deg logge inn én gang til. iCloud-kalendere trenger ikke noe mer. Kalenderne dine vises på samme måte uansett.",
+        "switchHelpBothSignedOut": "For Google-kalendere ber Google deg logge inn, og den ene innloggingen viser dem også. iCloud-kalendere trenger ikke noe mer.",
+        "switchHelpGoogle": "Google ber deg logge inn én gang til for å tillate det. Kalenderne dine vises på samme måte uansett.",
+        "switchHelpGoogleSignedOut": "Google ber deg logge inn for å tillate det. Den ene innloggingen viser også Google-kalenderne dine.",
+        "switchHelpICloud": "iCloud-kalenderne dine trenger ikke noe mer. De vises på samme måte uansett.",
+        "ready": "Logget inn, kan legge til hendelser",
+        "pickCalendars": "Velg minst én kalender nedenfor som nye hendelser kan legges i.",
+        "googleNotAnswering": "Google svarer ikke akkurat nå. Det går an å legge til hendelser i Google-kalenderne igjen så snart Google svarer.",
+        "signInTitle": "Ett steg til: logg inn på Google igjen",
+        "signInTitleSignedOut": "Ett steg til: logg inn på Google",
+        "signInBody": "Google ber deg gi Home Screens lov til å „Se og redigere hendelser i alle kalenderne dine“. En Google-fane åpnes, og du kommer tilbake hit av deg selv.",
+        "signInButton": "Logg inn med Google",
+        "signInAgain": "Logg inn igjen",
+        "signInFailed": "Den innloggingen virket ikke. Prøv igjen.",
+        "pastePlaceholder": "Lim inn koden fra innloggingssiden",
+        "pasteButton": "Avslutt",
+        "scopeMissingTitle": "Google tillot bare å vise hendelser",
+        "scopeMissingBody": "På Googles side ble boksen for „Se og redigere hendelser“ stående tom, så Home Screens kan fortsatt bare vise kalenderne dine. Logg inn igjen og kryss av i den boksen.",
+        "webClientTitle": "Legg først til en Google-webinnlogging",
+        "webClientBody": "Å legge til hendelser bruker den samme Google-webinnloggingen som import fra Google Foto. Legg til klient-ID og klienthemmelighet, og kom så tilbake hit.",
+        "webClientLink": "Åpne API-nøkler",
+        "calendarsLabel": "Kalendere som hendelser kan legges i",
+        "calendarsHelp": "Bare kalendere som skjermene viser, står på listen, så en ny hendelse aldri havner et sted der ingen ser den.",
+        "groupGoogle": "Google",
+        "groupICloud": "iCloud",
+        "readOnly": "Kan bare leses i Google",
+        "fromContacts": "Kommer fra Kontakter",
+        "defaultLabel": "Nye hendelser legges i",
+        "lengthLabel": "Vanlig lengde",
+        "length30": "30 min",
+        "length60": "1 time",
+        "length90": "1½ time",
+        "length120": "2 timer",
+        "wallSwitch": "La veggen legge til, endre og fjerne hendelser",
+        "wallHelp": "Bare i kalenderne som er krysset av ovenfor. Veggen spør før noe fjernes. Hver skjermenhet kan slå dette av på sin egen side."
+      },
+      "ordering": {
+        "heading": "Rekkefølge på kalendere",
+        "description": "Hvilke kalendere som beholder plassen sin en travel dag.",
+        "help": "Dra for å sette rekkefølgen. På en dag med flere hendelser enn det er plass til, beholder kalenderne øverst radene sine, og de nederst faller først bort.",
+        "empty": "Slå på en kalender først.",
+        "reset": "Tilbake til tidsrekkefølge"
+      },
+      "swatches": {
+        "heading": "Farger å velge mellom",
+        "help": "Fargene som tilbys når du endrer fargen på en kalender på veggen. Veggen kan ikke blande en ny farge, så legg inn de du faktisk bruker her.",
+        "slot": "Farge {number}",
+        "reset": "Sett tilbake de opprinnelige fargene",
+        "wallHint": "På en vegg trykker du på fargenøkkelen til en kalender for å skjule den der eller endre fargen."
+      }
     },
     "dataPage": {
+      "groups": {
+        "file": {
+          "title": "Lagre eller gjenopprett en fil"
+        },
+        "update": {
+          "title": "Angre en oppdatering"
+        },
+        "layouts": {
+          "title": "Layouter og maler",
+          "description": "Del utseendet på skjermene dine, eller start fra en mal. Ingen av delene tar med familiens data."
+        }
+      },
       "intervalOptions": {
         "threeDays": "3 dager",
         "sevenDays": "7 dager",
@@ -747,8 +828,7 @@
       },
       "alerts": {
         "exportBackupFailed": "Kunne ikke eksportere sikkerhetskopien.",
-        "invalidBackupFile": "Ugyldig sikkerhetskopi.",
-        "restoreBackupFailed": "Den sikkerhetskopi kunne ikke gjenopprettes.",
+        "restoreBackupFailed": "Fikk ikke gjenopprettet den sikkerhetskopien. Prøv igjen.",
         "credentialsExportFailedTitle": "Nøklene dine kom ikke med",
         "credentialsExportFailed": "Nøklene dine og kontoer kunne ikke legges i denne sikkerhetskopien. Vil du hente resten likevel?",
         "credentialsExportFailedConfirm": "Hent likevel",
@@ -769,18 +849,17 @@
         "browseButton": "Se gjennom maler"
       },
       "fullBackup": {
-        "heading": "Lagre en kopi",
         "description": "Én fil med det hele: skjermer, innstillinger, oppgaver og familiens historikk. Bruk den, når du bytter til en ny enhet.",
         "working": "Arbeider…",
         "backupButton": "Lagre en sikkerhetskopi",
         "restoreButton": "Gjenopprett fra en fil",
         "includeCredentialsLabel": "Ta med nøklene og de tilknyttede kontoene mine",
         "includeCredentialsHelp": "Dekker vær- og kartnøkler, Google, iCloud, Immich, OneDrive, innlogginger for utvidelser og passordet til redigeringsverktøyet ditt.",
-        "includeIconsLabel": "Ta med ikonene dine",
         "protectLabel": "Beskytt dem med et passord",
         "plaintextWarning": "Alle som åpner denne fil, kan bruke kontoene dine. Lagre den et privat sted.",
         "needsEditorPassword": "Krever først et passord, så filen ikke kan leses av enhver, der finner den.",
         "savedTo": "{filename} er lagret i dine downloads.",
+        "includeIconsLabel": "Ta med ikonene dine",
         "picturesLabel": "Bilder i sikkerhetskopien",
         "picturesSearchWords": "bilder videoer bibliotek lysbildefremvisning bakgrunn zip"
       },
@@ -808,8 +887,7 @@
         "restoreStatus": {
           "restoring": "Gjenoppretter…",
           "restored": "Gjenopprettet! Last inn redigeringsverktøyet på nytt for å se endringene.",
-          "error": "Feil: {error}",
-          "failed": "Kunne ikke gjenopprette sikkerhetskopien"
+          "failed": "Fikk ikke gjenopprettet den sikkerhetskopien. Prøv igjen."
         },
         "kinds": {
           "lastStable": "Siste innstillinger, før du prøvde tidlige versjoner",
@@ -831,12 +909,17 @@
         "noRecoveryNote": "Passordet kan ikke gjenopprettes. Uten den kan nøklene i filen ikke leses.",
         "skipButton": "Gjenopprett uten mine nøkler",
         "continueButton": "Ta sikkerhetskopi",
-        "unlockButton": "Lås opp"
+        "unlockButton": "Lås opp",
+        "saveDescription": "Dette passordet låser nøklene og kontoene i hver automatiske sikkerhetskopi. Du trenger det for å legge dem tilbake.",
+        "saveButton": "Lagre",
+        "enterSavedDescription": "Nøklene og kontoene i den er låst med et passord for sikkerhetskopier.",
+        "useSaved": "Bruk det lagrede passordet for sikkerhetskopier",
+        "orTypeOne": "Eller skriv inn et annet"
       },
       "restore": {
         "completeTitle": "Gjenoppretting ferdig",
         "signInAgain": "Sikkerhetskopien inneholdt passordet til redigeringsverktøyet ditt. Logg inn igjen med passordet fra denne sikkerhetskopien.",
-        "ipRulesNotRestored": "Dine nettverksadresse-regler ble slått av, fordi denne enheten ikke står på den gjenopprettet liste. Du kan slå dem til igjen i Innstillinger.",
+        "ipRulesNotRestored": "Reglene for nettverksadresser ble stående avslått, fordi denne enheten ikke står på den gjenopprettede listen. Du kan slå dem på igjen i {place}.",
         "loginNotRestored": "Passordet til redigeringsverktøyet i sikkerhetskopien kunne ikke brukes, så passordet på denne enheten er uendret.",
         "plaintextTitle": "Denne sikkerhetskopien inneholder nøklene dine",
         "plaintextMessage": "Inneholder API-nøkler, tilknyttede kontoer og passordet til redigeringsverktøyet. Når du gjenoppretter, erstattes opplysningene på denne enheten.",
@@ -844,13 +927,201 @@
         "wrongPassword": "Det passord virket ikke. Prøv igjen, eller gjenopprett uten nøklene dine.",
         "damagedKeys": "Nøklene i filen er skadet og kan ikke leses. Du kan fortsatt gjenopprette alt det annet.",
         "reloadFailed": "Din sikkerhetskopi ble gjenopprettet, men redigeringsverktøyet kunne ikke laste på nytt. Last inn siden på nytt for å se det.",
-        "finished": "Gjenoppretting ferdig. Alt fra denne sikkerhetskopien er tilbake."
+        "finished": "Gjenoppretting ferdig. Alt fra denne sikkerhetskopien er tilbake.",
+        "savedPasswordWrong": "Det lagrede passordet for sikkerhetskopier åpner ikke denne sikkerhetskopien. Skriv inn passordet den ble laget med.",
+        "restoreAnyway": "Gjenopprett likevel"
       },
       "description": "Lagre en kopi av det hele, legg den tilbake, eller start fra en mal.",
       "restoreConfirm": {
         "title": "Gjenopprett fra en fil?",
         "message": "Alle innstillinger, skjermer, oppgaver og matplaner erstattes med innholdet i filen. Endringer du har gjort siden sikkerhetskopien ble laget, går tapt. Dette kan ikke angres. Lagre en sikkerhetskopi først hvis du vil beholde dagens oppsett.",
         "confirm": "Velg en fil…"
+      },
+      "autoBackup": {
+        "heading": "Automatiske sikkerhetskopier",
+        "stateOn": "Til",
+        "stateOff": "Av",
+        "description": "Home Screens kan lage en sikkerhetskopi selv og beholde de nyeste her på hubben. Du kan også sende hver av dem et annet sted, så de er trygge hvis hubben går i stykker.",
+        "toggleLabel": "Sikkerhetskopier automatisk",
+        "scheduleHeading": "Tidsplan",
+        "everyLabel": "Hvor ofte",
+        "every": {
+          "day": "Hver dag",
+          "week": "Hver uke",
+          "month": "Hver måned"
+        },
+        "timeLabel": "Tidspunkt",
+        "timeHelp": "Velg et tidspunkt når ingen bruker skjermene.",
+        "keepLabel": "Behold de siste",
+        "keepUnit": {
+          "one": "sikkerhetskopi",
+          "other": "sikkerhetskopier"
+        },
+        "keepHelp": "Eldre sikkerhetskopier fjernes for å gjøre plass.",
+        "picturesHelp": "Bilder gjør hver sikkerhetskopi mye større. Én gang i uken er mer enn nok for de fleste hjem.",
+        "keys": {
+          "label": "Ta med nøklene og de tilknyttede kontoene mine",
+          "help": "Alltid låst med et passord for sikkerhetskopier, fordi disse sikkerhetskopiene kan forlate hjemmet ditt.",
+          "needsEditorPassword": "Krever først et passord, så filen ikke kan leses av enhver, der finner den.",
+          "setEditorPassword": "Sett et editor-passord under Sikkerhet",
+          "passwordSaved": "Passord for sikkerhetskopier er lagret",
+          "change": "Bytt",
+          "passwordNote": "Du trenger dette passordet for å legge nøklene dine tilbake. Skriv det ned et trygt sted.",
+          "passwordMissing": "Velg et passord for sikkerhetskopier for å ta med nøklene dine. Til da lagres sikkerhetskopiene uten dem.",
+          "choosePassword": "Velg et passord"
+        },
+        "when": {
+          "today": "i dag kl. {time}",
+          "yesterday": "i går kl. {time}",
+          "tomorrow": "i morgen kl. {time}",
+          "day": "{day} kl. {time}"
+        },
+        "lastLabel": "Siste sikkerhetskopi:",
+        "lastGoodLabel": "Siste vellykkede sikkerhetskopi:",
+        "nextLabel": "Neste sikkerhetskopi:",
+        "nextTryLabel": "Neste forsøk:",
+        "last": {
+          "sent": "{when}, sendt til lagringsmappen din",
+          "failed": "mislyktes {when}. {reason}",
+          "noPictures": "{when}, uten bildene dine. De trenger {needed}, og denne hubben har bare {free} ledig.",
+          "noKeys": "{when}, uten nøklene dine."
+        },
+        "errors": {
+          "no-room": "Det er ikke nok plass på denne hubben.",
+          "failed": "Noe gikk galt under lagringen."
+        },
+        "onlyHere": "Disse sikkerhetskopiene ligger bare på denne hubben. Send en kopi et annet sted for å holde dem trygge.",
+        "backUpNow": "Ta sikkerhetskopi nå",
+        "backingUp": "Tar sikkerhetskopi…",
+        "runRefused": {
+          "busy": "En sikkerhetskopi lagres akkurat nå. Prøv igjen om et øyeblikk.",
+          "updating": "En oppdatering installeres. Prøv igjen når den er ferdig.",
+          "failed": "Fikk ikke kontakt med Home Screens for å starte en sikkerhetskopi. Sjekk tilkoblingen og prøv igjen."
+        },
+        "loadFailed": "Kunne ikke laste de automatiske sikkerhetskopiene dine. Last siden på nytt og prøv igjen.",
+        "offsite": {
+          "heading": "Send en kopi et annet sted",
+          "description": "En sikkerhetskopi som bare ligger på denne hubben, går tapt hvis minnekortet i hubben svikter. Send hver av dem et annet sted også."
+        },
+        "folder": {
+          "name": "Lagringsmappe",
+          "description": "Home Screens sender hver sikkerhetskopi til en mappe på din egen lagring: en delt mappe på en NAS eller en datamaskin, eller Nextcloud og annen WebDAV-lagring.",
+          "setUp": "Sett opp",
+          "change": "Rediger",
+          "check": "Test",
+          "checking": "Tester…",
+          "sendingTo": "Sender til {host} som {user}",
+          "sendingToShare": "Sender til den delte mappen {share} på {host} som {user}",
+          "lastSent": "sist sendt {when}",
+          "notSentYet": "ingenting sendt ennå",
+          "failing": "Den siste sikkerhetskopien kunne ikke sendes.",
+          "lastSentRetry": "Sist sendt {when}. Home Screens prøver igjen hver time.",
+          "retry": "Home Screens prøver igjen hver time.",
+          "kindLegend": "Hvordan deler lagringen din filer?",
+          "kindShare": "Delt nettverksmappe",
+          "kindShareHelp": "En delt mappe på en NAS, en Windows-PC eller en Mac. Kalles også SMB.",
+          "kindWebdav": "WebDAV",
+          "kindWebdavHelp": "Nextcloud, ownCloud, eller en Synology eller QNAP med WebDAV slått på.",
+          "address": "Mappeadresse",
+          "addressHelp": "Lagringen din viser dette som WebDAV-adressen. Mappen må allerede finnes.",
+          "shareAddress": "Adresse til den delte mappen",
+          "shareAddressHelp": "Skriv den slik datamaskinen din viser den, for eksempel \\\\nas.local\\Backups eller smb://nas.local/Backups. Du kan legge til en mappe på slutten, og Home Screens lager den hvis den ikke finnes.",
+          "username": "Navn",
+          "password": "Passord",
+          "passwordKeep": "La stå tomt for å beholde det lagrede",
+          "passwordNewServer": "Skriv passordet for {host}. Et lagret passord sendes bare til serveren det ble skrevet inn for.",
+          "save": "Lagre",
+          "cancel": "Avbryt",
+          "remove": "Slutt å sende hit",
+          "works": "Det fungerer. En testfil ble lagret i mappen og fjernet igjen.",
+          "worksShare": "Det fungerer. En testfil ble lagret i den delte mappen og fjernet igjen.",
+          "sharesOffered": "Det finnes ingen delt mappe som heter {share} på {host}. Disse finnes:",
+          "httpWarning": "Denne adressen starter med http, så passordet ditt kan bli lest underveis. Bruk en som starter med https hvis lagringen din har det.",
+          "outsideHomeWarning": "Denne serveren er utenfor hjemmet ditt. Delte nettverksmapper er ikke laget for å nås over internett, og de fleste internettleverandører blokkerer dem. Bruk WebDAV med en https-adresse i stedet.",
+          "formErrors": {
+            "url_invalid": "Den mappeadressen er ikke en nettadresse.",
+            "url_scheme": "Mappeadressen må starte med http:// eller https://.",
+            "url_credentials": "Skriv brukernavn og passord i hver sin boks, ikke i adressen.",
+            "address_invalid": "Det er ikke adressen til en delt mappe. Den skal se ut som \\\\nas.local\\Backups.",
+            "address_no_share": "Legg til navnet på den delte mappen etter serveren, for eksempel \\\\nas.local\\Backups.",
+            "address_credentials": "Skriv brukernavn og passord i hver sin boks, ikke i adressen.",
+            "address_bad_character": "Adressen har et tegn som ikke er tillatt i navnet på en delt mappe.",
+            "kind_invalid": "Velg delt nettverksmappe eller WebDAV.",
+            "username_required": "Skriv brukernavnet du logger inn på lagringen med.",
+            "password_required": "Skriv passordet du logger inn på lagringen med.",
+            "password_too_long": "Det passordet er for langt.",
+            "not_set_up": "Sett opp en lagringsmappe først."
+          },
+          "removeConfirm": {
+            "title": "Slutte å sende sikkerhetskopier hit?",
+            "message": "Sikkerhetskopier som allerede ligger i mappen, blir værende. Home Screens slutter å sende nye.",
+            "confirm": "Slutt å sende"
+          }
+        },
+        "offsiteErrors": {
+          "sign-in": "Navnet eller passordet ble ikke godtatt.",
+          "not-found": "Fant ikke den mappen.",
+          "no-room": "Lagringen er full.",
+          "too-big": "Lagringen tok ikke imot en så stor fil.",
+          "unreachable": "Home Screens fikk ikke kontakt med lagringen.",
+          "timeout": "Lagringen brukte for lang tid på å svare.",
+          "redirect": "Lagringen sendte Home Screens til en annen adresse. Bruk den endelige adressen.",
+          "certificate": "Sikkerhetssertifikatet til lagringen kunne ikke sjekkes. Bruk http-adressen inne i hjemmet ditt, eller gi den et ordentlig sertifikat.",
+          "refused": "Lagringen tok ikke imot sikkerhetskopien.",
+          "share-not-found": "Det finnes ingen delt mappe som heter {share} på {host}.",
+          "no-write": "Home Screens kan ikke lagre filer i den delte mappen {share} som {user}. På lagringen din må du la {user} endre filer i den.",
+          "too-old": "Denne lagringen tilbyr bare en gammel type deling. Slå på SMB 2 eller nyere i innstillingene."
+        },
+        "link": {
+          "name": "Privat nedlastingslenke",
+          "description": "En hemmelig nettadresse en annen datamaskin kan bruke til å hente den nyeste sikkerhetskopien. Passer bra for en hjemmeserver som kjører etter sin egen timeplan.",
+          "make": "Lag en lenke",
+          "show": "Vis lenke",
+          "hide": "Skjul lenke",
+          "lastFetched": "Sist hentet {when}",
+          "notFetched": "Ikke hentet ennå",
+          "copy": "Kopier",
+          "warning": "Alle med denne lenken kan laste ned den nyeste sikkerhetskopien din, så hold den privat. Den fungerer bare fra innsiden av hjemmet ditt, med mindre du har åpnet hubben din mot utsiden.",
+          "makeNew": "Lag en ny lenke",
+          "remove": "Fjern lenke",
+          "newConfirm": {
+            "title": "Lage en ny lenke?",
+            "message": "Den gamle lenken slutter å virke med en gang. Alt som henter sikkerhetskopiene dine, trenger den nye.",
+            "confirm": "Lag en ny lenke"
+          },
+          "removeConfirm": {
+            "title": "Fjerne lenken?",
+            "message": "Alt som henter sikkerhetskopiene dine med den, slutter å virke.",
+            "confirm": "Fjern lenke"
+          }
+        },
+        "copies": {
+          "heading": "Sikkerhetskopier på denne hubben",
+          "empty": "Ingen sikkerhetskopier ennå.",
+          "emptyNext": "Ingen sikkerhetskopier ennå. Den første lagres {when}.",
+          "keys": "Nøkler",
+          "pictures": "Bilder",
+          "download": "Last ned",
+          "restore": "Gjenopprett",
+          "remove": "Slett",
+          "showAll": "Vis alle {count}",
+          "showFewer": "Vis færre",
+          "gone": "Den sikkerhetskopien ligger ikke lenger på hubben.",
+          "restoreConfirm": {
+            "title": "Gjenopprette denne sikkerhetskopien?",
+            "saved": "Lagret {when}.",
+            "message": "Dette erstatter alle innstillingene, skjermene, oppgavene og matplanene dine med det som står i sikkerhetskopien. Alt du har endret siden da, er borte.",
+            "pictures": {
+              "one": "Legger tilbake {count} bilde ({size}).",
+              "other": "Legger tilbake {count} bilder og videoer ({size})."
+            },
+            "confirm": "Gjenopprett"
+          },
+          "removeConfirm": {
+            "title": "Slette denne sikkerhetskopien?",
+            "message": "Lagret {when}. Den slettes fra denne hubben. Kopier som allerede er sendt et annet sted, blir liggende der de er."
+          }
+        }
       }
     },
     "weatherPage": {
@@ -875,8 +1146,6 @@
         "testStatus": {
           "success": "Virker! Aktuell temperatur: {temp}°",
           "connectedNoData": "Tilkoblet, men det kom ingen data",
-          "failed": "Mislyktes: {message}",
-          "unknownError": "Ukjent feil",
           "rejectedKey": "{provider} avviste den lagrede nøkkel. Fjern den, og lim den inn igjen.",
           "failedPlain": "Kunne ikke hente været fra {provider}.",
           "successDays": {
@@ -1051,7 +1320,6 @@
         "noOverridesPart2": " til alle innstillinger. Overstyr en innstilling under fanen Overstyringer.",
         "chipBlockOverridden": "{label} overstyrt",
         "chipFieldWithDefault": "{label}: {value} (standard: {defaultValue})",
-        "chipFieldNoDefault": "{label}: {value}",
         "fieldLabels": {
           "rotationIntervalMs": "Intervall for skjermbytte",
           "transitionEffect": "Overgang",
@@ -1066,7 +1334,8 @@
           "pixelShift": "Beskyttelse mot innbrenning",
           "fullscreenTheme": "Tema",
           "sleep": "Slumring & demping",
-          "alerts": "Beskjeder på skjermen"
+          "alerts": "Beskjeder på skjermen",
+          "calendarWallEntry": "Legg til hendelser på denne veggen"
         },
         "chipValues": {
           "pauseOn": "På",
@@ -1098,18 +1367,17 @@
         "dangerZoneHeading": "Pass på her",
         "dangerZoneMainHelp": "Du kan ikke fjerne hovedskjermenheten. Det er den denne Raspberry Pi-en viser, og den har skjermer knyttet til seg.",
         "dangerZoneRemovableHelp": "Når du fjerner en skjermenhet, slutter den å vises, og de tilhørende skjermene slettes. Raspberry Pi-en kan dukke opp her igjen som en enhet som venter på å bli lagt til.",
-        "removeButton": "Fjern {name}",
-        "removeConfirm": "Vil du fjerne skjermenheten \"{name}\"? Det sletter skjermene som hører til."
+        "removeButton": "Slett {name}",
+        "removeConfirmMessage": "Dette sletter skjermene den har. Den Pi-en kan dukke opp her igjen og vente på å bli lagt til.",
+        "removeConfirmButton": "Slett skjermenhet"
       },
       "profile": {
         "activeProfileLabel": "Aktiv profil",
         "noneOption": "Ingen",
         "helpPart1": "Hvilken profil {name} viser akkurat nå. Selve profilene finnes under ",
-        "helpLink": "Standarder → Automatisering",
         "helpPart2": "."
       },
       "display": {
-        "defaultsLabel": "Standarder → Skjerm",
         "bannerPart1": "Innstillingene her viser ",
         "bannerEmphasisDefault": "standardverdien",
         "bannerPart2": " fra ",
@@ -1146,13 +1414,11 @@
       },
       "sleep": {
         "label": "Slumring & demping",
-        "defaultsLabel": "Standarder → Skjerm",
         "infoPart1": "Slumring og demping overstyres sammen. Slå overstyringen til for å endre en av dem for denne skjermen. Standarden ligger under ",
         "infoPart2": "."
       },
       "alerts": {
         "label": "Beskjeder på skjermen",
-        "defaultsLabel": "Standarder → Skjerm",
         "infoPart1": "Innstillingene for beskjeder overstyres sammen. Slå overstyringen til for å endre en av dem for denne skjermen. Standarden ligger under ",
         "infoPart2": "."
       },
@@ -1172,11 +1438,15 @@
         "unreportedHint": "Skjermen har ennå ikke fortalt hubben, hvilken programvare den kjører.",
         "needsSetupBody": "Skjermen ble satt opp, før automatiske oppdateringer fantes. Kjør dette på den én gang, så holder den seg selv oppdatert fremover.",
         "copy": "Kopier",
-        "copied": "Kopiert",
         "needsSetupTitle": "Slå automatiske oppdateringer til",
         "connectLabel": "Koble til den",
         "runLabel": "Kjør så dette",
         "connectUnknown": "Koble til skjermens Pi fra en terminal (brukernavnet er {user}), og kjør så:"
+      },
+      "calendar": {
+        "wallEntryLabel": "Legg til, endre og fjern hendelser på denne veggen",
+        "wallEntryToggle": "Tillat det på denne veggen",
+        "defaultsLabel": "Kalender"
       }
     },
     "alertFormFields": {
@@ -1228,7 +1498,6 @@
       "screensaverLabel": "Pauseskjerm",
       "screensaverClock": "Svevende klokke",
       "screensaverBlank": "Svart (bare dempet)",
-      "screensaverOff": "Fra (gå direkte i hvilemodus)",
       "dimmedSectionHelp": "Pauseskjermen vises når skjermen er dempet, for eksempel fra telefonen.",
       "nothingDimsNote": "Skjermenheten dempes ikke automatisk akkurat nå. Pauseskjermen vises fortsatt hvis du demper enheten fra fjernkontrollen.",
       "legend": {
@@ -1247,9 +1516,7 @@
       "upload": "Last opp",
       "dropzone": "Trekk bilder eller videoer hit, eller klikk for å velge, like så mange du vil",
       "saveInto": "Lagre i",
-      "uploadFailedWithStatus": "Opplastingen mislyktes ({status})",
       "wontPlay": "Skjermen kan ikke spille av videoformatet til {name}. På iPhone kan du velge «Mest kompatibel» under Innstillinger > Kamera > Formater.",
-      "uploadFailed": "Opplastingen mislyktes",
       "loadFailed": "Bildene dine og videoer kunne ikke lastes",
       "tryAgain": "Prøv igjen",
       "allFolders": "Alle bilder & videoer",
@@ -1281,6 +1548,24 @@
         "one": "Filen slettes permanent fra hubben. En bildefremvisning som bruker den, fortsetter med de andre bildene. Hvis sletting ville gjort en skjerm tom, beholdes filen.",
         "other": "De forsvinner fra denne hubben for alltid. Bildefremvisnings fortsetter med deres andre bilder, og filer, som en skjerm har bruk for, blir beholdt, så ingen skjerm står tom."
       },
+      "clipsGoToo": {
+        "one": "Live Photo-klippet følger med.",
+        "other": "Live Photo-klippene følger med."
+      },
+      "pairTitle": {
+        "one": "{count} Live Photo er ikke koblet sammen ennå",
+        "other": "{count} Live Photos er ikke koblet sammen ennå"
+      },
+      "pairBody": {
+        "one": "{name} ligger ved siden av et bilde med samme navn, så den spilles av som en egen kort video. Koble dem sammen, så flytter den bildet i stedet.",
+        "other": "{name} og {more} til ligger ved siden av bilder med samme navn, så hver av dem spilles av som en egen kort video. Koble dem sammen, så flytter hver av dem bildet sitt i stedet."
+      },
+      "pairButton": "Koble sammen Live Photos",
+      "paired": {
+        "one": "Koblet sammen {count} Live Photo.",
+        "other": "Koblet sammen {count} Live Photos."
+      },
+      "pairFailed": "Fikk ikke koblet sammen Live Photos. Prøv igjen.",
       "deleteConfirm": "Slett",
       "refused": "{file} brukes fortsatt og ble ikke slettet",
       "keptLast": "{file} ble liggende, fordi det er det siste bildet i bildefremvisningen på '{name}'.",
@@ -1359,8 +1644,7 @@
       "deleteFolderTitle": "Slett mappen {name}?",
       "deleteFolderMessage": "Bare en tom mappe kan slettes.",
       "folderDeleted": "Mappen {name} er slettet",
-      "deleteFolderFailed": "Mappen kunne ikke slettes",
-      "folderNotEmpty": "Det er fortsatt filer i den mappen. Flytt eller slett dem først."
+      "deleteFolderFailed": "Mappen kunne ikke slettes"
     },
     "iconsPage": {
       "description": "Bilder, som familien har lagt til. Bruk dem til måltider, oppgaver, belønninger, personer, rutiner og skjermikoner.",
@@ -1461,7 +1745,7 @@
         "couldNotCheck": "Kunne ikke sjekke",
         "removeConfirm": {
           "title": "Stopp med å vise matplanen?",
-          "message": "Matplanen din kommer fra Mealie. Skjermen og telefonen kan ikke vise planen før du legger inn adressen og tokenet på nytt eller bytter til Home Screens som matplanlegger under Innstillinger > Måltider.",
+          "message": "Matplanen din kommer fra Mealie. Uten adressen og tokenet kan ikke veggen og telefonen vise den før du legger dem til igjen eller setter matplanen tilbake til Home Screens under {place}.",
           "confirmLabel": "Fjern"
         },
         "result": {
@@ -1561,7 +1845,6 @@
         "heading": "Enhetsnavn",
         "placeholder": "home-screens",
         "saveButton": "Lagre",
-        "savingButton": "Lagrer…",
         "successMessage": "Enhetsnavnet er oppdatert",
         "defaultErrorMessage": "Kunne ikke oppdatere enhetsnavnet"
       },
@@ -1662,7 +1945,7 @@
         "autoConnect": "Koble til automatisk",
         "forgetPrompt": "Glem?",
         "forgetButton": "Glem",
-        "forgetConfirmYes": "Ja",
+        "forgetConfirmYes": "Glem",
         "forgetConfirmNo": "Nei",
         "forgettingButton": "Fjerner…",
         "onAdapter": "via {device}",
@@ -1686,8 +1969,6 @@
         "addDnsButton": "+ Legg til DNS-server",
         "dhcpHint": "Tildelt av DHCP",
         "managementInterfaceHint": "Endringer på dette nettverkskortet angres automatisk, hvis tilkoblingen går tapt.",
-        "applyButton": "Bruk",
-        "applyingButton": "Bruker…",
         "successMessage": "Innstillingene er brukt",
         "defaultErrorMessage": "Kunne ikke anvende IP-innstillingene"
       },
@@ -1698,12 +1979,7 @@
           "active": "Aktiv",
           "inactive": "Inaktiv",
           "lastRun": "Vakten kjørte sist: {time}",
-          "never": "Aldri",
-          "secondsAgo": "for {count} sekunder siden",
-          "minuteAgoSingular": "for {count} minutt siden",
-          "minutesAgoPlural": "for {count} minutter siden",
-          "hourAgoSingular": "for {count} time siden",
-          "hoursAgoPlural": "for {count} timer siden"
+          "never": "Aldri"
         },
         "host": {
           "gatewayLabel": "Gateway",
@@ -1746,11 +2022,14 @@
         "onMealie": "Alle matvisninger, telefonen og denne redigeringsverktøy bruker nå din Mealie-plan, og det, du planlegger her, lagres i Mealie. Din Home Screens-plan blir lagret og kommer tilbake, hvis du skifter tilbake.",
         "mealieSettingsLink": "Mealie-innstillinger"
       },
+      "groceryExtras": {
+        "heading": "Andre ting å kjøpe",
+        "description": "Velg en av listene dine til ting som ingen måltider trenger, som tørkepapir eller hundemat. Det som fortsatt står på den, vises på slutten av handlelisten på telefonen og veggen. Når et handlelistekort har “Legg til på veggen” slått på, havner det som legges til der, på denne listen.",
+        "none": "Ingen"
+      },
       "status": {
         "loadFailed": "Kunne ikke laste innstillingene for måltider.",
         "networkLoad": "Nettverksfeil ved lasting av innstillingene for måltider.",
-        "saveFailed": "Kunne ikke lagre innstillingene for måltider.",
-        "networkSave": "Nettverksfeil ved lagring av innstillingene for måltider.",
         "unableToLoad": "Innstillingene for måltider kunne ikke lastes."
       },
       "slots": {
@@ -1882,7 +2161,7 @@
           "failed": "{when}. {tag} kunne ikke installeres. Installer den fra boksen ovenfor for å prøve igjen og se, hva som gikk galt.",
           "unreachable": "{when}. Kunne ikke få forbindelse til oppdateringsserveren. Home Screens prøver igjen i morgen.",
           "stepBack": "{when}. {tag} ble hoppet over, fordi den er eldre enn denne versjonen. Automatiske oppdateringer går bare fremover.",
-          "missingStep": "{when}. {tag} krever {step} først, og {step} ble ikke funnet.",
+          "missingStep": "{when}. {tag} krever at {step} installeres først, og {step} ble ikke funnet.",
           "noDownload": "{when}. {tag} ble hoppet over, fordi det ikke er en ferdig pakke å hente. Du kan fortsatt installere den fra boksen ovenfor.",
           "alreadyUpdating": "{when}. En oppdatering var allerede ved å bli installert.",
           "interrupted": "{when}. Oppdateringen til {tag} ble avbrutt. Installer den fra boksen ovenfor for å prøve igjen.",
@@ -1915,8 +2194,8 @@
         "cannotRead": "Kan ikke lese dine nåværende innstillinger"
       },
       "upgradeDialog": {
-        "title": "Oppdater",
-        "message": "Vil du oppdatere til {tag}? Serveren starter på nytt, og du mister kanskje tilkoblingen et kort øyeblikk.",
+        "title": "Oppdatere til {tag}?",
+        "message": "Home Screens starter på nytt for å bli ferdig, og veggen blir blank i et minutt eller to.",
         "confirm": "Oppdater"
       },
       "rollbackDialog": {
@@ -1946,8 +2225,7 @@
       "powerStatus": {
         "restartScheduled": "Start på nytt av tjenesten er satt i gang. Siden lastes inn på nytt om et øyeblikk…",
         "rebootScheduled": "Start på nytt av systemet er satt i gang. Skjermen er tilbake om litt…",
-        "processing": "Behandler…",
-        "unknownError": "Ukjent feil"
+        "processing": "Arbeider…"
       },
       "description": "Hold Home Screens oppdatert, og gå tilbake hvis en oppdatering gir problemer."
     },
@@ -1990,11 +2268,6 @@
         "screenCountPlural": "{count} skjermer",
         "summaryScheduled": "{screens} · {when}",
         "summaryManual": "{screens} · bare når du velger den"
-      },
-      "deleteDialog": {
-        "title": "Slett profil",
-        "message": "Vil du slette \"{name}\"?",
-        "confirm": "Slett"
       },
       "nameSuggestions": {
         "morning": "Skolemorgener",
@@ -2049,11 +2322,6 @@
         "copyToDisplayPlaceholder": "Velg en skjermenhet…",
         "copyToDisplayHelp": "Kopierer regelen til en annen skjermenhet. Velg hvilken skjerm regelen skal vise på den enheten.",
         "copiedNotice": "Kopiert til {name}."
-      },
-      "deleteDialog": {
-        "title": "Slett regel",
-        "message": "Slett \"{name}\"?",
-        "confirm": "Slett"
       }
     },
     "sharedStatePage": {
@@ -2122,7 +2390,7 @@
       "revokeSessions": {
         "button": "Log alle ut",
         "warning": "Alle blir logget ut, også deg selv på denne enheten.",
-        "confirmButton": "Bekreft",
+        "confirmButton": "Log alle ut",
         "revoking": "Logger ut…",
         "cancel": "Avbryt",
         "success": "Alle er logget ut. Sender deg til innlogging…",
@@ -2131,15 +2399,25 @@
       "displayToken": {
         "heading": "Skjermnøkkel",
         "description": "Skjermene dine åpner Home Screens med denne nøkkelen uten å skrive passordet. Den ble laget, da du valgte passordet.",
+        "notNeededYet": "Trengs ikke ennå. Legg den inn i Home Assistant nå, så fortsetter den å virke når du setter et passord.",
+        "refusedFrom": "Noe på {address} prøvde en nøkkel som ikke stemmer {when}. Gi det nøkkelen ovenfor.",
+        "refused": "Noe prøvde en nøkkel som ikke stemmer {when}. Gi det nøkkelen ovenfor.",
         "reveal": "Vis",
         "hide": "Skjul",
         "copy": "Kopier",
-        "copied": "Kopiert!",
         "regenerateButton": "Lag en ny nøkkel",
         "regenerating": "Lager ny token…",
-        "regenerateConfirm": "Bekreft",
+        "regenerateConfirm": "Lag en ny nøkkel",
         "regenerateCancel": "Avbryt",
         "regenerateWarning": "Hver skjerm laster på nytt én gang for å bruke den nye nøkkelen.",
+        "regenerateWallsLetInByThemselves": {
+          "one": "{count} browser ble sluppet inn av seg selv etter oppdateringen. En ny nøkkel fjerner den ikke.",
+          "other": "{count} browsere ble sluppet inn av seg selv etter oppdateringen. En ny nøkkel fjerner dem ikke."
+        },
+        "regenerateWallsCheck": {
+          "one": "Sjekk at den er din",
+          "other": "Sjekk at de er dine"
+        },
         "errorRegenerate": "Kunne ikke lage en ny nøkkel",
         "errorCopy": "Kopieringen mislyktes; marker og kopier selv",
         "phoneHintIntro": "Vil du styre en skjerm fra telefonen, så lagre et bokmerke med en lenke som dette:",
@@ -2174,7 +2452,14 @@
           "saveAnyway": "Lagre likevel",
           "cancel": "Avbryt"
         },
-        "saveButton": "Lagre endringer",
+        "hubScreen": {
+          "title": "Dette blokkerer også skjermen som er koblet til Home Screens",
+          "body": "Den skjermen åpner veggen fra {address}, som ikke står på listen. Legge til {address} så den fortsetter å virke?",
+          "addAndSave": "Legg til og lagre",
+          "saveWithout": "Lagre uten",
+          "leftOutTitle": "Skjermen som er koblet til Home Screens kan ikke åpne veggen",
+          "leftOutBody": "Tillat bare disse nettverkene avviser den, fordi {address} ikke står på listen. Legg til {address} så viser den veggen igjen."
+        },
         "lockedOutHintPart1": "Låser du deg selv ute, så rediger ",
         "lockedOutHintCode": "data/auth.json",
         "lockedOutHintPart2": " på enheten for å slå det av.",
@@ -2194,7 +2479,7 @@
       "modal": {
         "setTitle": "Velg et passord",
         "changeTitle": "Bytt passord",
-        "disableTitle": "Slå innlogging fra",
+        "disableTitle": "Slå passordet fra",
         "currentPasswordPlaceholder": "Nåværende passord",
         "newPasswordPlaceholder": "Ny passord (minst 8 tegn)",
         "confirmPasswordPlaceholder": "Bekreft ny passord",
@@ -2206,15 +2491,21 @@
         "changing": "Skifter…",
         "disableSubmit": "Slå fra",
         "disabling": "Slår fra…",
-        "setExplanation": "Bruk ett passord for hele husstanden. Familiens fjernkontroll og redigeringsverktøyet ber om passordet. Veggskjermen og barnas oppgaveside fungerer fortsatt uten passord."
+        "setExplanation": "Bruk ett passord for hele husstanden. Familiens fjernkontroll og redigeringsverktøyet ber om passordet. Veggskjermen og barnas oppgaveside fungerer fortsatt uten passord.",
+        "setDisplayKey": "Home Assistant, snarveier og bokmerker trenger skjermenhetsnøkkelen etter dette. Den ligger under Avansert nettverkstilgang.",
+        "wallsStay": {
+          "one": "Skjermenheten din har fortsatt tilgang.",
+          "other": "Skjermenhetene dine har fortsatt tilgang."
+        },
+        "wallsOff": "En skjermenhet som er slått av akkurat nå, ber om å bli sluppet inn når den kommer tilbake.",
+        "wallsSeeList": "Se listen"
       },
       "errors": {
         "passwordsDoNotMatch": "Passordene er ikke like",
         "setFailed": "Kunne ikke lagre passordet",
         "changeFailed": "Kunne ikke skifte passord",
         "disableFailed": "Kunne ikke slå innlogging fra",
-        "passwordTooShort": "Passordet skal ha minst {count} tegn.",
-        "invalidAddress": "\"{entry}\" er ikke en nettverksadresse. Prøv en som 192.168.1.0/24."
+        "passwordTooShort": "Passordet skal ha minst {count} tegn."
       },
       "success": {
         "passwordSet": "Passordet er lagret! Innlogging er nå slått på.",
@@ -2225,13 +2516,15 @@
       "description": "Velg hvem som kan endre innstillingene, og hvor de kan gjøre det fra.",
       "advanced": {
         "heading": "Avansert nettverksadgang",
-        "description": "Skjermnøkkel, påmeldte enheter og begrensning til bestemte nettverk."
-      }
+        "description": "Skjermnøkkel, påmeldte enheter og begrensning til bestemte nettverk.",
+        "descriptionNoPassword": "Skjermenhetsnøkkelen, for Home Assistant, snarveier og bokmerkelenker."
+      },
+      "grownUpPointerPrefix": "Vil du at veggen skal spørre før barna bruker billetter? Det finner du under ",
+      "grownUpPointerSuffix": " på Familie-siden."
     },
     "shared": {
       "secretField": {
         "removeButton": "Fjern",
-        "savingButton": "…",
         "saveButton": "Lagre",
         "savedSuccess": "Lagret",
         "checkingButton": "Sjekker…",
@@ -2271,17 +2564,12 @@
     "pluginSecrets": {
       "loading": "Laster status for nøkler…",
       "requiredBadge": "Påkrevd",
-      "removeButton": "Fjern",
-      "enterPlaceholder": "Skriv inn {label}",
-      "savingButton": "…",
-      "saveButton": "Lagre",
-      "savedSuccess": "Lagret"
+      "enterPlaceholder": "Skriv inn {label}"
     },
     "pluginSettings": {
       "loading": "Laster innstillinger…",
       "loadFailed": "Kunne ikke laste disse innstillingene. Lukk og åpne igjen for å prøve en gang til.",
       "saveButton": "Lagre",
-      "savingButton": "…",
       "savedSuccess": "Lagret",
       "toggleTitle": "Utvidelse-innstillinger",
       "toggleAriaLabel": "Utvidelse-innstillinger for {id}"
@@ -2299,6 +2587,11 @@
       "cancelButton": "Avbryt",
       "errorGeneric": "Noe gikk galt. Prøv igjen.",
       "popupBlocked": "Nettleseren blokkerte innloggingsvinduet. Tillat popupvinduer for dette nettstedet og prøv igjen.",
+      "popup": {
+        "closeWindow": "Du kan lukke dette vinduet.",
+        "failedTitle": "Den påloggingen fungerte ikke",
+        "failedBody": "Gå tilbake til editoren og prøv igjen."
+      },
       "garmin": {
         "intro": "Logg inn med din Garmin Connect-konto.",
         "emailPlaceholder": "E-mail",
@@ -2317,10 +2610,6 @@
         "installed": "Installert",
         "updates": "Oppdateringer",
         "developer": "Utvikler"
-      },
-      "errors": {
-        "actionFailed": "Handlingen mislyktes",
-        "requestFailed": "Forespørselen mislyktes ({status})"
       },
       "browse": {
         "searchPlaceholder": "Søk etter utvidelser…",
@@ -2411,6 +2700,7 @@
       "hostname": "Enhetsnavn",
       "platform": "Platform",
       "uptime": "Oppetid",
+      "timeZoneData": "Tidssonedata",
       "hardwareTitle": "CPU og temperatur",
       "sourceReporter": "Rapportør",
       "sourceHub": "Hub (lokal)",
@@ -2484,11 +2774,17 @@
       "noAppData": "Det er ingen appdata ennå.",
       "displayTitle": "Skjerm",
       "offline": "Offline",
+      "displayStates": {
+        "active": "Aktiv",
+        "dimmed": "Dempet",
+        "asleep": "Sover"
+      },
       "switchDisplay": "Bytt skjermenhet",
       "screen": "Skjerm",
       "indexOf": "{index} av {total}",
       "profile": "Profil",
       "viewport": "Visningsområde",
+      "browser": "Browser",
       "notChromium": "En annen nettleser",
       "lastSeen": "Sist sett",
       "timeAgo": "for {age} siden",
@@ -2502,7 +2798,8 @@
       "deviceMemoryGb": "{gb} GB",
       "noBrowserStats": "Nettleseropplysninger rapporteres av skjermen. Ingen skjerm er tilkoblet.",
       "noBrowserStatsForName": "Nettleseropplysninger rapporteres av skjermen. Ingen skjerm er tilkoblet for {name}.",
-      "description": "Hvordan skjermene dine og denne enheten har det akkurat nå."
+      "description": "Hvordan skjermene dine og denne enheten har det akkurat nå.",
+      "lastSeenAway": "Sist sett for {age} siden, på {screen}. Sjekk at veggen er slått på og koblet til Wi-Fi hjemme."
     },
     "displaysIndex": {
       "breadcrumb": "Skjermenheter",
@@ -2521,7 +2818,6 @@
       "emptyTitle": "Denne installasjon kjører med én skjerm",
       "emptyParagraphPart1": "Oppsettet du har nå, teller som én skjermenhet. Støtte for flere enheter slås på når du legger til en ny. Da får oppsettet på denne Raspberry Pi-en en skjermenhet som heter ",
       "emptyParagraphPart2": ", og det kjører presis som i dag.",
-      "mainLabel": "Main",
       "emptyBullet1Prefix": "Klikk på ",
       "emptyBullet1Suffix": " ovenfor for å legge til en ny skjermenhet. Gi den et navn, velg oppløsning og retning, og lag oppsettet i redigeringsverktøyet.",
       "emptyBullet2": "Du kan også klargjøre en annen Raspberry Pi med {command}. Når den starter, vises den nedenfor som {label}. Legg den til med ett klikk.",
@@ -2571,7 +2867,6 @@
       "formRotation270": "270° med klokka (stående)",
       "formRotationHint": "Bestemmer, hvordan skjermområdet snur. Bredde og høyde ovenfor byttes automatisk, så den lange kant følger den valgte retning.",
       "formCancel": "Avbryt",
-      "formSaveChanges": "Lagre endringer",
       "formAddDisplay": "Legg til skjermenhet",
       "formErrorName": "Navnet skal fylles ut",
       "formErrorId": "Id-en må bare inneholde små bokstaver, tall og bindestreker (f.eks. \"koekken\")",
@@ -2611,11 +2906,7 @@
       "description": "Begge adressene kan åpnes på telefoner og nettbrett som er på samme Wi-Fi-nettverk. Du trenger ikke installere noe.",
       "open": "Åpne",
       "chores": {
-        "heading": "For barna: Kryss av oppgaver",
         "needsChoreChart": "Legg til et oppgaveskjema til en skjerm for å slå det på."
-      },
-      "remote": {
-        "heading": "Foreldre: familiens fjernkontroll"
       },
       "password": {
         "label": "Be om et passord til familiens fjernkontroll",
@@ -2639,8 +2930,61 @@
         "description": "Slik hentes bonusoppgaver. Innstillinger for oppgaver på telefonen endrer de samme to ting.",
         "grabLimitLabel": "Hvor mange bonusoppgaver én person kan hente ad gangen",
         "grabHoldLabel": "Hvor lenge en hentet bonusoppgave er deres",
-        "saveFailed": "Kunne ikke lagre. Prøv igjen.",
         "saved": "Lagret"
+      },
+      "grownUp": {
+        "heading": "Voksenkode for veggen",
+        "description": "Fire sifre som veggen ber om før tingene du krysser av for nedenfor, så små fingre ikke kan bruke billetter på egen hånd. Det er ikke en lås for hjemmenettverket ditt; passordet under Sikkerhet er det.",
+        "notSet": "Ingen kode ennå.",
+        "isSet": "En kode er satt.",
+        "set": "Sett en kode",
+        "change": "Bytt",
+        "remove": "Fjern",
+        "removeConfirm": "Fjern koden",
+        "codeLabel": "Fire sifre",
+        "againLabel": "Samme sifre igjen",
+        "save": "Lagre kode",
+        "mismatch": "De to kodene er ikke like.",
+        "format": "Bruk fire sifre.",
+        "jobsLabel": "Spør om koden før",
+        "jobs": {
+          "redeem": {
+            "label": "billetter brukes i belønningsbutikken",
+            "hint": "På veggen og på barnas oppgaveside."
+          },
+          "untick": {
+            "label": "avkryssingen på en oppgave fjernes",
+            "hint": "Når avkryssingen fjernes, tas billettene tilbake."
+          },
+          "todoist-close": {
+            "label": "en Todoist-oppgave lukkes",
+            "hint": "En lukket oppgave kan ikke åpnes igjen fra veggen."
+          },
+          "calendar-remove": {
+            "label": "en hendelse fjernes fra kalenderen",
+            "hint": "På veggen, og på telefoner når Home Screens ikke har passord."
+          },
+          "calendar-change-series": {
+            "label": "alle dagene i en hendelse som gjentas endres",
+            "hint": "Når en endring gjelder hver gang den skjer, ikke bare én dag."
+          },
+          "menu-change": {
+            "label": "matplanen endres",
+            "hint": "Å legge et måltid på matplanen, bytte det ut eller ta det bort, på veggen."
+          }
+        },
+        "unlockLabel": "Hold opplåst i",
+        "minutes": {
+          "one": "1 minutt",
+          "other": "{count} minutter"
+        },
+        "unlockHint": "Etter riktig kode gjør den veggen de avkryssede tingene uten å spørre igjen så lenge. Den som er logget inn på telefonen, blir aldri spurt.",
+        "removeConfirmTitle": "Fjerne voksenkoden?",
+        "removeConfirmMessage": "Veggen slutter å be om den før tingene du krysset av. Du kan sette en ny kode når som helst.",
+        "lockedBody": {
+          "one": "Veggene, oppgavesiden og telefoner som ikke er logget inn tar ikke imot voksenkoden i {count} minutt til.",
+          "other": "Veggene, oppgavesiden og telefoner som ikke er logget inn tar ikke imot voksenkoden i {count} minutter til."
+        }
       }
     },
     "touchAlignment": {
@@ -2651,6 +2995,118 @@
       "customLabel": "Tall til justering av berøring",
       "help": "Til en berøringsskjerm, som er sluttet til denne enheten. Når skjermen roteres, roterer trykkene med. Velg \"La berøring være, som den er\", hvis trykkene allerede rammer det riktige sted.",
       "customHelp": "Seks tall med mellomrom imellom, for eksempel 0 1 0 -1 0 1. Bruk det, når trykkene rammer speilvendt eller litt ved siden av. Det er berøringsskjermens kalibreringsmatrise."
+    },
+    "touchAll": {
+      "title": "Trykk",
+      "titleDisplay": "Berøring på denne skjermenheten",
+      "help": "For en berøringsskjerm. Slår alle trykk, sveip og knapper på skjermen av eller på på én gang, eller én skjerm eller én bryter om gangen i listen nedenfor.",
+      "helpDisplay": "Slår alle trykk, sveip og knapper på skjermen av eller på, bare på skjermene til denne skjermenheten: på én gang, eller én skjerm eller én bryter om gangen i listen nedenfor.",
+      "allOn": "Alle på",
+      "allOff": "Alle av",
+      "stateOn": "På overalt",
+      "stateOff": "Av overalt",
+      "stateSome": "Noen på",
+      "stateOnDisplay": "Alle på for denne skjermenheten",
+      "stateOffDisplay": "Alle av for denne skjermenheten",
+      "stateNone": "Ingenting her bruker berøring ennå",
+      "count": "{on} av {total} berøringsbrytere er på.",
+      "newCardsOff": "Nye moduler starter med berøring av.",
+      "valueOn": "Til",
+      "valueOff": "Av",
+      "onTitle": "Slå på all berøring?",
+      "offTitle": "Slå av all berøring?",
+      "onBody": "Dette slår på alle berøringsbrytere på alle skjermer, også de du slo av med vilje. For å holde noe av, slå det av igjen etterpå i innstillingene til modulen.",
+      "onBodyDisplay": "Dette slår på alle berøringsbrytere på alle skjermene til {name}, også de du slo av med vilje. For å holde noe av, slå det av igjen etterpå i innstillingene til modulen.",
+      "offBody": "Dette slår av alle berøringsbrytere på alle skjermer. For å bruke noe med berøring igjen, slå det på igjen her eller i innstillingene til modulen.",
+      "offBodyDisplay": "Dette slår av alle berøringsbrytere på alle skjermene til {name}. For å bruke noe med berøring igjen, slå det på igjen her eller i innstillingene til modulen.",
+      "areas": {
+        "screens": "Sveiping og pause mellom skjermer",
+        "tap": "Trykk på veggen: bilder, lister og oppgaver",
+        "notes": "Notater: tegn og skriv på veggen",
+        "calendar": "Kalender: trykk på en hendelse, bytt visning, legg til hendelser",
+        "meals": "Måltider: oppskrifter, avkrysning på handlelisten, planlegging",
+        "news": "Nyheter: trykk på en sak"
+      },
+      "alreadyOn": "allerede på",
+      "alreadyOff": "allerede av",
+      "turnOnOne": "{count} slås på",
+      "turnOnOther": "{count} slås på",
+      "turnOffOne": "{count} slås av",
+      "turnOffOther": "{count} slås av",
+      "totalOnOne": "1 bryter slås på.",
+      "totalOnOther": "{count} brytere slås på.",
+      "totalOffOne": "1 bryter slås av.",
+      "totalOffOther": "{count} brytere slås av.",
+      "totalOnNone": "Alle brytere er allerede på.",
+      "totalOffNone": "Alle brytere er allerede av.",
+      "onNote": "For å legge til hendelser fra veggen må det fortsatt være satt opp i {place}.",
+      "offNote": "Berøring vekker fortsatt en skjermenhet som sover, og lukker et varsel eller en tidtaker. Åpne-knapper, skjermprikkene og modulene {control}, {timer} og {web} tar fortsatt imot trykk.",
+      "confirmOn": "Slå alt på",
+      "confirmOff": "Slå alt av",
+      "toastOn": "Berøring er på overalt.",
+      "toastOff": "Berøring er av overalt.",
+      "toastOnDisplay": "Berøring er på for {name}.",
+      "toastOffDisplay": "Berøring er av for {name}.",
+      "changedOne": "1 bryter er endret.",
+      "changedOther": "{count} brytere er endret.",
+      "undo": "Angre",
+      "dismiss": "Lukk",
+      "filterLabel": "Hvilke skjermer som vises i listen",
+      "filterSome": "Blandet {count}",
+      "filterOn": "Alle på {count}",
+      "filterOff": "Alle av {count}",
+      "filterAll": "Alle skjermer {count}",
+      "noScreens": "Ingen skjermer her.",
+      "rowDisplay": "Hele skjermenheten: sveiping, pause, legge til hendelser",
+      "rowCount": "{on} av {total} på",
+      "displayCountOne": "{on} av {total} på, 1 skjerm",
+      "displayCountOther": "{on} av {total} på, {screens} skjermer",
+      "pairLabel": "Berøring for {name}",
+      "needs": "trenger {name}",
+      "openInEditor": "Åpne denne skjermen i editoren"
+    },
+    "walls": {
+      "waitingTitle": {
+        "one": "{count} browser venter på å bli sluppet inn",
+        "other": "{count} browsere venter på å bli sluppet inn"
+      },
+      "waitingHint": "Disse har åpnet veggen, men Home Screens kjenner dem ikke ennå. Slipp inn de som er dine. De andre kan du la være: de forsvinner av seg selv.",
+      "forDisplay": "for {name}",
+      "askingSince": "spurte {time}",
+      "looksFamiliar": "Dette ser ut som en browser du har sluppet inn før.",
+      "letIn": "Slipp inn",
+      "letInFailed": "Kunne ikke slippe den inn. Prøv igjen.",
+      "letInByItself": "Sluppet inn av seg selv",
+      "windowTitle": {
+        "one": "{count} browser ble sluppet inn av seg selv etter oppdateringen",
+        "other": "{count} browsere ble sluppet inn av seg selv etter oppdateringen"
+      },
+      "windowBody": {
+        "one": "Home Screens husker nå hver browser, og dine ble med over. Sjekk at de som er merket „{tag}“ er dine. Denne meldingen forsvinner av seg selv om {count} dag.",
+        "other": "Home Screens husker nå hver browser, og dine ble med over. Sjekk at de som er merket „{tag}“ er dine. Denne meldingen forsvinner av seg selv om {count} dager."
+      },
+      "windowWhere": "Du finner dem på disse skjermenhetene:",
+      "showingIn": {
+        "one": "Vises {count} sted",
+        "other": "Vises {count} steder"
+      },
+      "showingHint": "Hver browser som viser denne skjermenheten. Fjern de du ikke bruker lenger eller ikke kjenner igjen.",
+      "seen": "sist sett {time}",
+      "removeConsequence": "Denne browseren slutter å vise veggen og må slippes inn igjen.",
+      "removeComesBack": "Denne browseren kommer tilbake av seg selv neste gang den åpner veggen.",
+      "removeFailed": "Kunne ikke fjerne den. Prøv igjen."
+    },
+    "serviceAttention": {
+      "needsAttention": "Må sjekkes",
+      "summary": {
+        "one": "{count} må sjekkes",
+        "other": "{count} må sjekkes"
+      },
+      "googleSignInBody": "Kalenderne oppdateres ikke lenger på veggen.",
+      "googleSignInLink": "Logg inn igjen i {place}",
+      "unreachableTitle": "Får ikke kontakt med {name}",
+      "unreachableBody": "Sjekk at den er slått på, og at adressen i {place} er riktig.",
+      "openPlace": "Åpne {place}"
     }
   },
   "backgroundPicker": {
@@ -2664,6 +3120,17 @@
     "effectsTitle": "Bakgrunnseffekter",
     "sourcesGroup": "Kilder",
     "refreshNow": "Oppdater nå",
+    "shadeGroup": "Demping",
+    "shadeEnable": "Demp bakgrunnen",
+    "shadeStyleLabel": "Still",
+    "shadeStrengthLabel": "Styrke",
+    "shadeColorLabel": "Farge",
+    "shadeStyles": {
+      "even": "Jevn",
+      "topBottom": "Top og bunn",
+      "edges": "Kanter",
+      "both": "Begge"
+    },
     "rotateEveryLabel": "Hvert bilde vises i",
     "intervals": {
       "minutes": "{count} minutter",
@@ -2702,22 +3169,11 @@
       "pattern-paper": "Papir"
     },
     "sourceNotSetUp": "Ikke satt opp ennå.",
-    "sourceSetUpLink": "Sett {source} opp i Innstillinger",
+    "sourceSetUpLink": "Sett opp {source} i {place}",
     "pickToRotate": "Klikk på de bakgrunner, du vil ha med i rotasjonen. Ingen valgt ennå.",
     "modeFixed": "Fast bakgrunn",
     "modeRotating": "Roterer mellom de valgte kilder",
     "modeHelp": "Sett hak ved de kilder, bildene skal komme fra. Ett bilde vises fast, flere skifter.",
-    "shadeGroup": "Demping",
-    "shadeEnable": "Demp bakgrunnen",
-    "shadeStyleLabel": "Still",
-    "shadeStrengthLabel": "Styrke",
-    "shadeColorLabel": "Farge",
-    "shadeStyles": {
-      "even": "Jevn",
-      "topBottom": "Top og bunn",
-      "edges": "Kanter",
-      "both": "Begge"
-    },
     "effectsGroup": "Effekter",
     "effectsBrightnessLabel": "Lysstyrke",
     "effectsContrastLabel": "Kontrast",
@@ -2737,19 +3193,27 @@
       "onedrive": "Velg en mappe",
       "unsplash": "Skriv søkeord, legg til en samling eller velg noen bilder",
       "nasa": "",
+      "art": "",
       "wall": "Velg de bakgrunner, som skal vises"
     },
     "effectsReset": "Nullstill",
     "effectsResetLabel": "Nullstill {label}",
     "refreshSame": "Det er bare ett bilde å vise",
-    "nasaPace": "NASA publiserer bare ett nytt bilde om dagen, så det samme kommer igjen, til det neste er klar."
+    "nasaPace": "NASA publiserer bare ett nytt bilde om dagen, så det samme kommer igjen, til det neste er klar.",
+    "eveningGroup": "Kveldslys",
+    "eveningToggle": "Kveldslys",
+    "eveningHint": "Varmere og dunklere om kvelden, så et bilde ser ut som papir og ikke en skjerm som lyser.",
+    "eveningFrom": "Av",
+    "eveningFromSunset": "Solnedgang",
+    "eveningFromTime": "Et fast klokkeslett",
+    "eveningUntil": "Til",
+    "eveningSunsetHint": "Solnedgang trenger byen din i {place}. Uten den begynner kvelden kl. 20."
   },
   "imageBrowserModal": {
-    "title": "Bildearkiv",
     "allPhotos": "Alle bilder",
     "newFolderPlaceholder": "Mappenavn",
-    "newFolderConfirm": "OK",
-    "newFolderButton": "+ Ny mappe",
+    "newFolderConfirm": "Legg til",
+    "newFolderButton": "Ny mappe",
     "deleteFolderButton": "Slett mappe",
     "uploadButton": "Last opp bilder",
     "uploadingButton": "Laster opp…",
@@ -2762,15 +3226,12 @@
     "confirmSelectVideo": "Velg video",
     "videoCountSingular": "{count} video",
     "videoCountPlural": "{count} videoer",
-    "titleVideos": "Videobibliotek",
     "uploadVideosButton": "Last opp videoer",
     "allVideos": "Alle videoer",
     "titleFolder": "Velg en mappe",
-    "allMedia": "Alle bilder og videoer",
     "uploadMediaButton": "Last opp"
   },
   "icloudImport": {
-    "toggle": "Legg til fra en iCloud-lenke",
     "placeholder": "Lim inn et iCloud-album- eller bildelenke",
     "start": "Importer",
     "importing": "Importerer…",
@@ -2779,15 +3240,10 @@
       "one": "1 ny fil lagt til.",
       "other": "{count} nye filer lagt til."
     },
-    "summarySkipped": {
-      "one": "1 var her allerede.",
-      "other": "{count} var her allerede."
-    },
     "summaryFailed": {
       "one": "1 kunne ikke hentes.",
       "other": "{count} kunne ikke hentes."
     },
-    "empty": "Det er ingenting å legge til fra det album.",
     "help": "Virker med lenker til delte album (icloud.com/sharedalbum/#…) og 'Kopier iCloud-lenke'-lenker (share.icloud.com). Alt i lenken lagres i den aktuelle mappen.",
     "albumTip": "Tips: Delte album kan også vises live uten å bli hentet. Velg 'Delt iCloud-album' som bildekilde i en bildefremvisnings innstillinger.",
     "errors": {
@@ -2801,9 +3257,7 @@
     }
   },
   "choreChartModal": {
-    "changedElsewhere": "En annen har endret oppgavene. Din siste endring ble ikke lagret. Prøv igjen.",
     "title": "Oppgaveskjema",
-    "subtitleMembersChores": "{members} medlemmer · {chores} oppgaver",
     "loadError": "Kunne ikke laste oppgavedata. Endringer blir ikke lagret.",
     "chores": {
       "columnTitle": "Oppgaver",
@@ -2812,12 +3266,7 @@
       "empty": "Ingen oppgaver ennå",
       "addMembersFirst": "Legg til familiemedlemmer først",
       "editAriaLabel": "Rediger {name}",
-      "deleteAriaLabel": "Slett {name}",
-      "deleteConfirm": {
-        "title": "Slett oppgave",
-        "message": "Vil du slette \"{name}\"?",
-        "confirmLabel": "Slett"
-      }
+      "deleteAriaLabel": "Slett {name}"
     },
     "choreForm": {
       "namePlaceholder": "Tittel på oppgave...",
@@ -2827,9 +3276,7 @@
       "dateLabel": "Dato",
       "assignToLabel": "Tildel",
       "weeklyScheduleLabel": "Ukeskjema",
-      "coverageLabel": "Dekning: {covered} av 7 dager",
       "addSubmit": "Legg til oppgave",
-      "saveSubmit": "Lagre",
       "grabRulesNote": "Hvor mange én person kan hente, og hvor lenge en hentet oppgave er deres, stilles inn for hele familien under Bonus i listen over oppgaver."
     },
     "preview": {
@@ -2848,25 +3295,6 @@
       "hint": "{count} hverdagsoppgaver, sortert etter tid på dagen",
       "headerButton": "Forslagsliste",
       "columnTitle": "Forslag til oppgaver"
-    },
-    "members": {
-      "columnTitle": "Familiemedlemmer",
-      "empty": "Ingen medlemmer ennå",
-      "addButton": "Legg til medlem",
-      "addSubmit": "Legg til medlem",
-      "saveSubmit": "Lagre",
-      "editAriaLabel": "Rediger {name}",
-      "deleteAriaLabel": "Slett {name}",
-      "deleteConfirm": {
-        "title": "Fjern medlem",
-        "message": "Vil du fjerne \"{name}\"? Det fjerner dem også fra alle oppgaver.",
-        "confirmLabel": "Fjern"
-      }
-    },
-    "memberForm": {
-      "namePlaceholder": "Navn…",
-      "avatarLabel": "Avatar",
-      "customColorTitle": "Velg egen farge"
     }
   },
   "todoListModal": {
@@ -2881,12 +3309,7 @@
     "removeItemLabel": "Fjern {text}",
     "addPlaceholder": "Legg til noe...",
     "uncheckAll": "Fjern alle avkryssinger",
-    "removeDone": "Fjern ferdige punkter",
-    "removeDoneConfirm": {
-      "title": "Fjern ferdige punkter",
-      "message": "Fjern {count} ferdige punkter fra \"{name}\"?",
-      "confirmLabel": "Fjern"
-    }
+    "removeDone": "Fjern ferdige punkter"
   },
   "notesBoardModal": {
     "title": "Familiens lapper",
@@ -2939,16 +3362,15 @@
     "delete": "Slett",
     "deleteConfirm": {
       "title": "Slett lapp",
-      "message": "Lappen forsvinner for alltid. Den kan ikke settes opp igjen.",
-      "confirmLabel": "Slett"
+      "message": "Lappen forsvinner for alltid. Den kan ikke settes opp igjen."
     },
-    "loadError": "Kunne ikke hente lappene. Lukk vinduet og åpne det igjen."
+    "loadError": "Kunne ikke hente lappene. Lukk vinduet og åpne det igjen.",
+    "drawing": "Tegning"
   },
   "mealPlannerModal": {
     "title": "Matplan",
     "loading": "Henter måltider…",
     "subtitleMealsPlanned": "{meals} måltider · {planned} planlagt",
-    "doneButton": "Ferdig",
     "newMealName": "Nytt måltid",
     "tabs": {
       "library": "Bibliotek",
@@ -2977,19 +3399,9 @@
       "courseRemoved": "Fjernet fra dette måltidet",
       "saveFailed": "Endringen ble ikke lagret. Prøv igjen.",
       "mealieSaveFailed": "Mealie tog ikke mot endringen. Sjekk at den kjører, og prøv igjen.",
-      "mealieAllPlanned": "Alle middager denne uken er allerede planlagt.",
-      "mealieAllPlannedDates": "Alle middager i uken {range} er allerede planlagt.",
-      "mealieNoDinners": "Foreslå fyller ut tomme middager, og middag er slått av i måltidsinnstillingene.",
-      "mealieSuggested": {
-        "one": "Middag planlagt til {days}.",
-        "other": "Middag planlagt til {days}."
-      },
-      "mealieSuggestedEveryNight": "Middag planlagt hver kveld denne uken.",
-      "mealieSuggestedEveryNightDates": "Middag planlagt hver kveld i uken {range}.",
-      "mealieNothingFits": "Mealie hadde ingen oppskrifter å foreslå til de måltider. Se reglene for matplanen i Mealie.",
-      "mealieTokenSaveFailed": "Mealie lukker ikke Home Screens inn, så endringen ble ikke lagret. Lag et nytt token i Mealie, og lim det inn under Innstillinger > API-nøkler.",
-      "mealieSetupSaveFailed": "Home Screens kan ikke bruke denne Mealie-instansen, så endringen ble ikke lagret. Sjekk Mealies adresse under Innstillinger > API-nøkler. Hvis den er riktig, skal Mealie kanskje oppdateres.",
-      "mealieNotConnectedSaveFailed": "Mealie er ikke tilkoblet, så endringen ble ikke lagret. Legg til adressen og tokenet under Innstillinger > API-nøkler."
+      "mealieTokenSaveFailed": "Mealie slipper ikke Home Screens inn, så endringen ble ikke lagret. Lag et nytt token i Mealie og lim det inn i {place}.",
+      "mealieSetupSaveFailed": "Home Screens kan ikke bruke denne Mealie, så endringen ble ikke lagret. Sjekk adressen til Mealie i {place}. Hvis den er riktig, kan det hende Mealie må oppdateres.",
+      "mealieNotConnectedSaveFailed": "Mealie er ikke koblet til, så endringen ble ikke lagret. Legg til adressen og tokenet i {place}."
     },
     "library": {
       "searchPlaceholder": "Søk etter måltider…",
@@ -3026,8 +3438,8 @@
       "recipeUrlLabel": "Oppskrifts-URL",
       "recipeUrlPlaceholder": "https://...",
       "notesLabel": "Notater",
-      "saveChangesButton": "Lagre endringer",
-      "deleteButton": "Slett"
+      "deleteButton": "Slett",
+      "removeIngredient": "Fjern denne ingrediensen"
     },
     "grocery": {
       "itemsCount": "{checked} av {total} varer",
@@ -3048,6 +3460,7 @@
       "todayChip": "I dag",
       "suggestButton": "Foreslå",
       "suggestBusy": "Velger middag…",
+      "suggestNeedsMeals": "Legg først til et måltid i biblioteket.",
       "copyLastWeekButton": "Kopier siste uke",
       "clearButton": "Tøm",
       "previousWeekAriaLabel": "Forrige uke",
@@ -3076,11 +3489,7 @@
         "drink": "Bytt drikke",
         "main": "Bytt ut denne hovedretten"
       },
-      "searchMealiePlaceholder": "Søk i oppskrifter i Mealie",
       "clearSearch": "Tøm søk",
-      "favorites": "Favoritter",
-      "recentlyMade": "Laget for nylig",
-      "lookingInMealie": "Søker i Mealie…",
       "recipesInMealie": {
         "one": "{count} oppskrift i Mealie",
         "other": "{count} oppskrifter i Mealie"
@@ -3092,10 +3501,8 @@
       "recentlyMadeFirst": "Laget for nylig, nyeste først",
       "keysHint": "↑ ↓ for å flytte, Enter for å velge",
       "typeInstead": "Skriv \"{text}\" i stedet",
-      "typeInsteadMealie": "Ingen oppskrift. Mealie lagrer det som en lapp.",
       "typeInsteadLocal": "Kommer på planen, som det er skrevet, uten å bli lagret blant dine måltider.",
       "noRecipesCalled": "Ingen oppskrifter med navnet \"{text}\" i Mealie",
-      "noRecipesHint": "Sjekk stavemåten, eller skriv det bare inn. Det kommer på planen som en lapp uten oppskrift.",
       "mealieError": "Vi kunne ikke nå Mealie.",
       "tryAgain": "Prøv igjen",
       "noFavorites": "Ingen favoritter ennå. Marker oppskrifter som favoritter i Mealie, eller søk ovenfor.",
@@ -3107,32 +3514,19 @@
         "main": "Hovedretter"
       },
       "everythingElse": "Alt annet",
-      "categoryCount": {
-        "one": "1 oppskrift i {category}",
-        "other": "{count} oppskrifter i {category}"
-      },
       "noneInCategory": "Ingen oppskrifter i {category} ennå. Søk ovenfor i stedet."
     },
     "openInMealie": "Åpne i Mealie",
     "mealie": {
-      "fromMealie": "Fra Mealie",
       "lastUpdated": "Sist oppdatert {time}",
       "subtitle": "{planned} planlagt denne uken",
       "subtitleHousehold": "Husstanden {household} · {planned} planlagt denne uken",
       "subtitleDates": "{planned} planlagt i uken {range}",
       "subtitleHouseholdDates": "Husstanden {household} · {planned} planlagt i uken {range}",
-      "openMealie": "Åpne Mealie",
       "tryAgain": "Prøv igjen",
-      "unreachableTitle": "Kan ikke nå Mealie akkurat nå",
-      "unreachableBody": "Home Screens får ikke tilgang til måltidene dine i Mealie. Sjekk at Mealie kjører, og prøv igjen.",
-      "notConnectedTitle": "Mealie er ikke tilkoblet",
-      "notConnectedBody": "Matplanen skal komme fra Mealie, men Mealies adresse eller token er ikke lagret. Legg til dem under Innstillinger > API-nøkler, eller sett matplanen tilbake til Home Screens under Innstillinger > Måltider.",
-      "tokenRefusedTitle": "Mealie lukker ikke Home Screens inn lenger",
-      "tokenRefusedBody": "Mealie tar ikke lenger mot det lagrede tokenet. Det er kanskje slettet i Mealie. Lag et nytt der, og lagre det under Innstillinger > API-nøkler.",
-      "setupTitle": "Home Screens kan ikke bruke denne Mealie-instansen",
-      "setupBody": "Sjekk Mealies adresse under Innstillinger > API-nøkler. Hvis den er riktig, skal Mealie kanskje oppdateres.",
-      "paused": "Planleggingen er satt på pause, til Mealie er tilbake.",
-      "pausedSince": "Planleggingen er satt på pause, til Mealie er tilbake. Dette er planen fra {time}.",
+      "notConnectedBody": "Matplanen er satt til å komme fra Mealie, men adressen eller tokenet til Mealie er ikke lagret. Legg dem til i {place}, eller sett matplanen tilbake til Home Screens i {mealsPlace}.",
+      "tokenRefusedBody": "Mealie godtar ikke lenger tokenet som er lagret for den. Det kan være slettet i Mealie. Lag et nytt der og lagre det i {place}.",
+      "setupBody": "Sjekk adressen til Mealie i {place}. Hvis den er riktig, kan det hende Mealie må oppdateres.",
       "weekLoading": "Henter uken {range} fra Mealie…",
       "weekFailed": "Vi kunne ikke hente uken {range} fra Mealie.",
       "libraryNote": "Oppskriftene ligger i Mealie. Klikk på en for å se den her.",
@@ -3150,77 +3544,16 @@
           "one": "{list} · 1 å kjøpe",
           "other": "{list} · {count} å kjøpe"
         },
-        "add": "Legg til",
         "openList": "Åpne listen i Mealie",
-        "addPlaceholder": "Legg til til {list}",
-        "added": "{item} er på {list}",
-        "addedUnder": "{item} er på {list}, under {label}",
-        "already": "{item} er allerede på {list}",
-        "putBack": "{item} er tilbake på {list}",
-        "undo": "Angre",
-        "picked": "Alle ser nå {list}.",
-        "moved": "Viser {list}, valgt på en annen enhet.",
-        "gone": "{from} finnes ikke lenger i Mealie. Viser {list}.",
-        "forRecipes": "til {recipes}",
-        "noLabel": "Ingen etikett",
-        "toGet": {
-          "one": "1 ting å kjøpe",
-          "other": "{count} ting å kjøpe"
-        },
-        "allGot": "Alt er krysset av",
-        "openListAria": "Åpne {list} i Mealie (ny side)",
-        "inCart": "Avkrysset ({count})",
-        "staleUnreachable": "Mealie svarer ikke. Dette er listen fra {time}.",
-        "staleToken": "Mealie lukker ikke Home Screens inn lenger. Dette er listen fra {time}.",
-        "staleSetup": "Home Screens kan ikke bruke denne Mealie-instansen. Dette er listen fra {time}.",
-        "staleNotConnected": "Mealie er ikke tilkoblet. Dette er listen fra {time}.",
-        "staleConnection": "Kan ikke nå Home Screens. Dette er listen fra {time}.",
-        "loading": "Henter din liste fra Mealie…",
-        "noListsTitle": "Mealie har ingen innkjøpslister ennå",
-        "noListsBody": "Lag en handleliste i Mealie, så dukker den opp her.",
-        "emptyTitle": "Ingenting på {list} ennå",
-        "emptyBody": "Legg til noe ovenfor, eller send ingrediensene i en oppskrift hit fra Mealie.",
-        "unreachableBody": "Din liste ligger sikkert i Mealie. Sjekk at Mealie kjører, og prøv igjen.",
-        "connectionTitle": "Kan ikke nå Home Screens akkurat nå",
-        "connectionBody": "Sjekk datamaskinens forbindelse, og prøv igjen.",
-        "noConnection": "Kunne ikke nå Home Screens, så det ble ikke lagret. Sjekk tilkoblingen, og prøv igjen.",
-        "notSaved": {
-          "one": "{items} ble ikke lagret. Prøv igjen.",
-          "other": "{items} ble ikke lagret. Prøv igjen."
-        },
-        "notSavedUnreachable": {
-          "one": "{items} ble ikke lagret. Mealie svarer ikke, så prøv igjen om litt.",
-          "other": "{items} ble ikke lagret. Mealie svarer ikke, så prøv igjen om litt."
-        },
-        "notSavedToken": {
-          "one": "{items} ble ikke lagret. Mealie lukker ikke Home Screens inn lenger.",
-          "other": "{items} ble ikke lagret. Mealie lukker ikke Home Screens inn lenger."
-        },
-        "notSavedSetup": {
-          "one": "{items} ble ikke lagret. Home Screens kan ikke bruke denne Mealie-instansen.",
-          "other": "{items} ble ikke lagret. Home Screens kan ikke bruke denne Mealie-instansen."
-        },
-        "notSavedNotConnected": {
-          "one": "{items} ble ikke lagret. Mealie er ikke tilkoblet.",
-          "other": "{items} ble ikke lagret. Mealie er ikke tilkoblet."
-        },
-        "notSavedConnection": {
-          "one": "{items} ble ikke lagret. Kan ikke nå Home Screens, så sjekk tilkoblingen, og prøv igjen.",
-          "other": "{items} ble ikke lagret. Kan ikke nå Home Screens, så sjekk tilkoblingen, og prøv igjen."
-        },
-        "moreItems": {
-          "one": "1 mer",
-          "other": "{count} mer"
-        },
-        "listGone": "Den liste finnes ikke lenger i Mealie."
+        "connectionBody": "Sjekk datamaskinens forbindelse, og prøv igjen."
       },
       "ingredientsFailed": "Mealie sendte ikke ingrediensene. Åpne oppskriften i Mealie for å se dem.",
-      "tokenFix": "Lag et nytt token i Mealie, og lim det inn under Innstillinger > API-nøkler.",
-      "tokenPaused": "Lag et nytt token i Mealie, og lim det inn under Innstillinger > API-nøkler. Til da er planleggingen satt på pause.",
-      "tokenPausedSince": "Lag et nytt token i Mealie, og lim det inn under Innstillinger > API-nøkler. Til da er planleggingen satt på pause. Dette er planen fra {time}.",
-      "setupFix": "Sjekk Mealies adresse under Innstillinger > API-nøkler. Hvis den er riktig, skal Mealie kanskje oppdateres.",
-      "setupPaused": "Sjekk Mealies adresse under Innstillinger > API-nøkler. Hvis den er riktig, skal Mealie kanskje oppdateres. Til da er planleggingen satt på pause.",
-      "setupPausedSince": "Sjekk Mealies adresse under Innstillinger > API-nøkler. Hvis den er riktig, skal Mealie kanskje oppdateres. Til da er planleggingen satt på pause. Dette er planen fra {time}."
+      "tokenFix": "Lag et nytt token i Mealie og lim det inn i {place}.",
+      "tokenPaused": "Lag et nytt token i Mealie og lim det inn i {place}. Til da er planleggingen satt på pause.",
+      "tokenPausedSince": "Lag et nytt token i Mealie og lim det inn i {place}. Til da er planleggingen satt på pause. Dette er planen fra {time}.",
+      "setupFix": "Sjekk adressen til Mealie i {place}. Hvis den er riktig, kan det hende Mealie må oppdateres.",
+      "setupPaused": "Sjekk adressen til Mealie i {place}. Hvis den er riktig, kan det hende Mealie må oppdateres. Til da er planleggingen satt på pause.",
+      "setupPausedSince": "Sjekk adressen til Mealie i {place}. Hvis den er riktig, kan det hende Mealie må oppdateres. Til da er planleggingen satt på pause. Dette er planen fra {time}."
     },
     "popover": {
       "savesToMealie": "Lagres i Mealie",
@@ -3278,7 +3611,6 @@
       "withTimetable": "Timeplaner",
       "without": "Familiemedlemmer uten timeplan",
       "none": "Ingen timeplan",
-      "add": "+ Legg til",
       "footer": "Navn og farger kommer fra Familie. Hvis du vil legge til eller gi nytt navn til noen, {link}.",
       "footerLink": "åpne Familie"
     },
@@ -3293,7 +3625,6 @@
     "showIcons": "Vis ikoner for fagene",
     "paintWith": "Mal med",
     "clear": "Slett",
-    "addSubject": "+ Fag",
     "noSubjects": "Ingen fag ennå, så det er ikke noe å male med. Legg til det første.",
     "lunchBrush": "Frokostpause",
     "grid": {
@@ -3324,8 +3655,8 @@
       "period": "{number}. time",
       "start": "Starter",
       "end": "Slutter",
-      "addPeriod": "+ Time",
-      "addBreak": "+ Pause",
+      "addPeriod": "Time",
+      "addBreak": "Pause",
       "breakName": "Navn på pausen",
       "breakDefault": "Pause",
       "minutes": {
@@ -3346,7 +3677,7 @@
       "holidays": "Skoleferier",
       "holidaysNone": "Ingen",
       "holidaysHelp": "{area}: Velg hva skolens ferier følger. La den stå på Ingen, så blir ferier ikke tatt med.",
-      "holidayNoCountry": "Oppgi ditt land under Innstillinger > Kalender for å få en liste med områder, eller skriv en kode som DE-NW.",
+      "holidayNoCountry": "Velg landet ditt i {place} for å få en liste over regioner, eller skriv en kode som DE-NW.",
       "holidayPublicOnly": "{area}: Velg hvor skolen ligger. Det er ingen skoleferiedatoer for ditt land, så bare helligdager kommer med som fridager.",
       "holidayNoneForCountry": "Vi har ingen feriedatoer for ditt land. Du kan fortsatt selv skrive fridager inn under \"{section}\" nedenfor.",
       "holidayRegionWord": "Område",
@@ -3356,11 +3687,10 @@
         "schoolHolidaysUnavailable": "Vi kunne ikke hente feriedatoer for det her område. Prøv igjen senere."
       },
       "holidayRegionPlaceholder": "Områdekode, for eksempel {example}",
-      "remove": "Fjern {name}",
+      "remove": "Slett {name}",
       "removeBlocked": "Denne skolen er fortsatt i bruk hos {names}. Velg en annen skole først, så kan den fjernes.",
       "removeConfirm": {
-        "title": "Fjern denne skolen?",
-        "message": "Tidene og de spesielle dagene for {name} forsvinner med.",
+        "message": "Tidene og de spesielle dagene følger med.",
         "confirmLabel": "Fjern skole"
       }
     },
@@ -3402,11 +3732,9 @@
       "newName": "Nytt fag",
       "note": "Fargene følger i utgangspunktet de vanlige heftefargene.",
       "footerNote": "Velg en farge eller noe som skal pakkes én gang, så oppdateres kortene til alle barna.",
-      "remove": "Fjern {name}",
+      "remove": "Slett {name}",
       "removeConfirm": {
-        "title": "Fjern fag",
-        "message": "Fjern \"{name}\"? Det forsvinner ut av alle skjemaer, som bruker det.",
-        "confirmLabel": "Fjern"
+        "message": "Faget tas bort fra alle timeplaner som bruker det."
       }
     },
     "import": {
@@ -3639,7 +3967,6 @@
       "sendToBack": "Flytt bakerst",
       "duplicate": "Dupliser",
       "delete": "Slett modul",
-      "confirmDeleteTitle": "Slett “{name}”?",
       "confirmDeleteDetail": "Du kan angre det."
     },
     "visibility": {
@@ -3662,7 +3989,6 @@
       "andMore": "og {count} til",
       "help": "Setter en knapp med skjermens navn i modulens nederste hjørne. Et trykk på en berøringsskjerm viser skjermen.",
       "sectionTitle": "Åpne-knapp",
-      "opensOnTap": "{name} (åpner ved trykk)",
       "offBadge": "{name} (avslått)",
       "holds": "Viser {what}",
       "targetOff": "Knappen er skjult, så lenge den skjermen er avslått.",
@@ -3694,7 +4020,12 @@
       "turnOnTap": "Slå “Trykk på skjermen” til",
       "switchOn": "Slå på den",
       "onlyWhen": "Knappen vises bare {when}.",
-      "onlyConditions": "Knappen vises bare, mens den skjerms betingelser passer."
+      "onlyConditions": "Knappen vises bare, mens den skjerms betingelser passer.",
+      "openWith": "Åpne den med",
+      "openWithButton": "Knappen",
+      "openWithCard": "Et trykk på kortet",
+      "openWithCardHelp": "Et trykk hvor som helst på kortet åpner {name}. En liten pil i hjørnet viser at det går an å trykke på kortet.",
+      "openWithTakesTaps": "Dette kortet bruker allerede trykk til sine egne ting, så det åpnes med knappen."
     }
   },
   "sudoPrompt": {
@@ -3715,16 +4046,16 @@
     "stepLabels": {
       "preflight": "Innledende sjekk",
       "backup": "Ta sikkerhetskopi oppsettet",
-      "download": "Hent oppdateringen",
+      "download": "Henter oppdateringen",
       "migrate": "Flytt oppsettet over",
-      "deploy": "Installer oppdateringen",
+      "deploy": "Installerer",
       "setup-system": "Bruk systemoppsettet",
       "restart": "Start på nytt tjenesten",
       "cleanup": "Avslutt",
-      "fetch": "Hent den nyeste koden",
+      "fetch": "Henter oppdateringen",
       "checkout": "Bytt til den nye versjon",
-      "install": "Installer avhengigheter",
-      "build": "Bygg applikationen"
+      "install": "Installerer",
+      "build": "Gjør klar"
     },
     "warning": {
       "installing": "Installerer oppdateringen. Lukk ikke siden, og slå av ikke enheten",
@@ -3733,6 +4064,7 @@
     "successDefault": "Oppdateringen er ferdig!",
     "successRollback": "Du er tilbake på {tag}.",
     "restartNeeded": "Start enheten på nytt for å fullføre oppdateringen. Du kan gjøre det her når siden er lastet inn igjen.",
+    "alreadyRunning": "En oppdatering pågår allerede. Dette vinduet viser hvordan det går.",
     "reload": {
       "shuttingDown": "Home Screens starter på nytt…",
       "waitingNew": "Venter på, at Home Screens er tilbake… ({seconds} s)",
@@ -3751,6 +4083,16 @@
       "waiting": "Venter på output...",
       "stillWorking": "Arbeider fortsatt, ingenting nytt i {duration}",
       "reconnecting": "Tilkoblingen ble avbrutt, kobler til igjen..."
+    },
+    "stopButton": "Avbryt oppdateringen",
+    "errors": {
+      "connectionLost": "Mistet forbindelsen under „{step}“",
+      "connectionLostHelp": "Oppdateringen kan fortsatt pågå. Vent et minutt, og last deretter denne siden på nytt.",
+      "noStream": "Kunne ikke følge oppdateringen",
+      "noStreamHelp": "Last denne siden på nytt for å se hvordan det går.",
+      "startFailed": "Oppdateringen startet ikke",
+      "startFailedHelp": "Prøv igjen om litt. Hvis det fortsetter, start Home Screens på nytt først.",
+      "stoppedAt": "Stoppet ved „{step}“"
     }
   },
   "holidayPickerModal": {
@@ -3805,7 +4147,6 @@
   },
   "layoutImport": {
     "alerts": {
-      "invalidLayoutFile": "Ugyldig layoutfil:\n{errors}",
       "invalidJsonFile": "Den fil er ikke et layout, Home Screens kan lese."
     }
   },
@@ -3849,7 +4190,6 @@
     "styleRegular": "Vanlig",
     "styleBrands": "Merker",
     "chooseTitle": "Velg et ikon",
-    "searchPlaceholder": "Søk blant 1.900+ ikoner etter navn eller nøkkelord…",
     "loadingCatalog": "Laster hele katalogen…",
     "iconCount": {
       "one": "{count} ikon",
@@ -3892,13 +4232,14 @@
       "rotationSeconds": "Tid mellom bytter (sekunder)",
       "timeAware": "Innhold som følger tidspunktet",
       "weatherAware": "Innhold som følger været",
-      "weatherAwareLocationWarning": "Oppgi plasseringen din under Innstillinger > Vær for å bruke innhold, som følger været.",
+      "weatherAwareLocationWarning": "Sett stedet ditt i {place} for å bruke innhold som følger været.",
       "showCategoryLabel": "Vis kategorinavn",
       "accentColor": "Aksentfarge",
       "customEntriesCount": "Egne tekster ({count})",
       "newEntryPlaceholder": "Ny bekreftelse…",
       "attributionPlaceholder": "Kilde (valgfritt)",
-      "addEntry": "Legg til tekst"
+      "addEntry": "Legg til tekst",
+      "removeEntry": "Fjern denne linjen"
     },
     "air-quality": {
       "showAQI": "Vis AQI",
@@ -3912,7 +4253,7 @@
       "viewMonth": "Månedsgitter",
       "viewMultiWeek": "Gitter med flere uker",
       "viewRolling": "Rullende uker",
-      "googleAuthExpired": "Innlogging til Google Kalenderen er utløpt. Logg inn igjen under Innstillinger → Kalender.",
+      "googleAuthExpired": "Påloggingen til Google Calendar har gått ut. Logg inn igjen i {place}.",
       "sources": "Kilder",
       "allSources": "Alle kilder",
       "googleCalendar": "Google Kalender",
@@ -3979,20 +4320,25 @@
       "showTickets": "Vis billetter",
       "showStreaks": "Vis stimer",
       "showTimeOfDay": "Vis tidspunkt på dagen",
-      "tapToComplete": "Trykk for å klare (på skjermen)",
       "accentColor": "Aksentfarge",
-      "membersCount": "{count} medlemmer",
-      "choresCount": "{count} oppgaver",
       "editChoreChart": "Rediger oppgaveskjema",
       "viewRewardsStore": "Belønningsbutikk",
       "storeLayout": "Butikkoppsett",
       "storeLayoutList": "Liste",
       "storeLayoutTiles": "Fliser",
       "storeLayoutPriceList": "Prisliste",
-      "tapToRedeem": "Trykk for å løse inn"
+      "membersCount": {
+        "one": "{count} person",
+        "other": "{count} personer"
+      },
+      "choresCount": {
+        "one": "{count} oppgave",
+        "other": "{count} oppgaver"
+      }
     },
     "timezoneUseDisplay": "Bruk skjermenhetens innstilling ({timezone})",
     "timezoneUseDisplayNoZone": "Bruk skjermenhetens innstilling",
+    "tapOnWall": "Trykk på veggen",
     "clock": {
       "viewClassic": "Klassisk (sentrert)",
       "viewDigital": "Digital (7-segment-LED)",
@@ -4064,7 +4410,8 @@
       "precisionDaysHoursMinutes": "Dager + timer + minutter",
       "precisionDaysHoursMinutesSeconds": "Dager + timer + minutter + sekunder",
       "timezone": "Tidssone",
-      "customExamplesHeading": "Noen eksempler du kan kopiere:"
+      "customExamplesHeading": "Noen eksempler du kan kopiere:",
+      "removeZone": "Fjern {name}"
     },
     "countdown": {
       "viewAll": "Alle hendelser (stablet)",
@@ -4096,7 +4443,8 @@
       "repeatYearly": "Gjenta hvert år",
       "holidayRecurringInfo": "Gjentas hvert år · {date}",
       "clear": "Tøm",
-      "setBackground": "Velg bakgrunn…"
+      "setBackground": "Velg bakgrunn…",
+      "removeEvent": "Fjern denne nedtellingen"
     },
     "dad-joke": {
       "showDividers": "Vis skillelinjer"
@@ -4142,6 +4490,8 @@
       "compact": "Bare ikoner, ingen ord",
       "dockHint": "Én knapp per skjerm på denne skjermenheten. Trykk på en for å hoppe direkte til den skjermen.",
       "dockExtras": "Vis også Sov og Lysstyrke",
+      "showTimers": "Vis også tidtakere",
+      "showTimersHint": "En knapp som starter en rutine eller en hurtigtidtaker på denne skjermenheten. Rutiner lages på telefonen, under Tidtakere.",
       "dockButtons": "Knapper",
       "dockButtonsChoose": "Velg hvilke skjermer som får en knapp",
       "dockButtonsEvery": "Hver skjerm på denne skjermenheten får en knapp, i rotasjonens rekkefølge.",
@@ -4183,7 +4533,8 @@
       "symbolLabel": "Symbol",
       "chartContentDay": "Bare i dag",
       "chartContentWeek": "Bare den siste uken",
-      "chartContentBoth": "I dag og den siste uken"
+      "chartContentBoth": "I dag og den siste uken",
+      "chartLabelsWeek": "Vis etiketter på grafen (7D)"
     },
     "fullscreen-calendar": {
       "viewSchedule": "Tidsplan (kolonnegitter)",
@@ -4191,15 +4542,6 @@
       "viewMonthGrid": "Månedsgitter",
       "viewDayTimeline": "Dagens tidslinje",
       "viewAgenda": "Agenda",
-      "densityCozy": "Luftig (enklere å lese på avstand)",
-      "densitySnug": "Kompakt (det er plass til mer)",
-      "typographySmall": "Liten",
-      "typographyMedium": "Middels",
-      "typographyLarge": "Stor",
-      "typographyExtraLarge": "Ekstra Stor",
-      "typography2xLarge": "2X Stor",
-      "typography3xLarge": "3X Stor",
-      "typography4xLarge": "4X Stor",
       "view": "Visning",
       "typographySize": "Tekststørrelse",
       "themeDefault": "Standard (fra Innstillinger)",
@@ -4293,8 +4635,6 @@
       "showRewardsButton": "Vis belønningsknapp",
       "showRewardsButtonHelp": "Legger til en knapp på oppgavetavlen, så barna kan bytte til belønningsbutikken. Best på skjermer med touch.",
       "themeDefault": "Standard (fra Innstillinger)",
-      "densityCozy": "Luftig",
-      "densitySnug": "Kompakt",
       "typographySize": "Tekststørrelse",
       "accentColor": "Aksentfarge",
       "weekStartsOn": "Uken starter",
@@ -4310,10 +4650,6 @@
       "showTickets": "Vis billetter",
       "showStreaks": "Vis stimer",
       "showTimeOfDay": "Vis tidspunkt på dagen",
-      "tapToComplete": "Trykk for å klare (på skjermen)",
-      "membersCount": "{count} medlemmer",
-      "choresCount": "{count} oppgaver",
-      "editChoreChart": "Rediger oppgaveskjema",
       "viewRewardHistory": "Belønningshistorikk (dag for dag)",
       "viewRewardTotals": "Belønningshistorikk (totaler)",
       "viewRewardSpotlight": "Belønningshistorikk (i rampelyset)",
@@ -4336,12 +4672,11 @@
       "viewRecipe": "Oppskrift",
       "viewGrocery": "Handleliste",
       "viewRecipeBook": "Oppskriftsbok",
-      "densityCozy": "Luftig",
-      "densitySnug": "Kompakt",
       "typographySize": "Tekststørrelse",
       "showEmoji": "Vis bilder",
       "showPrepTime": "Vis samlet tid",
       "showTags": "Vis etiketter",
+      "showFamilyRatings": "Vis familiens vurderinger",
       "showDifficulty": "Vis vanskelighetsgrad",
       "accentColor": "Aksentfarge",
       "savedMealsCount": "{count} lagret måltider",
@@ -4354,11 +4689,10 @@
       "tapRecipeActionIframeHint": "Noen oppskriftssider kan ikke åpnes i Home Screens og forblir tomme. Trykk i så fall på »Vis QR-kode« i oppskriftsvisningen.",
       "tapRecipeActionCardHint": "Viser ingredienser og trinn på et kort på skjermenheten. Det fungerer også for måltider med lagrede ingredienser eller notater. Hvis oppskriften har en lenke, kan du skanne en kode for å åpne den på telefonen.",
       "tapRecipeActionNoLinkHint": "Et måltid uten oppskriftslenke viser i stedet sine ingredienser og notater på oppskriftskortet.",
-      "interactive": "Trykk på skjermenheten",
       "interactiveHint": "På en berøringsskjerm kan du krysse av i handlelisten, følge oppskriften trinn for trinn, søke i oppskriftsboka, rulle i lange visninger og se neste ukes plan. Slå av dette valget hvis skjermenheten ikke støtter berøring. Åpne-knappen krever at funksjonen er på.",
       "recipeCountHint": {
-        "one": "{count} av {meals} måltider har en oppskrift. Ennå uten oppskrift: {missing}. Legg til ingredienser eller notater med Rediger matplan nedenfor, eller fra telefonen.",
-        "other": "{count} av {meals} måltider har en oppskrift. Ennå uten oppskrift: {missing}. Legg til ingredienser eller notater med Rediger matplan nedenfor, eller fra telefonen."
+        "one": "{count} av {meals} måltider har en oppskrift. Ingen oppskrift ennå: {missing}. Legg til ingredienser eller notater med {button} nedenfor, eller fra telefonen.",
+        "other": "{count} av {meals} måltider har en oppskrift. Ingen oppskrift ennå: {missing}. Legg til ingredienser eller notater med {button} nedenfor, eller fra telefonen."
       },
       "recipeCountAll": {
         "one": "Det ene lagret måltid har en oppskrift.",
@@ -4384,7 +4718,9 @@
       "shuffleOrder": "Bland rekkefølgen",
       "kenBurnsEffect": "Ken Burns-effekt",
       "showClockOverlay": "Vis klokke ovenpå",
-      "clockBackground": "Urets bakgrunn"
+      "clockBackground": "Urets bakgrunn",
+      "interactiveHint": "På en berøringsskjerm viser et trykk tilbake, pause og neste, og hvilket album bildet er fra. Et sveip til siden bytter fortsatt skjerm.",
+      "interactiveHintCard": "På en berøringsskjerm viser et trykk tilbake, pause og neste, og hvilket album bildet er fra. Et sveip på bildet går til neste."
     },
     "garbage-day": {
       "frequencyWeekly": "Hver uke",
@@ -4408,7 +4744,7 @@
       "name": "Navn",
       "defaultName": "Ven",
       "weatherAware": "Hilsen som følger været",
-      "locationRequired": "Oppgi plasseringen din under Innstillinger > Vær for å bruke hilsener, som følger været."
+      "locationRequired": "Sett stedet ditt i {place} for å bruke hilsener som følger været."
     },
     "history": {
       "cycleEventsSeconds": "Bytt hendelse (sekunder)",
@@ -4466,18 +4802,15 @@
     "image": {
       "imageSource": "Bildekilde",
       "tabUrl": "URL",
-      "tabLibrary": "Bibliotek",
       "imageUrl": "Bilde-URL",
       "browseLibrary": "Se gjennom biblioteket…",
       "uploadImage": "Last opp bilde",
       "uploading": "Laster opp…",
-      "uploadFailed": "Opplastingen mislyktes",
       "preview": "Forhåndsvisning",
       "altText": "Alternativ tekst"
     },
     "video": {
       "videoSource": "Videokilde",
-      "tabLibrary": "Bibliotek",
       "tabUrl": "URL",
       "videoUrl": "Video-URL",
       "chooseVideo": "Video",
@@ -4490,7 +4823,6 @@
       "loop": "Spill av i sløyfe",
       "maxDurationSeconds": "Stopp etter (sekunder, 0 = fortsett)",
       "uploading": "Laster opp…",
-      "uploadFailed": "Opplastingen mislyktes",
       "browseLibrary": "Se gjennom biblioteket…",
       "urlHint": "Du kan lime inn et YouTube-lenke eller et direkte videolink (MP4/WebM).",
       "icloudLinkDetected": "iCloud-bildelenken kan ikke spilles av direkte. Lagre videoene i biblioteket ditt og bruk dem derfra.",
@@ -4499,9 +4831,8 @@
     "googlePhotosImport": {
       "importButton": "Importer fra Google Foto",
       "checking": "Sjekker…",
-      "credentialsNeeded": "For å importere fra Google Foto skal du legge til et klient-id og en klienthemmelighet til Google Foto-import under Innstillinger → API-nøkler.",
+      "credentialsNeeded": "For å importere fra Google Foto, legg til en klient-ID og en klienthemmelighet for Google Foto-import i {place}.",
       "signInIntro": "Logg inn med Google, og lim inn deretter den kode, du får til sist.",
-      "signIn": "Logg inn med Google",
       "pastePlaceholder": "Lim inn koden eller lenken her",
       "finishSignIn": "Avslutt innlogging",
       "choosePhotos": "Velg bilder",
@@ -4525,6 +4856,7 @@
       "allFailed": "Fotoene kunne ikke lagres. Sjekk tilkoblingen, og prøv igjen.",
       "failedNote": "{failed} kunne ikke lagres.",
       "disconnect": "Avbryt Google Foto",
+      "stillUsedByCalendar": "Frakoblet på denne hubben. Google Calendar bruker fortsatt den samme Google-påloggingen, så Google-kontoen din blir ved å vise Home Screens til du også kobler fra Google Calendar.",
       "genericError": "Noe gikk galt. Prøv igjen.",
       "hosted": {
         "intro": "Velg bilder i Google Foto, så blir de lagrede her i Home Screens.",
@@ -4532,8 +4864,7 @@
         "comesBack": "Du kommer automatisk tilbake hit etterpå.",
         "pasteInstead": "Kom du ikke tilbake? Lim inn en kode",
         "pasteIntro": "Hvis Google-siden viste deg en kode, så lim den inn her.",
-        "startOver": "Start på nytt",
-        "signIn": "Logg inn med Google"
+        "startOver": "Start på nytt"
       }
     },
     "meal-planner": {
@@ -4547,9 +4878,9 @@
       "showEmoji": "Vis bilder",
       "showPrepTime": "Vis samlet tid",
       "showTags": "Vis etiketter",
+      "showFamilyRatings": "Vis familiens vurderinger",
       "accentColor": "Aksentfarge",
       "sharedSettingsPrefix": "Måltider, ukestart, tidsformat og standard serveringstidspunkter styres under",
-      "sharedSettingsLink": "Innstillinger → Måltider",
       "sharedSettingsSuffix": "så alle dine måltidsmoduler er like.",
       "savedMealsCount": "{count} lagret måltider",
       "plannedCount": "{count} planlagt",
@@ -4562,8 +4893,15 @@
       "tapRecipeActionIframeHint": "Noen oppskriftssider kan ikke åpnes i Home Screens og forblir tomme. Trykk i så fall på »Vis QR-kode« i oppskriftsvisningen.",
       "tapRecipeActionCardHint": "Viser ingredienser og trinn på et kort på skjermenheten. Det fungerer også for måltider med lagrede ingredienser eller notater. Hvis oppskriften har en lenke, kan du skanne en kode for å åpne den på telefonen.",
       "tapRecipeActionNoLinkHint": "Et måltid uten oppskriftslenke viser i stedet sine ingredienser og notater på oppskriftskortet.",
-      "interactive": "Trykk på skjermenheten",
-      "interactiveHint": "På en berøringsskjerm kan du krysse av i handlelisten, åpne oppskrifter, rulle i lange lister og se neste ukes plan. Slå av dette valget hvis skjermenheten ikke støtter berøring. Åpne-knappen krever at funksjonen er på."
+      "interactiveHint": "På en berøringsskjerm kan du krysse av i handlelisten, åpne oppskrifter, rulle i lange lister og se neste ukes plan. Slå av dette valget hvis skjermenheten ikke støtter berøring. Åpne-knappen krever at funksjonen er på.",
+      "wallAdd": "Legg til på veggen",
+      "wallAddHelpMealie": "Alle ved veggen kan legge til på handlelisten. Det havner på Mealie-listen familien handler etter.",
+      "wallAddHelpLocal": "Alle ved veggen kan legge til på handlelisten. Det havner på listen som er valgt under.",
+      "wallPlan": "Planlegg måltider på veggen",
+      "wallPlanHelp": "Alle ved veggen kan sette en oppskrift på menyen, for denne uka og neste: en „Sett på menyen“-knapp på hver oppskrift og et pluss på tomme måltider i ukevisningene. Måltider du skriver selv og nye oppskrifter lages fortsatt på telefonen.",
+      "extrasList": "Andre ting som skal kjøpes havner på",
+      "extrasListNone": "Ingen (ingen legg til-rad)",
+      "extrasListHelp": "En av listene deres. Det som fortsatt står på den, vises nederst i handlelisten her og på telefonen. Alle handlekort deler den."
     },
     "moon-phase": {
       "showIllumination": "Vis opplyst i %",
@@ -4588,7 +4926,13 @@
       "todayUnderline": "Understreking",
       "todayText": "Farget tall",
       "todayNone": "Ingen",
-      "accentColor": "Aksentfarge"
+      "accentColor": "Aksentfarge",
+      "events": "Hendelser",
+      "showEventMarks": "Merk dager med hendelser",
+      "showEventMarksHint": "Opptil tre prikker under hver dag som har noe på seg, i fargen til kalenderen.",
+      "showDayNotesHint": "En dag med bare et notat får også et merke, og notatene vises når man trykker på dagen.",
+      "eventTapDetails": "Trykk på en dag for å se hendelsene",
+      "eventTapDetailsHint": "På en berøringsskjerm åpner det listen for den dagen, den samme som Kalender-kortet viser."
     },
     "news": {
       "viewHeadline": "Overskrift (skiftende)",
@@ -4618,7 +4962,7 @@
       "feedError": {
         "empty-url": "Denne kilden har ingenting lenke.",
         "blocked-url": "Den lenke kan ikke brukes. Sjekk det, og prøv igjen.",
-        "no-location": "Oppgi først plasseringen din under Innstillinger.",
+        "no-location": "Sett stedet ditt i {place} først.",
         "unreachable": "Kunne ikke nå den kilden. Sjekk lenken og tilkoblingen din.",
         "timeout": "Den kilden var for lenge om å svare. Prøv igjen om litt.",
         "http-error": "Den kilden svarte med en feil ({status}).",
@@ -4664,7 +5008,7 @@
       "addCustomInvalid": "Lim inn en lenke, som begynner med http:// eller https://",
       "addLocalButton": "Legg til lokale nyheter",
       "addLocalHint": "Viser nyheter om {place}.",
-      "addLocalNoLocation": "Oppgi først plasseringen din under Innstillinger",
+      "addLocalNoLocation": "Sett stedet ditt i {place} først",
       "addLocalAlready": "Lokale nyheter er allerede på listen",
       "addTopicLabel": "Ord, som skal følges",
       "addTopicPlaceholder": "rakettoppskytinger",
@@ -4685,7 +5029,6 @@
       "showImages": "Vis bilder",
       "descriptionLines": "Linjer til resumé",
       "singleLineTitles": "Hold overskrifter på én linje",
-      "bulletColor": "Punktfarge",
       "tickerSpeed": "Båndhastighet (sek per nyhet)",
       "tickerSeparator": "Skilletegn i båndet",
       "separatorDot": "Prik",
@@ -4752,7 +5095,7 @@
         "button": "Vis bare, når regn er sannsynlig",
         "active": "Dette kort vises bare, når regn er sannsynlig i dag.",
         "edit": "Rediger det under Betingelser",
-        "needsLocation": "Oppgi først plasseringen din under Innstillinger, så skjermen kjenner værutsikten."
+        "needsLocation": "Sett stedet ditt i {place} først, så skjermenheten kjenner værmeldingen."
       },
       "styleDark": "Mørkt",
       "styleStandard": "Standard",
@@ -4943,7 +5286,6 @@
       "dividers": "Skillelinjer",
       "accentColor": "Aksentfarge",
       "colorCyclePalette": "Fargepalett til fargeskift",
-      "addColor": "+ Legg til",
       "sections": {
         "typography": "Typografi",
         "features": "Funksjoner",
@@ -5018,13 +5360,13 @@
       "stateTokensHint": "Lim inn {example} for å vise en live-verdi utgitt av et bakgrunnsmodul.",
       "stateTokenUnknown": "Ingen modul på denne skjermen publiserer {keys} ennå. Disse plassholderne viser '–', til en modul publiserer dem.",
       "stateTokenFiltersHint": "Legg til |round:1 for å runde av tall, eller |default:tekst for å velge, hva som vises, før en verdi kommer.",
-      "stateTokenPreview": "Live-forhåndsvisning"
+      "stateTokenPreview": "Live-forhåndsvisning",
+      "removeColor": "Fjern denne fargen"
     },
     "timetable": {
       "show": "Hvis uke skal vises",
       "showMember": "Vis {name}",
       "noTimetable": "Ingen timeplan",
-      "add": "+ Legg til",
       "addFor": "Lag en timeplan for {name}",
       "fromFamily": "Fra Familie",
       "manageFamily": "Rediger familien",
@@ -5041,7 +5383,6 @@
       "showStartTimes": "Vis starttidspunkter",
       "nextWeekFromFriday": "Vis neste uke fra fredag",
       "noFamily": "Legg til personer under Familie før du lager timeplaner for dem her.",
-      "openFamily": "Åpne Familie",
       "view": "Visning",
       "viewWeek": "Uke",
       "viewDay": "Dag",
@@ -5067,21 +5408,20 @@
       "create": "Opprett",
       "title": "Overskrift",
       "defaultTitle": "Huskeliste",
-      "showTitle": "Vis overskrift",
       "completedPlacement": "Ferdige punkter",
       "completedBottom": "Nederst",
       "completedInline": "Hvor de er",
       "completedHidden": "Skjult",
       "showDueDates": "Vis frister",
       "showAssignees": "Vis hvem",
-      "interactive": "Trykk for å klare (berøringsskjerm)"
+      "wallAdd": "Legg til på veggen",
+      "wallAddHelp": "En Legg til-rad under listen. Alle ved veggen kan legge til; å endre og fjerne skjer fortsatt på telefonen."
     },
     "todoist": {
       "apiToken": "API-token",
       "checking": "Sjekker…",
       "connected": "Tilkoblet",
       "notConfigured": "Ikke konfigurert.",
-      "settingsIntegrationsLink": "Innstillinger → API-nøkler",
       "title": "Listens navn",
       "viewMode": "Visning",
       "groupByLabel": "Grupper etter",
@@ -5094,7 +5434,6 @@
       "showLabels": "Vis labels",
       "showProject": "Vis prosjekt",
       "showNoDueDate": "Vis oppgaver uten dato",
-      "tapToComplete": "Trykk for å klare (berøringsskjerm)",
       "maxTasks": "Maks. antall oppgaver",
       "viewModes": {
         "list": "Liste",
@@ -5120,7 +5459,8 @@
       "newRouteLabel": "Arbeid",
       "labelPlaceholder": "Etikett",
       "originPlaceholder": "Startadresse",
-      "destinationPlaceholder": "Sluttadresse"
+      "destinationPlaceholder": "Sluttadresse",
+      "removeRoute": "Fjern denne ruten"
     },
     "weather": {
       "hideWhenNoAlerts": "Skjul når det ingen varsler er",
@@ -5188,7 +5528,7 @@
         },
         "weatherApiFree": "En gratis WeatherAPI-nøkkel sender 3 dager. Betalte planer sender flere.",
         "useOpenMeteo": "Bruk Open-Meteo til denne modulen",
-        "changeHousehold": "Eller skift værkilden i Innstillinger"
+        "changeHousehold": "Eller bytt værkilde i {place}"
       },
       "forecastHours": {
         "sends": {
@@ -5334,7 +5674,14 @@
       "advancedLooks": "Avansert utseende",
       "ruleCountNone": "ingen",
       "ruleCountOne": "1 regel",
-      "ruleCountOther": "{count} regler"
+      "ruleCountOther": "{count} regler",
+      "addEvents": "Legg til hendelser fra en dag",
+      "addEventsHelp": "Viser „Legg til hendelse“ når man trykker på en dag, og Endre og Fjern på en hendelse. Krever at legge til er slått på i {place}.",
+      "wallViews": "Bytt visning på veggen",
+      "wallViewsOwn": "Denne kalenderens visning",
+      "wallViewsHint": "Knapper under overskriften, opptil fire. Et minutt etter siste berøring går veggen tilbake til {view}.",
+      "wallViewsFull": "Fire er maks. Fjern haken ved en for å velge en annen.",
+      "wallSwitchShortCard": "Veggen viser disse knappene på et kort som er minst {min} piksler høyt. Dette er {height} piksler høyt."
     },
     "fullscreen-weather": {
       "view": "Visning",
@@ -5348,13 +5695,12 @@
       "viewConditions": "Forhold",
       "themeDefault": "Standard (fra Innstillinger)",
       "typographySize": "Tekststørrelse",
-      "densityCozy": "Luftig",
-      "densitySnug": "Kompakt",
       "skyLayer": "Himmel",
       "skyLiving": "Levende (skyer, regn og stjerner beveger seg)",
       "skyStill": "Stille (en enkel tone)",
       "skyOff": "Fra (vanlig tema)",
       "showAlerts": "Vis værvarsler",
+      "showAlertsHint": "Værvarsler kommer bare fra NOAA / NWS og Pirate Weather. Med en annen værkilde vises ingen.",
       "showRibbon": "Vis temperaturkurven",
       "showStatRail": "Vis nederste datarekke",
       "showNowcast": "Regn den neste time",
@@ -5412,7 +5758,7 @@
     },
     "calendarPeople": {
       "showNameTags": "Navneskilt",
-      "nameTagsHint": "Viser personenes initialer på avtalene deres. Legg til personer under Innstillinger > Familie. Velg hvem hver kalender tilhører under Innstillinger > Kalender > Personer. Delte kalendere vises fortsatt med en prikk.",
+      "nameTagsHint": "Sett initialene til hver person på hendelsene deres. Personene kommer fra {familyPlace}, og hvem som eier hvilken kalender, velges i {calendarPlace}. Delte kalendere beholder en vanlig prikk.",
       "nameTagsNoOwners": "Ingen eier en kalender ennå, så det er ingenting å merke.",
       "matchCalendars": "Knytt kalendere til personer",
       "legendMode": "Nøkkelen viser",
@@ -5431,7 +5777,10 @@
       "peopleFilterShowingShared": "Viser {names} samt delte kalendere og helligdager.",
       "peopleFilterStaleMember": "En, som ikke lenger er på familielisten",
       "peopleFilterStaleGroup": "En gruppe, som er fjernet",
-      "peopleFilterClear": "Vis alle"
+      "peopleFilterClear": "Vis alle",
+      "showOnePerson": "Vis én person",
+      "showOnePersonHint": "En knapp på en vegg med berøring som viser hendelsene til én person, eller en gruppe, sammen med familiens. Etter et minutt vises alle igjen.",
+      "showOnePersonNeedsPeople": "Krever minst to personer med egne kalendere."
     },
     "calendarDayNotes": {
       "label": "Dagsnotater",
@@ -5492,7 +5841,6 @@
       "viewLatest": "Nyeste",
       "title": "Overskrift",
       "defaultTitle": "Notater",
-      "showTitle": "Vis overskrift",
       "maxNotes": "Maks. antall notater",
       "showAuthor": "Vis hvem",
       "showAge": "Vis, hvor lenge siden",
@@ -5513,7 +5861,27 @@
       "viewHeadline": "Avis",
       "groupLayouts": "Layouts",
       "groupMaterials": "Materialer",
-      "materialHelp": "Dette utseendet har sine egne farger og sin egen skrift, så innstillingene for bakgrunn, tekstfarge, kant og skrifttype gjelder ikke her."
+      "materialHelp": "Dette utseendet har sine egne farger og sin egen skrift, så innstillingene for bakgrunn, tekstfarge, kant og skrifttype gjelder ikke her.",
+      "wallDraw": "Tegn på veggen",
+      "wallDrawHelp": "En „Tegn et notat“-knapp på kortet. Alle ved en vegg med berøring kan sette en tegning på tavla; å ta ned notater skjer fortsatt på telefonen.",
+      "wallWrite": "Skriv på veggen",
+      "wallWriteHelp": "En „Skriv et notat“-knapp på kortet. Alle ved en vegg med berøring kan skrive et kort notat på tavla. Når tegning også er på, gjør én „Legg igjen et notat“-knapp begge deler."
+    },
+    "quick-timer": {
+      "presets": "Lengder",
+      "presetsHint": "Opptil {max} knapper, vist i denne rekkefølgen.",
+      "minutesShort": "{minutes} min",
+      "fullScreen": "Fyll hele skjermenheten mens den går",
+      "fullScreenHint": "Av beholder tidtakeren i denne boksen, og resten av skjermenheten forblir som den er.",
+      "view": "Utseende på tidtakeren",
+      "view-ring": "Lysring",
+      "view-face": "Urskive",
+      "view-cascade": "Fargefall",
+      "view-path": "Stjernesti",
+      "target": "Vis den på",
+      "target-all": "Alle skjermenheter",
+      "target-this": "Denne skjermenheten",
+      "sound": "Lyd"
     }
   },
   "modals": {
@@ -5533,7 +5901,10 @@
       "addAnyway": "Legg til likevel",
       "checkUnavailable": "Lenken kunne ikke sjekkes akkurat nå",
       "homeNetwork": "Hjemmenettverk",
-      "homeNetworkHint": "Lar skjermen lese en kalender fra en enhet i hjemmenettverket, for eksempel en kalenderserver du kjører selv."
+      "homeNetworkHint": "Lar skjermen lese en kalender fra en enhet i hjemmenettverket, for eksempel en kalenderserver du kjører selv.",
+      "removeFeed": "Fjern {name}",
+      "removeConfirmMessage": "Hendelsene slutter å vises. Du kan legge til lenken igjen når som helst.",
+      "removeConfirmButton": "Fjern kalender"
     },
     "orientation": {
       "title": "Noen moduler havner kanskje utenfor skjermen",
@@ -5549,7 +5920,6 @@
   },
   "accentColorPicker": {
     "label": "Aksentfarge",
-    "customColor": "Egen farge",
     "presets": {
       "none": "Ingen",
       "purple": "Lilla",
@@ -5559,8 +5929,7 @@
       "amber": "Rav",
       "orange": "Orange",
       "red": "Rød",
-      "pink": "Rosa",
-      "custom": "Egendefinert"
+      "pink": "Rosa"
     }
   },
   "templatePicker": {
@@ -5635,8 +6004,12 @@
       "other": "Du har ikke tatt en sikkerhetskopi i {count} dager."
     },
     "downloading": "Henter…",
-    "backupNow": "Ta en sikkerhetskopi nå",
-    "dismiss": "Avvis"
+    "dismiss": "Avvis",
+    "autoFailed": "Den automatiske sikkerhetskopien fungerte ikke.",
+    "autoNotSent": "Sikkerhetskopien din ble lagret, men kunne ikke sendes til lagringsmappen din.",
+    "autoOnlyHere": "Sikkerhetskopiene dine ligger bare på denne hubben. Send en kopi et annet sted.",
+    "seeWhy": "Se hvorfor",
+    "setItUp": "Sett det opp"
   },
   "updateAvailable": {
     "message": "Oppdatering tilgjengelig: v{version}",
@@ -5713,7 +6086,7 @@
       "waitingForKeys": "venter på {keys}",
       "keyNotPicked": "en betingelse mangler fortsatt en nøkkel",
       "conditionsNotMet": "betingelsene passer ikke",
-      "seeLiveValues": "Hver betingelse viser hva skjermen mottar akkurat nå. Du finner alle verdiene under Innstillinger > Automatisering > Delte verdier."
+      "seeLiveValues": "Hver betingelse viser hva skjermenheten ser nå, og alle nøklene står i {place}."
     },
     "time": {
       "fromLabel": "Fra",
@@ -5766,12 +6139,10 @@
   "phoneSurfaces": {
     "surfaces": {
       "chores": {
-        "name": "Kryss av oppgaver",
         "audience": "Til barna",
         "description": "Dagens oppgaver og belønninger. Andre innstillinger kan ikke endres her."
       },
       "remote": {
-        "name": "Familiens fjernkontroll",
         "audience": "Til foreldrene",
         "description": "Legg til oppgaver, planlegg måltider, legg til bilder og styr skjermenheter."
       }
@@ -5804,9 +6175,8 @@
         "notes": "Notater på en telefon"
       },
       "lede": "Skann med telefonens kamera, eller skriv adressen. Virker på alle enheter på samme Wi-Fi-nettverk hjemme.",
-      "passwordHint": "Du kan kreve passord under Innstillinger > Sikkerhet.",
-      "copyLink": "Kopier lenke",
-      "copied": "Kopiert"
+      "passwordHint": "Du kan be om et passord i {place}.",
+      "copyLink": "Kopier lenke"
     }
   },
   "firstRun": {
@@ -5841,7 +6211,10 @@
     "cancelledTitle": "Innlogging ble avbrutt",
     "cancelledBody": "Du kan starte på nytt i redigeringsverktøyet når du vil.",
     "failedTitle": "Innlogging kunne ikke avsluttes",
-    "backToEditor": "Tilbake til redigeringsverktøyet"
+    "backToEditor": "Tilbake til redigeringsverktøyet",
+    "calendarConnectedTitle": "Home Screens kan legge til hendelser",
+    "calendarConnectedBody": "Gå tilbake til {place} for å velge hvilke kalendere hendelsene skal legges i.",
+    "calendarReadOnlyBody": "Boksen for „Se og rediger hendelser“ ble stående tom. Logg inn igjen fra {place} og kryss av for den."
   },
   "conditionSummary": {
     "always": "alltid",
@@ -5858,7 +6231,6 @@
     "noneOf": "ingen av {n}"
   },
   "deviceSignIn": {
-    "hubUnreachable": "Kunne ikke koble til Home Screens. Sjekk tilkoblingen og prøv igjen.",
     "codeExpired": "Koden har utløpt. Start innloggingen på nytt."
   },
   "photoSources": {
@@ -5872,7 +6244,7 @@
       "connected": "Tilkoblet",
       "connectedWithVersion": "Tilkoblet (v{version})",
       "apiKeyInvalid": "API-nøkkelen er ugyldig",
-      "cannotReachServer": "Kan ikke få kontakt med serveren",
+      "cannotReachServer": "Får ikke kontakt med Immich. Sjekk at den er slått på, og at adressen i {place} er riktig.",
       "retry": "Prøv igjen",
       "album": "Album",
       "anyAlbum": "Alle album",
@@ -5893,8 +6265,8 @@
       "empty": "Ingen bilder her ennå.",
       "loadFailed": "Kunne ikke laste bilder fra Immich.",
       "unreachable": "Kan ikke få kontakt med din Immich-server.",
-      "unreachableHelp": "Sjekk at den er påslått, og at adressen under Innstillinger > API-nøkler er riktig.",
-      "keyRejected": "Din Immich-nøkkel ble ikke godkjent. Sjekk den under Innstillinger > API-nøkler.",
+      "unreachableHelp": "Sjekk at den er på, og at adressen i {place} er riktig.",
+      "keyRejected": "Immich-nøkkelen din ble ikke godtatt. Sjekk den i {place}.",
       "needsSetup": "Immich skal ha en adresse og en nøkkel, før du kan se gjennom det her.",
       "copyHint": "En kopi lagres i Immich-mappen i biblioteket ditt, så bildet fortsatt vises, hvis Immich er avslått.",
       "favoritesEmpty": "Ingen favoritter ennå. Trykk på hjertet ved et bilde i Immich, så dukker det opp her.",
@@ -5923,12 +6295,15 @@
       "photoLinkAction": "Lagre i biblioteket",
       "videoHint": "Noen iPhone-videoer kan muligens ikke spilles av på eldre skjermer. Videoer, som ikke kan spilles av, hoppes automatisk over.",
       "checking": "Sjekker albumet…",
+      "checkingSlow": "Sjekker fortsatt. Et stort album kan ta et minutt.",
+      "noAnswer": "iCloud svarte ikke akkurat nå. Lenken din er kanskje helt fin.",
+      "tryAgain": "Prøv igjen",
       "linkOk": "Lenken ser riktig ut",
       "notAlbumLink": "Det ligner ikke en lenke til et delt album"
     },
     "onedrive": {
       "checking": "Sjekker OneDrive-forbindelsen…",
-      "credentialsNeeded": "Legg først til ditt Microsoft Application ID under Innstillinger, API-nøkler.",
+      "credentialsNeeded": "Legg først til Microsoft Application ID i {place}.",
       "signIn": "Logg inn med Microsoft",
       "waiting": "Venter på, at du er ferdig med å logge inn",
       "enterCode": "Skriv inn denne kode på",
@@ -5957,20 +6332,20 @@
     "sourceLabel": "Bildekilde",
     "needsFreeKey": "krever en gratis nøkkel",
     "needsSettingUp": "skal settes opp",
-    "keyMissing": "Denne kilden er ikke satt opp ennå, så det kommer ingen nye bilder. Sett den opp under Innstillinger > API-nøkler, eller velg en annen kilde.",
-    "keyMissingBackground": "Denne kilden er ikke satt opp ennå, så skjermen beholder det siste bildet. Sett den opp under Innstillinger > API-nøkler, eller velg en annen kilde.",
+    "keyMissing": "Denne kilden er ikke satt opp ennå, så det kommer ingen nye bilder. Sett den opp i {place}, eller velg en annen kilde.",
+    "keyMissingBackground": "Denne kilden er ikke satt opp ennå, så skjermen beholder det siste bildet sitt. Sett den opp i {place}, eller velg en annen kilde.",
     "photosPerRefresh": "Bilder per oppdatering",
     "kinds": {
-      "library": "Bibliotek",
+      "library": "Bilder & videoer",
       "immich": "Immich",
       "icloud": "Delt iCloud-album",
       "onedrive": "OneDrive",
       "unsplash": "Unsplash",
-      "nasa": "Dagens bilde fra NASA"
+      "nasa": "Dagens bilde fra NASA",
+      "art": "Malerier fra museer"
     },
     "library": {
       "folder": "Mappe",
-      "topLevel": "Alle bilder (øverste nivå)",
       "browse": "Se gjennom…",
       "photoCount": {
         "one": "{count} bilde",
@@ -6041,13 +6416,129 @@
       "backgroundInfo": "NASA publiserer ett nytt astronomibilde om dagen. Skjermen viser det nyeste.",
       "apodUnavailable": "NASA sender ikke dagens bilde nå. Søk i NASA's arkiv virker fortsatt."
     },
+    "art": {
+      "artist": "Kunstner",
+      "artistPlaceholder": "Claude Monet, Paul Cézanne",
+      "orientation": "Format",
+      "orientations": {
+        "any": "Alle",
+        "portrait": "Stående (portrett)",
+        "landscape": "Liggende (landskap)"
+      },
+      "shape": "Tilpass formen på skjermen",
+      "shapes": {
+        "any": "Hvilken som helst form",
+        "loose": "Omtrent",
+        "medium": "Nokså nøyaktig",
+        "strict": "Akkurat som skjermen"
+      },
+      "fit": "På skjermen",
+      "fits": {
+        "framed": "Innrammet på en vegg",
+        "mat": "I passepartout",
+        "matte": "Hele maleriet på myk uskarphet",
+        "cover": "Fyll skjermen (kantene beskjæres)",
+        "contain": "Hele maleriet på en mørk vegg"
+      },
+      "streamInfo": "Landskap, havbilder, byutsikter og stilleben fra museumssamlinger. Tittel, kunstner og museum vises i et hjørne.",
+      "backgroundInfo": "Et nytt maleri hver gang bakgrunnen byttes. Tittel, kunstner og museum vises diskret i et hjørne.",
+      "addFilter": "Legg til et filter…",
+      "filters": "Begrens",
+      "removeFilter": "Fjern filter: {filter}",
+      "period": "Time",
+      "fromYear": "Fra år",
+      "toYear": "Til år",
+      "genre": "Motiv",
+      "choose": "Velg…",
+      "genres": {
+        "famous": "Berømte malerier",
+        "landscape": "Landskap",
+        "still-life": "Stilleben",
+        "seascape": "Havbilder",
+        "cityscape": "Bybilder"
+      },
+      "matchCount": {
+        "one": "{count} maleri passer",
+        "other": "{count} malerier passer"
+      },
+      "fewMatches": "Bare noen få malerier passer, så de samme kommer ofte tilbake. Prøv å lempe på et filter.",
+      "noMatches": "Ingen malerier passer. Prøv å lempe på et filter.",
+      "noArtistMatches": "Samlingen har kjente malerier, landskap, havbilder, bybilder og stilleben som er gamle nok til å deles fritt. Malere fra de siste hundre årene er for det meste ikke med, og malere som er kjent for bilder av mennesker, har bare sine mest kjente verk.",
+      "picker": {
+        "ideas": {
+          "impressionism": "Impresjonisme",
+          "dutch": "Den nederlandske gullalderen",
+          "landscapes": "Landskap",
+          "stillLife": "Stilleben",
+          "seascapes": "Havbilder",
+          "cityscapes": "Bybilder",
+          "louvre": "Louvre",
+          "rijksmuseum": "Rijksmuseum",
+          "vanGogh": "Van Gogh"
+        },
+        "searchPlaceholder": "Søk i malerier: et museum, en kunstner eller en stil",
+        "matched": "Treff: {matches}",
+        "matchTypes": {
+          "museum": "museum",
+          "artist": "kunstner",
+          "movement": "stil",
+          "genre": "motiv"
+        },
+        "matchItem": "{label} ({type})",
+        "copyHint": "Malerier fra åpne samlinger. En kopi legges i art-mappen i biblioteket ditt.",
+        "creditHint": "{credit}. En kopi legges i art-mappen i biblioteket ditt.",
+        "empty": "Fant ingen malerier. Prøv andre ord.",
+        "loadFailed": "Kunne ikke laste inn malerier.",
+        "unavailable": "Samlingen sender ikke malerier akkurat nå. Prøv igjen litt senere.",
+        "orSearch": "Eller søk etter hva som helst ovenfor"
+      },
+      "wall": "Veggfarge",
+      "walls": {
+        "charcoal": "Koksgrå",
+        "warm-white": "Varm hvit",
+        "sage": "Salvie",
+        "painting": "Fra maleriet"
+      },
+      "mat": "Passepartout",
+      "mats": {
+        "cream": "Krem",
+        "white": "Hvit",
+        "charcoal": "Koksgrå",
+        "none": "Ingen",
+        "painting": "Fra maleriet"
+      },
+      "frame": "Ramme",
+      "frames": {
+        "black": "Svart",
+        "oak": "Eik",
+        "gold": "Gull",
+        "white": "Hvit"
+      },
+      "label": "Museumsskilt",
+      "labels": {
+        "brief": "De første 15 sekundene",
+        "always": "Alltid",
+        "off": "Av"
+      },
+      "labelHint": "Tittel, kunstner, år og museum. Resten av tiden vises den lille bildeteksten i hjørnet.",
+      "labelNoMat": "Uten passepartout henger skiltet på veggen under rammen når det er plass. Ellers vises bare den lille bildeteksten i hjørnet.",
+      "texture": "Lerretstekstur",
+      "drift": "Sakte bevegelse",
+      "driftHint": "Maleriet vokser og glir veldig sakte det første minuttet, og så står det stille.",
+      "hiddenCount": {
+        "one": "{count} maleri er skjult fra telefonen.",
+        "other": "{count} malerier er skjult fra telefonen."
+      },
+      "hiddenShow": "Vis dem igjen"
+    },
     "picker": {
       "tabs": {
         "builtin": "Innebygd",
-        "library": "Lokalt",
+        "library": "Bilder & videoer",
         "immich": "Immich",
         "unsplash": "Unsplash",
-        "nasa": "NASA"
+        "nasa": "NASA",
+        "art": "Kunst"
       },
       "ideas": "Ideer",
       "search": "Søk",
@@ -6057,7 +6548,7 @@
       "loadFailed": "Kunne ikke laste flere. Prøv igjen.",
       "tryAgain": "Prøv igjen",
       "notSetUp": "Ikke satt opp ennå",
-      "openApiKeys": "Åpne Innstillinger > API-nøkler",
+      "openApiKeys": "Åpne {place}",
       "favorite": "Favoritt",
       "unsupportedFormat": "Bildet er i et format, skjermen ikke kan vise. Velg et annet."
     },
@@ -6084,8 +6575,7 @@
     "google": {
       "add": "Legg til fra Google Foto",
       "signInToAdd": "Logg inn for å legge til fra Google Foto",
-      "needsSetup": "Google Foto settes opp under Innstillinger > API-nøkler",
-      "waiting": "Venter på dine valg…",
+      "needsSetup": "Google Foto må settes opp i {place}",
       "openAgain": "Åpne Google Foto igjen",
       "cancel": "Avbryt",
       "adding": "Legger til {done} av {total} til {folder}",
@@ -6093,17 +6583,12 @@
         "one": "1 lagt til.",
         "other": "{count} lagt til."
       },
-      "alreadyHere": {
-        "one": "1 var her allerede.",
-        "other": "{count} var her allerede."
-      },
       "notSaved": {
         "one": "1 kunne ikke lagres.",
         "other": "{count} kunne ikke lagres."
       }
     },
     "import": {
-      "icloudTitle": "Legg til fra en iCloud-lenke",
       "icloudIntro": "Lim inn en lenke til et delt album eller en lenke fra 'Kopier iCloud-lenke' i appen Bilder. Alt i det blir lagt til til mappen nedenfor.",
       "add": "Legg til",
       "progress": "Legger til {done} av {total}",
@@ -6112,6 +6597,7 @@
       "openGoogle": "Åpne Google Foto"
     },
     "modes": {
+      "label": "Velg bilder etter",
       "folder": "Mappe",
       "pictures": "Bilder",
       "filters": "Filtre",

@@ -394,6 +394,32 @@ const LOCALE_UNTRANSLATABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'editor|photoSources.nasa.ideas.mars',
     'editor|photoSources.nasa.ideas.saturn',
     'editor|photoSources.nasa.ideas.jupiter',
+    // "min" is the minute abbreviation here too (the timer's buttons and lengths).
+    'core|timer.minutesShort',
+    'core|timer.addMinute',
+    'core|timer.subtractMinute',
+    'remote|timers.addMinute',
+    'remote|timers.minutesShort',
+    'remote|timers.minUnit',
+    // "Test" is the same word (the Mealie connection check).
+    'editor|settings.integrationsPage.mealie.testButton',
+    // "for" is the same word (which wall a waiting browser belongs to).
+    'editor|settings.walls.forDisplay',
+    // "museum" is the same word (a painting match).
+    'editor|photoSources.art.picker.matchTypes.museum',
+    // Lunch is lunsj, so the one-letter meal mark matches.
+    'modules|meal-planner.slotShort.lunch',
+    // US standings abbreviations and the 7D caption, kept as the short form.
+    'modules|standings.columns.overtime',
+    'modules|standings.columns.pointsFor',
+    'modules|standings.columns.pointsAgainst',
+    'modules|standings.columns.diff',
+    'modules|crypto.chartLabels.week',
+    // South is S.
+    'modules|fullscreen-weather.compass.s',
+    // "verb" and "adverb" are the same words.
+    'modules|word-of-day.pos.verb',
+    'modules|word-of-day.pos.adverb',
   ]),
   'da-DK': new Set([
     // Danish calls the device "display" in the editor; "skærm" is a rotating screen.
